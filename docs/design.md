@@ -1,0 +1,238 @@
+# effect-oidc design
+
+An OpenID Connect provider (the server) made of Effect layers. The core is protocol rules only. Everything else, from a
+grant type to a login page, is a package that plugs into it and that an app can leave out.
+
+## Decisions that rule out bugs
+
+| Decision                                                                                                                                     | What it makes impossible                                                                                                                                |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A grant is one row and the only thing that changes. Codes and refresh tokens are immutable index entries that point at it.                   | A code redeemed twice, or tokens that survive a revocation: there is one compare-and-swap to win, and validity is computed from the grant on every use. |
+| A refresh token carries the generation it was made for. It is live only while the grant is on that generation.                               | A rotated token that still works, or reuse that goes unnoticed.                                                                                         |
+| Lifecycle rules are data: guarded clauses in a small expression language, run by one interpreter and translated to Z3 by the proofs package. | A proof about a model that differs from the code. The solver reads the same clauses the server runs.                                                    |
+| Secrets are stored as SHA-256 hashes; the stored schemas have no field for a plaintext code or token.                                        | A leaked database handing out working tokens.                                                                                                           |
+| The browser binding and the sign-in session are separate cookies; a sign-in always makes a new session token.                                | Session fixation, and finishing somebody else's interaction.                                                                                            |
+| An authorization request is parsed in stages. Nothing is redirected until the client and redirect URI are both known good.                   | An open redirector.                                                                                                                                     |
+| Core imports `effect` only, and not `effect/http`, `effect/http-api`, `effect/rpc` or `effect/sql`. Lint enforces it.                        | A protocol rule that only holds behind one server.                                                                                                      |
+| Time is `Clock`, randomness is `SecureRandom`, hashing is `Digest`, signing is `effect/jose`.                                                | Flaky or untestable expiry, rotation and signing.                                                                                                       |
+
+Encoding levels: shapes (ids, URIs, states, errors) are types. Rules over one value (a redirect URI, a scope token, an
+S256 challenge) sit in the Schema that brands it. Totals (a grant's scopes, the metadata document, the set of routes) are
+folds over contributions. Lifecycle rules are proved with Z3, and races with a Lean model replayed against the stores.
+
+## Runtime dependencies
+
+`effect` and `@effect/*` only, checked in CI over every shipped package. Built here because Effect has no equivalent:
+
+| Module                      | Why                                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `core/Rule`                 | guarded clauses that run in production and can be handed to a solver                                               |
+| `core/Parameters`           | OAuth parameter sets: no repeats, empty means absent                                                               |
+| `core/Uris`                 | issuers, redirect URIs and RFC 8252 matching                                                                       |
+| `core/ClientAuthentication` | Basic credentials as RFC 6749 encodes them, and the registry of methods                                            |
+| `core/Records`              | a versioned record store with compare-and-swap, the one storage contract                                           |
+| `store-sql/SqlRecords`      | that contract on any `effect/sql` client                                                                           |
+| `logout-backchannel/Outbox` | logout tokens that are delivered or given up on, never dropped                                                     |
+| `ui-default`                | the few HTML pages with forms, from `effect/http/Template`                                                         |
+| `webauthn`                  | passkey registration and sign-in: CBOR, COSE keys, attestation and assertion checks over `effect/crypto/Signature` |
+| `totp`                      | RFC 6238 codes over `effect/crypto/Mac`                                                                            |
+| `smtp`                      | an SMTP client over Effect sockets, with TLS and authentication, for invites and sign-in links                     |
+| `ldap`                      | BER and an LDAP v3 bind and search client over Effect sockets                                                      |
+| `scim`                      | SCIM 2.0 provisioning of users and groups to clients                                                               |
+
+Development only: `z3-solver` (proofs), Lean (the race model), vitest, tsgo, oxlint, oxfmt, moon, lefthook.
+
+## Core
+
+### Transport-free endpoints
+
+An endpoint is a name, a default path and one Effect:
+
+```ts
+type Endpoint = {
+  readonly name: EndpointName
+  readonly path: string
+  readonly handle: (call: Call) => Effect.Effect<Reply>
+}
+```
+
+`Call` is a Schema: the parameters, the authorization credential, the browser's two tokens and any proofs an extension
+asked for (a DPoP proof, a client certificate). `Reply` is a tagged union: `Json`, `Redirect`, `FormPost`, `Interact`,
+`Page`, `Empty` and `Refused`, plus the browser tokens to set or clear. An adapter only turns its request into a `Call`
+and a `Reply` into its response, so it holds no protocol rule. Each endpoint also exists as a typed service
+(`TokenEndpoint.token(...)`) whose error channel is a union of `OAuthError` classes, one per registered error code.
+
+### The extension point
+
+The core has a fixed set of registries. A feature is a Layer that adds to them while the program is built, the way a
+route layer adds to `HttpRouter`. Without the layer, the feature is absent: no route, no metadata, no behaviour.
+
+| Registry               | What an extension adds                                       | Used by                                        |
+| ---------------------- | ------------------------------------------------------------ | ---------------------------------------------- |
+| `Endpoints`            | an endpoint                                                  | every adapter derives its routes from the list |
+| `Metadata`             | fields of the discovery document                             | Discovery                                      |
+| `GrantTypes`           | a `grant_type` and its handler                               | Token endpoint                                 |
+| `ClientAuthentication` | an authentication method                                     | every endpoint that authenticates clients      |
+| `RequestResolution`    | a step that turns `request` or `request_uri` into parameters | PAR, JAR, request objects                      |
+| `AuthorizationChecks`  | a check on the resolved request, given the client            | FAPI, RAR, resource indicators                 |
+| `ResponseModes`        | an encoding of the authorization response                    | fragment, form_post, JARM                      |
+| `Confirmations`        | a way to bind a token to a key, and to check it              | DPoP, mTLS                                     |
+| `Subjects`             | a way to make a subject identifier                           | pairwise                                       |
+| `IssuedClaims`         | claims for ID tokens and access tokens                       | resource indicators, RAR, session id           |
+| `LogoutSteps`          | a step run, in order, when a session ends                    | back-channel, front-channel                    |
+
+Provider-wide options are arguments of the layer. Per-client options are fields of the client's metadata, which the
+extension decodes with its own Schema, so the core's `Client` never grows a field per extension. A setting is off until
+the provider enables the layer and the client carries the field.
+
+### Services to replace
+
+`ClientRegistry`, `AccountProvider`, `KeyStore`, `Records` (grants, code index, refresh index, access tokens, sessions,
+consents, interactions), `Interactions` (the headless login and consent contract), `ProviderConfig`. Each has an
+in-memory or static layer, and the storage ones have a SQL layer.
+
+### Grant lifecycle
+
+```
+Grant   = { id, client, account, scopes, session?, redirectUri, challenge?, issuedAt,
+            status: Active | Revoked, code: Unused | Redeemed, generation: n }
+Code    = hash -> grant, expiresAt                 (never changes)
+Refresh = hash -> grant, generation, expiresAt     (never changes)
+Access  = hash -> grant, scopes, expiresAt         (deleted when revoked)
+```
+
+| Event               | Allowed when                                                                             | Result                         |
+| ------------------- | ---------------------------------------------------------------------------------------- | ------------------------------ |
+| redeem              | grant active, code unused, not expired, same client, same redirect URI, verifier matches | code redeemed                  |
+| redeem again        | code already redeemed, same client, verifier matches                                     | grant revoked, `invalid_grant` |
+| rotate              | grant active, generation equals the current one, not expired, same client                | generation + 1                 |
+| rotate an old one   | generation below the current one, same client                                            | grant revoked, `invalid_grant` |
+| revoke              | same client                                                                              | grant revoked                  |
+| use an access token | grant active, not expired                                                                | allowed                        |
+
+The rules are evaluated on a read and committed with one compare-and-swap on the grant. New index entries are written
+only by the winner. A loser reads again and is judged again, which makes it a reuse.
+
+### Proof
+
+- `proofs` translates the clauses to Z3 and proves, for every state and input: one redemption, binding to client,
+  redirect URI and verifier, no reuse after rotation, reuse revokes, a revoked grant issues nothing, nothing expired
+  validates.
+- `specs/races` is a Lean model of read, decide, compare-and-swap with any number of requests. Its interleavings are
+  exported as JSON and replayed against each store.
+- Every Schema constructor has property tests.
+
+### Security defaults
+
+PKCE S256 required (a confidential client may be exempted by name, which the Basic OP plan needs), exact redirect URI
+match, code lifetime 60 seconds, rotation always on, no implicit or hybrid response types, `iss` in every authorization
+response (RFC 9207), no bearer token in a query string.
+
+Native apps (RFC 8252) are core: public clients with `none`, S256 that cannot be waived, claimed https URIs,
+private-use schemes containing a dot, and loopback IP redirects whose port is ignored in matching.
+
+## Packages
+
+| Package                                           | Depends on      | Holds                                                                                  |
+| ------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------- |
+| `core`                                            | effect          | everything above, the authorization, token, userinfo, discovery and JWKS endpoints     |
+| `grant-authorization-code`, `grant-refresh-token` | core            | one grant each                                                                         |
+| `store-memory`, `store-sql`                       | core            | `Records`                                                                              |
+| `http`                                            | core            | `HttpRouter` routes, and a Request to Response handler for any server                  |
+| `http-api`                                        | core, http      | an `HttpApiGroup` and its handlers                                                     |
+| `rpc`                                             | core            | an `RpcGroup` for clients, keys, sessions and grants                                   |
+| `ui-default`                                      | core, http      | sign-in, consent, logout, device code and error pages; plain HTML and CSS, replaceable |
+| one per extension below                           | core            |                                                                                        |
+| `proofs`                                          | core, z3-solver | not shipped                                                                            |
+| `apps/server`                                     | all             | the Docker image: a file or environment, SQL storage, the default pages                |
+| `apps/conformance`                                | all             | the deployment under test and the suite runner                                         |
+
+Naming follows Effect-TS/effect #9884 (`Pkce`, `Oidc`, `layer` and `make`, `Redacted` secrets, reasons as literals). Its
+client is the other half of the end-to-end test once it is available; nothing here depends on it.
+
+## Extensions and milestones
+
+1. Design, rules, proofs.
+2. Core. 3. Basic OP. 4. Refresh, revocation, logout, Config OP. 5. Registration, Dynamic OP, RPC, SQL. 6. Docs, plain image.
+3. The product. 8. Advanced requests. 9. Sender constraint and FAPI 2.0. 10. Further grants.
+
+| Extension                                  | Reference                     | Package                    | Milestone |
+| ------------------------------------------ | ----------------------------- | -------------------------- | --------- |
+| Discovery                                  | OIDC Discovery 1.0, RFC 8414  | core                       | 2         |
+| PKCE                                       | RFC 7636                      | core                       | 2         |
+| Native apps                                | RFC 8252                      | core                       | 2         |
+| Issuer identification                      | RFC 9207                      | core                       | 2         |
+| Claims request parameter                   | OIDC Core 5.5                 | core                       | 2         |
+| Form post response mode                    | OAuth Form Post               | core                       | 2         |
+| Refresh tokens                             | RFC 6749                      | `grant-refresh-token`      | 4         |
+| Token revocation                           | RFC 7009                      | `revocation`               | 4         |
+| Token introspection                        | RFC 7662                      | `introspection`            | 4         |
+| RP-initiated logout                        | OIDC RP-Initiated Logout 1.0  | `logout`                   | 4         |
+| Back-channel logout                        | OIDC Back-Channel Logout 1.0  | `logout-backchannel`       | 4         |
+| Front-channel logout                       | OIDC Front-Channel Logout 1.0 | `logout-frontchannel`      | 4         |
+| Session management                         | OIDC Session Management 1.0   | `session-management`       | 4         |
+| Dynamic client registration                | OIDC Registration, RFC 7591   | `registration`             | 5         |
+| Registration management                    | RFC 7592                      | `registration`             | 5         |
+| private_key_jwt                            | RFC 7523                      | `client-assertion`         | 5         |
+| Pairwise subject identifiers               | OIDC Core 8.1                 | `pairwise`                 | 5         |
+| Request objects and request_uri            | OIDC Core 6                   | `request-object`           | 5         |
+| JAR                                        | RFC 9101                      | `request-object`           | 8         |
+| PAR                                        | RFC 9126                      | `par`                      | 7         |
+| JARM                                       | JARM 1.0                      | `jarm`                     | 8         |
+| Resource indicators                        | RFC 8707                      | `resource-indicators`      | 8         |
+| JWT access tokens                          | RFC 9068                      | `jwt-access-token`         | 8         |
+| Rich authorization requests                | RFC 9396                      | `rar`                      | 8         |
+| DPoP                                       | RFC 9449                      | `dpop`                     | 9         |
+| mTLS                                       | RFC 8705                      | `mtls`                     | 9         |
+| FAPI 2.0 Security Profile, Message Signing | FAPI 2.0                      | `fapi`                     | 9         |
+| Device authorization grant                 | RFC 8628                      | `grant-device`             | 7         |
+| Token exchange                             | RFC 8693                      | `grant-token-exchange`     | 10        |
+| Client credentials                         | RFC 6749                      | `grant-client-credentials` | 7         |
+| CIBA                                       | CIBA Core 1.0                 | `ciba`                     | 10        |
+
+Every row outside `core` is off unless its layer is provided. Logout, in all four forms, is also off per client until the
+client's metadata carries the matching field; the shared session can be turned off too, which makes every
+authorization ask for a sign-in.
+
+## Library and product
+
+The library is every directory under `packages/`. It is headless: `Interactions` is the contract, and an app may put any
+front end before it, a single-page app included. `ui-default` is optional and covers only the pages that need a form:
+sign in, consent, confirm logout, enter a device code, and errors. They are server-rendered HTML and CSS with no
+framework and no client script, and each page is a function the app can replace.
+
+The product is a separate app in this repo, under `apps/`. It uses the library through its public exports only, and
+nothing under `packages/` imports from `apps/` or from any UI framework (lint and a dependency test enforce both).
+
+## The product (milestone 7)
+
+A complete self-hosted provider in a Docker image, to replace Pocket ID in Shane's homelab. That move is the end test:
+every client there signs in through it. `apps/product` is the server and `apps/product-web` the admin and account client.
+The client is Spar, which stays inside that app. Sign-in and consent keep working without it through `ui-default`'s
+pages with product branding, so a broken client build never locks people out of their apps. The plain image of milestone
+6 is `apps/server`: no admin, no product features.
+
+| Area              | Matching Pocket ID                                                                                                                    | Beyond it                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Sign-in           | passkeys, email one-time links, admin one-time codes, device sign-in, sign-up links and open sign-up, first-run setup                 | optional password and TOTP, a required second factor per client, recovery codes |
+| Users             | profile, picture, email verification, disable, custom claims, user groups, admin flag                                                 | several passkeys per person with names and last use                             |
+| Account page      | passkeys, profile, API keys, apps allowed, own audit log                                                                              | active sessions, sign out everywhere, revoke one app                            |
+| Clients           | secrets, redirect and logout URIs, logos with light and dark, allowed groups, PKCE, public clients, launch URL, federated credentials | secret rotation with an overlap, per-client lifetimes, a test sign-in preview   |
+| Claims            | group claims, custom claims on users and groups, claim mapping                                                                        | a preview of the tokens a person would get                                      |
+| Keys and sessions | signing key                                                                                                                           | rotation schedule, key list, every session with sign out                        |
+| APIs              | scopes for resource servers                                                                                                           | resource indicators (milestone 8)                                               |
+| Audit             | own and global log, sign-in emails, location                                                                                          | append-only, exportable, OpenTelemetry events                                   |
+| Mail              | SMTP invites, sign-in links, notifications, test mail                                                                                 | an outbox with retries                                                          |
+| Directory         | LDAP sync of users and groups, SCIM to clients                                                                                        | a dry run that shows what a sync would change                                   |
+| Branding          | name, logo, background, accent colour                                                                                                 | tokens for colour and shape, light and dark, email theme, replaceable pages     |
+| Operations        | environment overrides, health, backup and restore, OpenAPI, API keys, MCP                                                             | one-command import from Pocket ID                                               |
+
+The import keeps client ids, secrets (they are hashed there with bcrypt, so verifying them needs a bcrypt check written
+in Effect), users, groups and passkeys. A passkey belongs to its host name, so the move keeps the host.
+
+## Certification
+
+The suite (`openid/conformance-suite`, pinned) runs in Docker on the STHDEV runner against `apps/conformance`. Targets,
+in order: Basic, RP-Initiated Logout, Back-Channel, Front-Channel, Session Management, Config, Dynamic, FAPI 2.0.
+Results are committed under `conformance-results/`. A formal submission is a paid, signed declaration to the OpenID
+Foundation; passing the suite comes first, and submitting is Shane's decision.

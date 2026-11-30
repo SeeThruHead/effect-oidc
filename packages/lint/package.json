@@ -1,0 +1,25 @@
+{
+  "name": "@effect-oidc/lint",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs -p tsconfig.json",
+    "lint": "effect-tsgo --tsrs-lint oxlint -c oxlintrc.json .",
+    "lint:fixtures": "effect-tsgo --tsrs-lint oxlint --no-ignore -c fixtures.oxlintrc.json -f json fixtures",
+    "test": "bun --bun vitest run",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "devDependencies": {
+    "@effect/platform-bun": "4.1.7",
+    "@effect/tsgo": "0.74.1",
+    "@effect/vitest": "4.1.7",
+    "@types/bun": "1.4.3",
+    "@vitest/coverage-istanbul": "5.1.2",
+    "effect": "4.1.7",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

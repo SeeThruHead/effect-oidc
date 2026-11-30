@@ -1,0 +1,148 @@
+import { Schema } from "effect"
+
+type Unique = { readonly brand: unique symbol }
+
+const fields = { description: Schema.String }
+
+export class InvalidRequest extends Schema.TaggedError<InvalidRequest, Unique>()(
+  "InvalidRequest",
+  fields,
+) {}
+
+export class InvalidClient extends Schema.TaggedError<InvalidClient, Unique>()(
+  "InvalidClient",
+  fields,
+) {}
+
+export class InvalidGrant extends Schema.TaggedError<InvalidGrant, Unique>()(
+  "InvalidGrant",
+  fields,
+) {}
+
+export class UnauthorizedClient extends Schema.TaggedError<UnauthorizedClient, Unique>()(
+  "UnauthorizedClient",
+  fields,
+) {}
+
+export class UnsupportedGrantType extends Schema.TaggedError<UnsupportedGrantType, Unique>()(
+  "UnsupportedGrantType",
+  fields,
+) {}
+
+export class InvalidScope extends Schema.TaggedError<InvalidScope, Unique>()(
+  "InvalidScope",
+  fields,
+) {}
+
+export class AccessDenied extends Schema.TaggedError<AccessDenied, Unique>()(
+  "AccessDenied",
+  fields,
+) {}
+
+export class UnsupportedResponseType extends Schema.TaggedError<UnsupportedResponseType, Unique>()(
+  "UnsupportedResponseType",
+  fields,
+) {}
+
+export class ServerError extends Schema.TaggedError<ServerError, Unique>()("ServerError", fields) {}
+
+export class LoginRequired extends Schema.TaggedError<LoginRequired, Unique>()(
+  "LoginRequired",
+  fields,
+) {}
+
+export class ConsentRequired extends Schema.TaggedError<ConsentRequired, Unique>()(
+  "ConsentRequired",
+  fields,
+) {}
+
+export class AccountSelectionRequired extends Schema.TaggedError<
+  AccountSelectionRequired,
+  Unique
+>()("AccountSelectionRequired", fields) {}
+
+export class RequestNotSupported extends Schema.TaggedError<RequestNotSupported, Unique>()(
+  "RequestNotSupported",
+  fields,
+) {}
+
+export class RequestUriNotSupported extends Schema.TaggedError<RequestUriNotSupported, Unique>()(
+  "RequestUriNotSupported",
+  fields,
+) {}
+
+export class RegistrationNotSupported extends Schema.TaggedError<
+  RegistrationNotSupported,
+  Unique
+>()("RegistrationNotSupported", fields) {}
+
+export class InvalidToken extends Schema.TaggedError<InvalidToken, Unique>()(
+  "InvalidToken",
+  fields,
+) {}
+
+export class MissingToken extends Schema.TaggedError<MissingToken, Unique>()(
+  "MissingToken",
+  fields,
+) {}
+
+export class InsufficientScope extends Schema.TaggedError<InsufficientScope, Unique>()(
+  "InsufficientScope",
+  fields,
+) {}
+
+export const OAuthError = Schema.Union([
+  InvalidRequest,
+  InvalidClient,
+  InvalidGrant,
+  UnauthorizedClient,
+  UnsupportedGrantType,
+  InvalidScope,
+  AccessDenied,
+  UnsupportedResponseType,
+  ServerError,
+  LoginRequired,
+  ConsentRequired,
+  AccountSelectionRequired,
+  RequestNotSupported,
+  RequestUriNotSupported,
+  RegistrationNotSupported,
+  InvalidToken,
+  MissingToken,
+  InsufficientScope,
+])
+export type OAuthError = typeof OAuthError.Type
+
+export type Standing =
+  | "BadRequest"
+  | "Unauthenticated"
+  | "Unauthorized"
+  | "Forbidden"
+  | "Unavailable"
+
+type Registered = { readonly code: string; readonly standing: Standing }
+
+const registered: { readonly [Tag in OAuthError["_tag"]]: Registered } = {
+  InvalidRequest: { code: "invalid_request", standing: "BadRequest" },
+  InvalidClient: { code: "invalid_client", standing: "Unauthenticated" },
+  InvalidGrant: { code: "invalid_grant", standing: "BadRequest" },
+  UnauthorizedClient: { code: "unauthorized_client", standing: "BadRequest" },
+  UnsupportedGrantType: { code: "unsupported_grant_type", standing: "BadRequest" },
+  InvalidScope: { code: "invalid_scope", standing: "BadRequest" },
+  AccessDenied: { code: "access_denied", standing: "BadRequest" },
+  UnsupportedResponseType: { code: "unsupported_response_type", standing: "BadRequest" },
+  ServerError: { code: "server_error", standing: "Unavailable" },
+  LoginRequired: { code: "login_required", standing: "BadRequest" },
+  ConsentRequired: { code: "consent_required", standing: "BadRequest" },
+  AccountSelectionRequired: { code: "account_selection_required", standing: "BadRequest" },
+  RequestNotSupported: { code: "request_not_supported", standing: "BadRequest" },
+  RequestUriNotSupported: { code: "request_uri_not_supported", standing: "BadRequest" },
+  RegistrationNotSupported: { code: "registration_not_supported", standing: "BadRequest" },
+  InvalidToken: { code: "invalid_token", standing: "Unauthorized" },
+  MissingToken: { code: "", standing: "Unauthorized" },
+  InsufficientScope: { code: "insufficient_scope", standing: "Forbidden" },
+}
+
+export const codeOf = (error: OAuthError): string => registered[error._tag].code
+
+export const standingOf = (error: OAuthError): Standing => registered[error._tag].standing

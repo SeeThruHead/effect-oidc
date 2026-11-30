@@ -1,0 +1,33 @@
+{
+  "name": "@effect-oidc/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs -p tsconfig.json",
+    "lint": "effect-tsgo --tsrs-lint oxlint -c ../lint/oxlintrc.json src test",
+    "test": "bun --bun vitest run",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "dependencies": {
+    "effect": "4.1.7"
+  },
+  "devDependencies": {
+    "@effect-oidc/lint": "workspace:*",
+    "@effect/platform-bun": "4.1.7",
+    "@effect/tsgo": "0.74.1",
+    "@effect/vitest": "4.1.7",
+    "@types/bun": "1.4.3",
+    "@vitest/coverage-istanbul": "5.1.2",
+    "fast-check": "4.10.2",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

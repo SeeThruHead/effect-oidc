@@ -1,0 +1,9 @@
+node_modules/
+coverage/
+dist/
+.moon/cache/
+reports/
+.stryker-tmp/
+.data/
+states/
+*.log

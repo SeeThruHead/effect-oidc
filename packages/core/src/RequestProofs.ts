@@ -1,6 +1,6 @@
 import { Context, Effect, Layer } from "effect"
 import type { Call } from "./Endpoint.ts"
-import type { InvalidDpopProof, ServerError } from "./OAuthError.ts"
+import type { DpopNonceRequired, InvalidDpopProof, ServerError } from "./OAuthError.ts"
 import type { Parameters } from "./Parameters.ts"
 import * as Registry from "./Registry.ts"
 
@@ -12,7 +12,7 @@ export type Proven = {
 
 export type RequestProof = (
   proven: Proven,
-) => Effect.Effect<Parameters, InvalidDpopProof | ServerError>
+) => Effect.Effect<Parameters, DpopNonceRequired | InvalidDpopProof | ServerError>
 
 export class RequestProofs extends Context.Service<
   RequestProofs,

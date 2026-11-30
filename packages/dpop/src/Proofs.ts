@@ -1,10 +1,16 @@
 import { isType } from "@effect-oidc/core/MediaType"
-import { InvalidDpopProof, type ServerError, orServerError } from "@effect-oidc/core/OAuthError"
+import {
+  InvalidDpopProof,
+  type DpopNonceRequired,
+  type ServerError,
+  orServerError,
+} from "@effect-oidc/core/OAuthError"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import * as Table from "@effect-oidc/core/Table"
 import { Context, DateTime, Duration, Effect, Layer, Schema } from "effect"
 import { Digest, Signature } from "effect/crypto"
 import { Jwk, Jws, Jwt } from "effect/jose"
+import { Nonces } from "./Nonces.ts"
 
 const TYPE = "dpop+jwt"
 
@@ -46,6 +52,7 @@ const decodeClaims = Schema.decodeEffect(
       htu: Schema.String,
       iat: Schema.Finite,
       ath: Schema.optionalKey(Schema.String),
+      nonce: Schema.optionalKey(Schema.String),
     }),
   ),
 )
@@ -77,7 +84,7 @@ export class Proofs extends Context.Service<
     readonly verify: (
       proof: string,
       expected: Expected,
-    ) => Effect.Effect<Thumbprint, InvalidDpopProof | ServerError>
+    ) => Effect.Effect<Thumbprint, DpopNonceRequired | InvalidDpopProof | ServerError>
   }
 >()("@effect-oidc/dpop/Proofs") {
   static readonly layer = (offered: ReadonlyArray<Jwk.AsymmetricAlgorithm>) =>
@@ -85,6 +92,7 @@ export class Proofs extends Context.Service<
       Proofs,
       Effect.gen(function* () {
         const digest = yield* Digest.Digest
+        const nonces = yield* Nonces
         const secrets = yield* Secrets
         const signature = yield* Signature.Signature
         const used = yield* Table.make("dpop-proofs", Schema.Struct({}))
@@ -129,6 +137,8 @@ export class Proofs extends Context.Service<
           if (!isForHere(claims, expected)) return yield* invalid
           if (!isRecent(claims, DateTime.toEpochMillis(now) / 1000)) return yield* invalid
           if (!(yield* isOver(claims, expected.token))) return yield* invalid
+
+          yield* nonces.check(claims.nonce)
           if (!(yield* isFirstUse(thumbprint, claims))) return yield* invalid
 
           return thumbprint

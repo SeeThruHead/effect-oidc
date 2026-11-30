@@ -32,6 +32,7 @@ export const passingTables: ReadonlyArray<string> = [
   "codes",
   "device-user-codes",
   "devices",
+  "dpop-nonces",
   "dpop-proofs",
   "federated-tokens",
   "grants",

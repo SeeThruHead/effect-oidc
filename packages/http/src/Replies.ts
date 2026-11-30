@@ -65,9 +65,13 @@ const challenge = ({ code, description, scheme }: Failed): string =>
 const bodyOf = ({ code, description }: Failed) =>
   code === "" ? {} : { error: code, error_description: description }
 
+const headersOf = ({ nonce }: Failed) =>
+  nonce === undefined ? neverStored : { ...neverStored, "dpop-nonce": nonce }
+
 const failedResponse = (reply: Failed): Response => {
   const status = statuses[reply.standing]
-  const response = HttpServerResponse.jsonUnsafe(bodyOf(reply), { status, headers: neverStored })
+  const headers = headersOf(reply)
+  const response = HttpServerResponse.jsonUnsafe(bodyOf(reply), { status, headers })
   if (status !== 401 && status !== 403) return response
 
   return HttpServerResponse.setHeader(response, "www-authenticate", challenge(reply))

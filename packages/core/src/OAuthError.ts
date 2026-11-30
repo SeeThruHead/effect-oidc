@@ -54,6 +54,18 @@ export class InvalidDpopProof extends Schema.TaggedError<InvalidDpopProof, Uniqu
   fields,
 ) {}
 
+const nonceFields = { ...fields, nonce: Schema.String }
+
+export class DpopNonceRequired extends Schema.TaggedError<DpopNonceRequired, Unique>()(
+  "DpopNonceRequired",
+  nonceFields,
+) {}
+
+export class TokenNonceRequired extends Schema.TaggedError<TokenNonceRequired, Unique>()(
+  "TokenNonceRequired",
+  nonceFields,
+) {}
+
 export class InvalidAuthorizationDetails extends Schema.TaggedError<
   InvalidAuthorizationDetails,
   Unique
@@ -166,6 +178,8 @@ export const OAuthError = Schema.Union([
   UnknownUserId,
   InvalidBindingMessage,
   InvalidDpopProof,
+  DpopNonceRequired,
+  TokenNonceRequired,
   InvalidAuthorizationDetails,
   AccessDenied,
   UnsupportedResponseType,
@@ -209,6 +223,8 @@ const registered: { readonly [Tag in OAuthError["_tag"]]: Registered } = {
   UnknownUserId: { code: "unknown_user_id", standing: "BadRequest" },
   InvalidBindingMessage: { code: "invalid_binding_message", standing: "BadRequest" },
   InvalidDpopProof: { code: "invalid_dpop_proof", standing: "BadRequest" },
+  DpopNonceRequired: { code: "use_dpop_nonce", standing: "BadRequest" },
+  TokenNonceRequired: { code: "use_dpop_nonce", standing: "Unauthorized" },
   InvalidAuthorizationDetails: { code: "invalid_authorization_details", standing: "BadRequest" },
   AccessDenied: { code: "access_denied", standing: "BadRequest" },
   UnsupportedResponseType: { code: "unsupported_response_type", standing: "BadRequest" },

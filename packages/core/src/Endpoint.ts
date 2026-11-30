@@ -49,6 +49,7 @@ export const Reply = Schema.TaggedUnion({
       "Unavailable",
     ]),
     scheme: Challenge,
+    nonce: Schema.optionalKey(Schema.String),
   },
   Refused: { code: Schema.String, description: Schema.String },
 })
@@ -93,6 +94,7 @@ export const failed =
       description: error.description,
       standing: OAuthError.standingOf(error),
       scheme,
+      ...("nonce" in error ? { nonce: error.nonce } : {}),
     })
 
 export const refused = (error: OAuthError.OAuthError): Answer =>

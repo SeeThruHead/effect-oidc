@@ -6,7 +6,7 @@ type Response = HttpServerResponse.HttpServerResponse
 export const open = (response: Response): Response =>
   HttpServerResponse.setHeaders(response, {
     "access-control-allow-origin": "*",
-    "access-control-expose-headers": "www-authenticate",
+    "access-control-expose-headers": "www-authenticate, dpop-nonce",
   })
 
 export const preflight = (methods: ReadonlyArray<Method>): Response =>

@@ -499,6 +499,145 @@ layer(siteWith())("DPoP", (it) => {
   )
 })
 
+const nonceIn = ({ headers }: Reply) => headers.get("dpop-nonce") ?? ""
+
+const proofFor = Effect.fnUntraced(function* (key: Key, nonce: string) {
+  const proof = yield* proofBy(key, { nonce })
+
+  return withProof(proof)
+})
+
+const freshNonce = Effect.fnUntraced(function* (by: Visitor, key: Key) {
+  const request = { response_type: "code", redirect_uri: Provider.callback, scope: "openid" }
+  const proof = yield* proofBy(key, { htu: `${issuer}/par` })
+
+  return nonceIn(yield* by.post("/par", request, withProof(proof)))
+})
+
+layer(siteWith({ nonces: true }))("a provider that gives nonces", (it) => {
+  it.effect("asks for one, and the code is still good with it", () =>
+    Effect.gen(function* () {
+      const ada = yield* visitor
+      const key = yield* makeKey()
+      const reply = yield* signIn(ada)
+      const bare = yield* proofBy(key)
+      const refused = yield* exchange(ada, codeIn(reply), {}, withProof(bare))
+      const nonce = nonceIn(refused)
+      const headers = yield* proofFor(key, nonce)
+      const answered = yield* exchange(ada, codeIn(reply), {}, headers)
+
+      assert.strictEqual(refused.status, 400)
+      assert.include(refused.json, { error: "use_dpop_nonce" })
+      assert.isAtLeast(nonce.length, 40)
+      assert.include(refused.headers.get("access-control-expose-headers") ?? "", "dpop-nonce")
+      assert.strictEqual(answered.status, 200)
+      assert.isNull(answered.headers.get("dpop-nonce"))
+    }),
+  )
+
+  it.effect("asks where a token is used too, as that place does", () =>
+    Effect.gen(function* () {
+      const ada = yield* visitor
+      const key = yield* makeKey()
+      const nonce = yield* freshNonce(ada, key)
+      const reply = yield* signIn(ada)
+      const headers = yield* proofFor(key, nonce)
+      const answered = yield* exchange(ada, codeIn(reply), {}, headers)
+      const { access_token } = yield* tokensIn(answered.json)
+      const refused = yield* askInfo(ada, access_token, key)
+      const info = yield* askInfo(ada, access_token, key, { nonce: nonceIn(refused) })
+
+      assert.strictEqual(refused.status, 401)
+      assert.match(refused.headers.get("www-authenticate") ?? "", /^DPoP error="use_dpop_nonce"/)
+      assert.strictEqual(info.status, 200)
+    }),
+  )
+
+  it.effect("takes the last one for a while, then no longer", () =>
+    Effect.gen(function* () {
+      const ada = yield* visitor
+      const key = yield* makeKey()
+      const nonce = yield* freshNonce(ada, key)
+      yield* TestClock.adjust("5 minutes")
+      const reply = yield* signIn(ada)
+      const next = yield* freshNonce(ada, key)
+      const later = yield* proofFor(key, nonce)
+      const answered = yield* exchange(ada, codeIn(reply), {}, later)
+      yield* TestClock.adjust("5 minutes")
+      const again = yield* signIn(ada)
+      const tooLate = yield* proofFor(key, nonce)
+      const refused = yield* exchange(ada, codeIn(again), {}, tooLate)
+
+      assert.notStrictEqual(next, nonce)
+      assert.strictEqual(answered.status, 200)
+      assert.include(refused.json, { error: "use_dpop_nonce" })
+    }),
+  )
+
+  it.effect("does not take one made up, and does not ask an app that binds nothing", () =>
+    Effect.gen(function* () {
+      const ada = yield* visitor
+      const key = yield* makeKey()
+      const reply = yield* signIn(ada)
+      const headers = yield* proofFor(key, "made up")
+      const refused = yield* exchange(ada, codeIn(reply), {}, headers)
+      const plain = yield* exchange(ada, codeIn(reply))
+
+      assert.include(refused.json, { error: "use_dpop_nonce" })
+      assert.strictEqual(plain.status, 200)
+    }),
+  )
+
+  it.effect("lets a public app renew after asking it for one", () =>
+    Effect.gen(function* () {
+      const ada = yield* visitor
+      const key = yield* makeKey()
+      const nonce = yield* freshNonce(ada, key)
+      const asked = yield* signIn(ada, {
+        client_id: "public",
+        scope: "openid offline_access",
+        prompt: "consent",
+        code_challenge: challenge,
+        code_challenge_method: "S256",
+      })
+      const reply = yield* ada.send(`${interactionOf(asked)}/consent`, {
+        method: "POST",
+        body: new URLSearchParams([
+          ["scope", "openid"],
+          ["scope", "offline_access"],
+        ]),
+      })
+      const first = yield* proofBy(key, { nonce })
+      const answered = yield* exchange(
+        ada,
+        codeIn(reply),
+        { client_id: "public", code_verifier: verifier },
+        { dpop: first },
+      )
+      const { refresh_token = "" } = yield* tokensIn(answered.json)
+      const form = { grant_type: "refresh_token", refresh_token, client_id: "public" }
+      const bare = yield* proofBy(key)
+      const refused = yield* ada.post("/token", form, { dpop: bare })
+      const fresh = yield* proofBy(key, { nonce: nonceIn(refused) })
+      const renewed = yield* ada.post("/token", form, { dpop: fresh })
+
+      assert.include(refused.json, { error: "use_dpop_nonce" })
+      assert.strictEqual(renewed.status, 200)
+    }),
+  )
+
+  it.effect("cannot ask while storage is down", () =>
+    Effect.gen(function* () {
+      const ada = yield* visitor
+      const key = yield* makeKey()
+      const proof = yield* proofBy(key, { htu: `${issuer}/par` })
+      const reply = yield* during("find dpop-nonces", ada.post("/par", {}, withProof(proof)))
+
+      assert.include(reply.json, { error: "server_error" })
+    }),
+  )
+})
+
 layer(siteWith({ required: true }))("a provider that only gives bound tokens", (it) => {
   it.effect("refuses any app without a proof", () =>
     Effect.gen(function* () {

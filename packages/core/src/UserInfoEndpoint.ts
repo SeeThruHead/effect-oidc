@@ -3,7 +3,7 @@ import { AccountProvider, releasedClaims } from "./AccountProvider.ts"
 import { type ClaimSet, pick, requestedClaims } from "./Claims.ts"
 import type { Client } from "./Client.ts"
 import { ClientRegistry } from "./ClientRegistry.ts"
-import { Confirmations, type Use } from "./Confirmations.ts"
+import { Confirmations, type ConfirmationError, type Use } from "./Confirmations.ts"
 import * as Endpoint from "./Endpoint.ts"
 import { Grants } from "./Grants.ts"
 import { AccessToken } from "./Ids.ts"
@@ -14,7 +14,6 @@ import {
   MissingToken,
   orServerError,
   InvalidRequest,
-  type ServerError,
 } from "./OAuthError.ts"
 import * as Parameters from "./Parameters.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
@@ -22,11 +21,11 @@ import { Subjects } from "./Subjects.ts"
 import { TokenSigner } from "./TokenSigner.ts"
 
 export type UserInfoError =
+  | ConfirmationError
   | InsufficientScope
   | InvalidRequest
   | InvalidToken
   | MissingToken
-  | ServerError
 
 export type UserInfo =
   | { readonly _tag: "Plain"; readonly claims: ClaimSet }
@@ -82,7 +81,7 @@ export class UserInfoEndpoint extends Context.Service<
   {
     readonly userInfo: (
       use: Use,
-    ) => Effect.Effect<UserInfo, InsufficientScope | InvalidToken | ServerError>
+    ) => Effect.Effect<UserInfo, ConfirmationError | InsufficientScope | InvalidToken>
   }
 >()("@effect-oidc/core/UserInfoEndpoint") {
   static readonly layer = Layer.effect(

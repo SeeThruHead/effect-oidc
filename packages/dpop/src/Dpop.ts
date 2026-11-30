@@ -1,7 +1,7 @@
 import type { Client } from "@effect-oidc/core/Client"
 import { Confirmations } from "@effect-oidc/core/Confirmations"
 import * as Endpoint from "@effect-oidc/core/Endpoint"
-import { InvalidDpopProof, InvalidRequest } from "@effect-oidc/core/OAuthError"
+import { InvalidDpopProof, InvalidRequest, TokenNonceRequired } from "@effect-oidc/core/OAuthError"
 import { Parameters } from "@effect-oidc/core/Parameters"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
 import { RequestExtensions } from "@effect-oidc/core/RequestExtensions"
@@ -10,6 +10,7 @@ import { PATH as TOKEN_PATH } from "@effect-oidc/core/TokenEndpoint"
 import { TokenRules, type TokenRule } from "@effect-oidc/core/TokenRules"
 import { Effect, Layer, Option, Schema } from "effect"
 import type { Jwk } from "effect/jose"
+import { Nonces } from "./Nonces.ts"
 import { Proofs, Thumbprint, algorithms as allAlgorithms } from "./Proofs.ts"
 
 const HEADER = "dpop"
@@ -32,10 +33,15 @@ const otherKey = new InvalidDpopProof({ description: "the DPoP proof is by anoth
 
 export type Options = {
   readonly required?: boolean
+  readonly nonces?: boolean
   readonly algorithms?: ReadonlyArray<Jwk.AsymmetricAlgorithm>
 }
 
-export const layer = ({ algorithms = allAlgorithms, required = false }: Options = {}) =>
+export const layer = ({
+  algorithms = allAlgorithms,
+  nonces = false,
+  required = false,
+}: Options = {}) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const { issuer } = yield* ProviderConfig
@@ -98,7 +104,11 @@ export const layer = ({ algorithms = allAlgorithms, required = false }: Options 
 
           return yield* proofs.verify(proof, { method: call.method, url, token }).pipe(
             Effect.map((jkt) => jkt === value),
-            Effect.catchTag("InvalidDpopProof", () => Effect.succeed(false)),
+            Effect.catchTags({
+              InvalidDpopProof: () => Effect.succeed(false),
+              DpopNonceRequired: ({ description, nonce }) =>
+                new TokenNonceRequired({ description, nonce }),
+            }),
           )
         }),
       })
@@ -107,4 +117,7 @@ export const layer = ({ algorithms = allAlgorithms, required = false }: Options 
         Effect.succeed({ dpop_signing_alg_values_supported: [...algorithms] }),
       )
     }),
-  ).pipe(Layer.provide(Proofs.layer(algorithms)))
+  ).pipe(
+    Layer.provide(Proofs.layer(algorithms)),
+    Layer.provide(nonces ? Nonces.layer : Nonces.layerOff),
+  )

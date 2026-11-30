@@ -5,7 +5,7 @@ import type { Presented } from "./ClientAuthentication.ts"
 import type { Bound } from "./Confirmations.ts"
 import type { Grant } from "./Grant.ts"
 import type { Scope } from "./Ids.ts"
-import type { InvalidDpopProof, InvalidGrant } from "./OAuthError.ts"
+import type { DpopNonceRequired, InvalidDpopProof, InvalidGrant } from "./OAuthError.ts"
 import type { ExtensionError } from "./RequestExtensions.ts"
 import * as Registry from "./Registry.ts"
 
@@ -24,7 +24,7 @@ export type TokenChange = {
   readonly bound?: Bound
 }
 
-export type TokenRuleError = ExtensionError | InvalidDpopProof | InvalidGrant
+export type TokenRuleError = DpopNonceRequired | ExtensionError | InvalidDpopProof | InvalidGrant
 
 export type TokenRule = (request: TokenRequest) => Effect.Effect<TokenChange, TokenRuleError>
 

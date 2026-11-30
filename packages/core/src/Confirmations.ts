@@ -2,7 +2,7 @@ import { Array, Context, Effect, Layer, Option, Record, Schema } from "effect"
 import type { ClaimSet } from "./Claims.ts"
 import type { Call, Scheme } from "./Endpoint.ts"
 import type { AccessToken } from "./Ids.ts"
-import type { ServerError } from "./OAuthError.ts"
+import type { ServerError, TokenNonceRequired } from "./OAuthError.ts"
 import * as Registry from "./Registry.ts"
 
 export const Bound = Schema.Record(Schema.String, Schema.String)
@@ -15,9 +15,11 @@ export type Use = {
   readonly url: string
 }
 
+export type ConfirmationError = ServerError | TokenNonceRequired
+
 export type Confirmation = {
   readonly scheme: Scheme
-  readonly confirms: (value: string, use: Use) => Effect.Effect<boolean, ServerError>
+  readonly confirms: (value: string, use: Use) => Effect.Effect<boolean, ConfirmationError>
 }
 
 const decodeBound = Schema.decodeUnknownOption(Bound)
@@ -31,7 +33,7 @@ export class Confirmations extends Context.Service<
     readonly registry: Registry.Registry<Confirmation>
     readonly schemeOf: (bound: Bound) => Effect.Effect<Scheme>
     readonly schemeFor: (claims: ClaimSet) => Effect.Effect<Scheme>
-    readonly allow: (claims: ClaimSet, use: Use) => Effect.Effect<boolean, ServerError>
+    readonly allow: (claims: ClaimSet, use: Use) => Effect.Effect<boolean, ConfirmationError>
   }
 >()("@effect-oidc/core/Confirmations") {
   static readonly layer = Layer.effect(

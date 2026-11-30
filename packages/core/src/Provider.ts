@@ -25,7 +25,7 @@ import { ResponseTypes } from "./ResponseType.ts"
 import { Scopes } from "./Scopes.ts"
 import { Secrets } from "./Secrets.ts"
 import { Sessions } from "./Sessions.ts"
-import { GrantTypes, TokenEndpoint } from "./TokenEndpoint.ts"
+import { GrantTypes, TokenChecks, TokenEndpoint } from "./TokenEndpoint.ts"
 import { TokenSigner } from "./TokenSigner.ts"
 import { TokenIssuer } from "./TokenIssuer.ts"
 import { TokenRules } from "./TokenRules.ts"
@@ -45,6 +45,7 @@ const registries = Layer.mergeAll(
   RequestResolution.layer,
   RequestExtensions.layer,
   RequestProofs.layer,
+  TokenChecks.layer,
   TokenRules.layer,
   Confirmations.layer,
   AccessTokenFormats.layer,

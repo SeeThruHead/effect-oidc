@@ -22,6 +22,7 @@ import { GrantTypes, presentedBy, type GrantType } from "@effect-oidc/core/Token
 import * as Polling from "@effect-oidc/grant-device/Polling"
 import { INTERVAL_SECONDS } from "@effect-oidc/grant-device/Waiting"
 import { Duration, Effect, Layer, Option, Predicate, Schema } from "effect"
+import { Jwt, type Jwk } from "effect/jose"
 import { Approvers, type Hint } from "./Approvers.ts"
 import { AuthReqId, Backchannel, GRANT_TYPE, type Notice } from "./Backchannel.ts"
 import { modeOf } from "./Delivery.ts"
@@ -86,9 +87,54 @@ const mayAsk = (client: Client): boolean =>
 const mayBeTold = (client: Client, push: boolean): boolean =>
   modeOf(client) !== "push" || (push && isBoundAsAsked(client, {}))
 
-export type Options = { readonly push?: boolean }
+const unsupported = new InvalidRequest({ description: "such requests are not supported" })
 
-const endpoints = ({ push = false }: Options) =>
+const outsideIt = new InvalidRequest({ description: "a signed request carries everything itself" })
+
+const besideSigned = new Set([
+  "request",
+  "client_id",
+  "client_secret",
+  "client_assertion",
+  "client_assertion_type",
+])
+
+const standsAlone = (given: Parameters.Parameters): boolean =>
+  Object.keys(given).every((name) => besideSigned.has(name))
+
+const decodeWhole = Schema.decodeUnknownEffect(
+  Schema.Struct({
+    iss: Schema.String,
+    aud: Schema.Union([Schema.String, Schema.Array(Schema.String)]),
+    exp: Schema.Finite,
+    iat: Schema.Finite,
+    nbf: Schema.Finite,
+    jti: Schema.NonEmptyString,
+  }),
+)
+
+const checkAlone = Effect.fnUntraced(function* (request: string, given: Parameters.Parameters) {
+  if (!standsAlone(given)) return yield* outsideIt
+
+  yield* Jwt.decodeUnverified(request).pipe(
+    Effect.flatMap(({ claims }) => decodeWhole(claims)),
+    Effect.mapError(
+      () => new InvalidRequest({ description: "the signed request lacks a claim it must have" }),
+    ),
+  )
+})
+
+export type Options = {
+  readonly push?: boolean
+  readonly requestAlgorithms?: ReadonlyArray<Jwk.AsymmetricAlgorithm>
+}
+
+const signingMetadata = (algorithms: Options["requestAlgorithms"]) =>
+  algorithms === undefined
+    ? {}
+    : { backchannel_authentication_request_signing_alg_values_supported: [...algorithms] }
+
+const endpoints = ({ push = false, requestAlgorithms }: Options) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const { issuer } = yield* ProviderConfig
@@ -102,13 +148,22 @@ const endpoints = ({ push = false }: Options) =>
       const redeem = yield* Polling.makeExchange
       const resolution = yield* RequestResolution
 
-      const resolved = Effect.fnUntraced(function* (client: Client, given: Parameters.Parameters) {
-        const opening = yield* resolution.find(REQUEST_OBJECT)
-        if (Option.isSome(opening)) return yield* opening.value(client, given, given)
-        if (given["request"] === undefined) return given
+      const resolved = Effect.fnUntraced(
+        function* (client: Client, given: Parameters.Parameters) {
+          const opening = yield* resolution.find(REQUEST_OBJECT)
+          const { request, request_uri } = given
+          if (request_uri !== undefined) return yield* unsupported
+          if (request !== undefined) yield* checkAlone(request, given)
+          if (Option.isSome(opening)) return yield* opening.value(client, given, given)
+          if (request !== undefined) return yield* unsupported
 
-        return yield* new InvalidRequest({ description: "request objects are not supported" })
-      })
+          return given
+        },
+        Effect.catchTag(
+          "InvalidRequestObject",
+          ({ description }) => new InvalidRequest({ description }),
+        ),
+      )
 
       const scopesFor = Effect.fnUntraced(function* (client: Client, asked: string) {
         const names = words(asked)
@@ -227,6 +282,7 @@ const endpoints = ({ push = false }: Options) =>
           backchannel_authentication_endpoint: `${issuer}${PATH}`,
           backchannel_token_delivery_modes_supported: ["poll", "ping", ...(push ? ["push"] : [])],
           backchannel_user_code_parameter_supported: false,
+          ...signingMetadata(requestAlgorithms),
         }),
       )
     }),

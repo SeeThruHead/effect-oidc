@@ -4,7 +4,7 @@ import type { ClientId } from "@effect-oidc/core/Ids"
 import { WebUrl } from "@effect-oidc/core/Uris"
 import { Outgoing } from "@effect-oidc/outgoing/Outgoing"
 import { Duration, Effect, Option, Schema } from "effect"
-import { HttpClientRequest } from "effect/http"
+import { HttpClientRequest, type HttpClientError } from "effect/http"
 
 const TIMEOUT = Duration.seconds(5)
 
@@ -35,6 +35,14 @@ const addressFor =
       Option.map((settings) => settings.backchannel_client_notification_endpoint),
     )
 
+const BUSY = [408, 425, 429]
+
+const isRefusal = ({ response }: HttpClientError.HttpClientError): boolean => {
+  if (response === undefined || BUSY.includes(response.status)) return false
+
+  return response.status < 500
+}
+
 export const make = Effect.fnUntraced(function* (mode: Mode) {
   const clients = yield* ClientRegistry
   const outgoing = yield* Outgoing
@@ -52,6 +60,8 @@ export const make = Effect.fnUntraced(function* (mode: Mode) {
       HttpClientRequest.bearerToken(token),
       HttpClientRequest.bodyJsonUnsafe(body),
       outgoing.client.execute,
+      Effect.asVoid,
+      Effect.catchIf(isRefusal, (error) => Effect.logWarning("an app refused a notice", error)),
       Effect.timeout(TIMEOUT),
     )
 

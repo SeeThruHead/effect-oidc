@@ -8,6 +8,7 @@ import {
 import { Confirmations } from "@effect-oidc/core/Confirmations"
 import * as Endpoint from "@effect-oidc/core/Endpoint"
 import { InvalidRequest, orServerError } from "@effect-oidc/core/OAuthError"
+import { TokenChecks, type TokenCheck } from "@effect-oidc/core/TokenEndpoint"
 import { TokenRules, type TokenRule } from "@effect-oidc/core/TokenRules"
 import { WebUrl } from "@effect-oidc/core/Uris"
 import { Effect, Layer, Option, Record, Schema } from "effect"
@@ -114,6 +115,7 @@ export const layer = ({ aliases, trust }: Options) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const authentication = yield* ClientAuthentication
+      const tokenChecks = yield* TokenChecks
       const confirmations = yield* Confirmations
       const digest = yield* Digest.Digest
       const documents = yield* ClientDocuments
@@ -130,8 +132,8 @@ export const layer = ({ aliases, trust }: Options) =>
         Effect.provideService(Digest.Digest, digest),
       )
 
-      const thumbprintIn = Effect.fnUntraced(function* (header: string) {
-        const certificate = yield* Effect.option(certificateIn(header))
+      const thumbprintIn = Effect.fnUntraced(function* (proofs: Endpoint.Call["proofs"]) {
+        const certificate = yield* Effect.option(certificateIn(proofs[PROOF] ?? ""))
 
         return Option.map(certificate, ({ thumbprint }) => thumbprint)
       })
@@ -185,21 +187,27 @@ export const layer = ({ aliases, trust }: Options) =>
           ),
       }
 
-      const rule: TokenRule = Effect.fn("Mtls.rule")(function* ({ client, presented }) {
+      const bindingFor = Effect.fnUntraced(function* (client: Client, presented: Presented) {
         if (Option.isNone(decodeDemand(client.metadata))) return {}
 
-        const thumbprint = yield* thumbprintIn(presented.proofs[PROOF] ?? "")
+        const thumbprint = yield* thumbprintIn(presented.proofs)
         if (Option.isNone(thumbprint)) return yield* missing
 
         return { bound: { [CONFIRMATION]: thumbprint.value } }
       }, orServerError)
 
+      const check: TokenCheck = ({ client, presented }) =>
+        Effect.asVoid(bindingFor(client, presented))
+
+      const rule: TokenRule = ({ client, presented }) => bindingFor(client, presented)
+
       yield* authentication.methods.add(name, method)
+      yield* tokenChecks.add("mtls", check)
       yield* rules.add("mtls", rule)
       yield* confirmations.registry.add(CONFIRMATION, {
         scheme: "Bearer",
         confirms: Effect.fn("Mtls.confirms")(function* (value, { call }) {
-          const thumbprint = yield* thumbprintIn(call.proofs[PROOF] ?? "")
+          const thumbprint = yield* thumbprintIn(call.proofs)
 
           return Option.contains(thumbprint, value)
         }),

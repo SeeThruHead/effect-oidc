@@ -12,7 +12,9 @@ import {
   type AuthorizationPending,
   type ExpiredToken,
   type InvalidClient,
+  type InvalidDpopProof,
   type InvalidGrant,
+  type ServerError,
   type SlowDown,
 } from "./OAuthError.ts"
 import * as Parameters from "./Parameters.ts"
@@ -42,6 +44,17 @@ export class GrantTypes extends Context.Service<GrantTypes, Registry.Registry<Gr
   static readonly layer = Layer.effect(GrantTypes, Registry.make<GrantType>("GrantTypes"))
 }
 
+export type TokenCheck = (request: {
+  readonly client: Client
+  readonly presented: Presented
+}) => Effect.Effect<void, InvalidDpopProof | InvalidRequest | ServerError>
+
+export class TokenChecks extends Context.Service<TokenChecks, Registry.Registry<TokenCheck>>()(
+  "@effect-oidc/core/TokenChecks",
+) {
+  static readonly layer = Layer.effect(TokenChecks, Registry.make<TokenCheck>("TokenChecks"))
+}
+
 export type TokenError = GrantTypeError | InvalidClient | UnsupportedGrantType
 
 export const PATH = "/token"
@@ -69,6 +82,7 @@ export class TokenEndpoint extends Context.Service<
     Effect.gen(function* () {
       const { issuer } = yield* ProviderConfig
       const authentication = yield* ClientAuthentication
+      const checks = yield* TokenChecks
       const grantTypes = yield* GrantTypes
 
       const token = Effect.fn("TokenEndpoint.token")(function* (presented: Presented) {
@@ -82,6 +96,9 @@ export class TokenEndpoint extends Context.Service<
           return yield* new UnsupportedGrantType({ description: "grant_type is not supported" })
         if (!allowsGrant(client, name))
           return yield* new UnauthorizedClient({ description: `the client may not use ${name}` })
+
+        const all = yield* checks.all
+        yield* Effect.forEach(all, (check) => check({ client, presented }), { discard: true })
 
         return yield* grantType.value({ client, parameters: presented.parameters, presented })
       })

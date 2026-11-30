@@ -61,6 +61,12 @@ const withFacts = (waiting: Waiting, facts: DeviceLifecycle.DeviceFacts): Waitin
   nextPollAt: facts.nextPollAt,
 })
 
+const answeredWith = (waiting: Waiting, facts: DeviceLifecycle.DeviceFacts): Waiting => {
+  const answered = withFacts(waiting, facts)
+
+  return waiting.notice === undefined ? answered : { ...answered, nextPollAt: 0 }
+}
+
 const isOpenAt =
   (now: DateTime.Utc) =>
   ({ denied, expiresAt, grant }: Waiting): boolean =>
@@ -124,13 +130,11 @@ export const make = Effect.fnUntraced(function* (name: string) {
         ...factsOf(waiting),
         now: secondsOf(now),
       })
-      const value = withFacts(waiting, facts)
-      const isApproved = outcome === "Approved"
+      if (outcome !== "Approved") return { value: waiting, result: Option.none() }
 
-      return {
-        value: isApproved ? { ...value, grant: grant.id } : value,
-        result: isApproved ? Option.some(value) : Option.none(),
-      }
+      const value = { ...answeredWith(waiting, facts), grant: grant.id }
+
+      return { value, result: Option.some(value) }
     })
     const won = Option.flatten(answered)
     if (Option.isNone(won)) yield* grants.revoke(grant.id)
@@ -145,9 +149,11 @@ export const make = Effect.fnUntraced(function* (name: string) {
         ...factsOf(waiting),
         now: secondsOf(now),
       })
-      const value = withFacts(waiting, facts)
+      if (outcome !== "Denied") return { value: waiting, result: Option.none() }
 
-      return { value, result: outcome === "Denied" ? Option.some(value) : Option.none() }
+      const value = answeredWith(waiting, facts)
+
+      return { value, result: Option.some(value) }
     })
 
     return Option.flatten(answered)

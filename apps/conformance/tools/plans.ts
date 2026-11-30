@@ -1,4 +1,4 @@
-import { Config, Effect } from "effect"
+import { Config, Effect, FileSystem } from "effect"
 import * as FapiKeys from "../src/FapiKeys.ts"
 import { registrations } from "../src/Fixtures.ts"
 import { browser, discoveryUrl, override, resourceUrl } from "./browser.ts"
@@ -28,11 +28,51 @@ const fapiClient = (name: (typeof FapiKeys.names)[number], keys: FapiKeys.FapiKe
   jwks: { keys: [keys[name]] },
 })
 
+const CIBA = "fapi-ciba-id1-test-plan"
+
+const approvalUrl =
+  "https://op.test:9443/conformance/ciba?auth_req_id={auth_req_id}&action={action}"
+
+const certificateOf = Effect.fnUntraced(function* (name: (typeof FapiKeys.names)[number]) {
+  const files = yield* FileSystem.FileSystem
+
+  return {
+    cert: yield* files.readFileString(`.data/${name}.crt`),
+    key: yield* files.readFileString(`.data/${name}.key`),
+  }
+})
+
+const cibaConfiguration = Effect.fnUntraced(function* (keys: FapiKeys.FapiKeys) {
+  const person = { hint_type: "login_hint", hint_value: "foo", acr_value: "1" }
+
+  return {
+    ...configuration,
+    automated_ciba_approval_url: approvalUrl,
+    client: { ...fapiClient("first", keys), ...person },
+    client2: { ...fapiClient("second", keys), ...person },
+    mtls: yield* certificateOf("first"),
+    mtls2: yield* certificateOf("second"),
+    resource: { resourceUrl },
+  }
+})
+
+export const variantFor = Effect.fnUntraced(function* (plan: string) {
+  if (plan !== CIBA) return plans[plan] ?? {}
+
+  return {
+    ciba_mode: yield* Config.String("CIBA_MODE"),
+    client_auth_type: "private_key_jwt",
+    client_registration: "static_client",
+    fapi_ciba_profile: "plain_fapi",
+  }
+})
+
 export const configurationFor = Effect.fnUntraced(function* (plan: string) {
-  if (!plan.startsWith("fapi2-")) return configuration
+  if (!plan.startsWith("fapi")) return configuration
 
   const path = yield* Config.String("FAPI_KEYS")
   const keys = yield* FapiKeys.read(path)
+  if (plan === CIBA) return yield* cibaConfiguration(keys)
 
   return {
     ...configuration,

@@ -15,6 +15,7 @@
     "apps/conformance": {
       "name": "@effect-oidc/conformance",
       "dependencies": {
+        "@effect-oidc/ciba": "workspace:*",
         "@effect-oidc/client-assertion": "workspace:*",
         "@effect-oidc/client-documents": "workspace:*",
         "@effect-oidc/core": "workspace:*",
@@ -30,6 +31,7 @@
         "@effect-oidc/logout": "workspace:*",
         "@effect-oidc/logout-backchannel": "workspace:*",
         "@effect-oidc/logout-frontchannel": "workspace:*",
+        "@effect-oidc/mtls": "workspace:*",
         "@effect-oidc/outgoing": "workspace:*",
         "@effect-oidc/pairwise": "workspace:*",
         "@effect-oidc/par": "workspace:*",

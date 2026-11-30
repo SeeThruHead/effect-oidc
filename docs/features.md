@@ -93,6 +93,7 @@ A layer adds to the registry that fits. Each is a service in `core`.
 | Registry                               | To add                                                                          |
 | -------------------------------------- | ------------------------------------------------------------------------------- |
 | `RequestExtensions`                    | a parameter of a request that stays with the grant, and what to tell the person |
+| `TokenChecks`                          | what every token request of a client must come with                             |
 | `TokenRules`                           | what a token request changes about its token                                    |
 | `Confirmations`                        | how a token bound to something is presented                                     |
 | `RequestProofs`                        | a proof that comes with a pushed request                                        |

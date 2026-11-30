@@ -75,6 +75,10 @@ jobs:
         run: FEATURES=fapi bun run suite:up && bun run suite fapi2-security-profile
       - name: FAPI 2.0 message signing
         run: FEATURES=fapi-message-signing bun run suite:up && bun run suite fapi2-message-signing
+      - name: FAPI-CIBA, polling
+        run: FEATURES=fapi-ciba-poll bun run suite:up && bun run suite fapi-ciba-poll
+      - name: FAPI-CIBA, pinged
+        run: FEATURES=fapi-ciba-ping bun run suite:up && bun run suite fapi-ciba-ping
       - name: Stop
         if: always()
         run: bun run suite:down

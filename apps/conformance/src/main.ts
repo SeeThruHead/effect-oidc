@@ -1,3 +1,6 @@
+import * as CibaGrant from "@effect-oidc/ciba/CibaGrant"
+import * as Mtls from "@effect-oidc/mtls/Mtls"
+import * as ApprovalRoutes from "@effect-oidc/ui-default/ApprovalRoutes"
 import * as ClientAssertion from "@effect-oidc/client-assertion/ClientAssertion"
 import { ClientDocuments } from "@effect-oidc/client-documents/ClientDocuments"
 import { ClientKeys } from "@effect-oidc/client-documents/ClientKeys"
@@ -40,8 +43,16 @@ import { Config, Duration, Effect, Layer, Option, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { Jwk } from "effect/jose"
 import { IpNetwork } from "effect/net"
+import * as CibaApprovals from "./CibaApprovals.ts"
 import * as FapiKeys from "./FapiKeys.ts"
-import { account, clientsFor, fapiClientsFor, username } from "./Fixtures.ts"
+import {
+  account,
+  cibaClientsFor,
+  clientsFor,
+  fapiClientsFor,
+  username,
+  type CibaMode,
+} from "./Fixtures.ts"
 
 const settings = Config.all({
   issuer: Config.schema(Issuer, "ISSUER"),
@@ -116,6 +127,8 @@ const server = Effect.gen(function* () {
 
   const fapi = signing || features.includes("fapi")
 
+  const ciba = features.some((feature) => feature.startsWith("fapi-ciba-"))
+
   const Ordinary = Layer.unwrap(
     Effect.map(clientsFor(suite, alias), ClientRegistry.layerStaticAndRecords),
   )
@@ -135,7 +148,23 @@ const server = Effect.gen(function* () {
     Layer.provide(BunServices.layer),
   )
 
-  const Clients = fapi ? Profiled : Ordinary
+  const mode: CibaMode = features.includes("fapi-ciba-ping") ? "ping" : "poll"
+
+  const Backchannel = Layer.unwrap(
+    Effect.gen(function* () {
+      const path = yield* Config.String("FAPI_KEYS")
+      const keys = yield* FapiKeys.read(path)
+
+      return ClientRegistry.layerStatic(cibaClientsFor(suite, alias, keys, mode))
+    }),
+  ).pipe(Layer.provide(BunServices.layer))
+
+  const Clients = Option.getOrElse(
+    Option.orElse(ciba ? Option.some(Backchannel) : Option.none(), () =>
+      fapi ? Option.some(Profiled) : Option.none(),
+    ),
+    () => Ordinary,
+  )
 
   const Foundation = Layer.mergeAll(
     Clients,
@@ -186,7 +215,19 @@ const server = Effect.gen(function* () {
       : Layer.empty,
   ).pipe(Layer.provide(ClientKeys.layer), Layer.provide(ClientDocuments.layer))
 
+  const CibaFeatures = Layer.mergeAll(
+    CibaGrant.layer({ requestAlgorithms: Fapi.algorithms }),
+    Mtls.layer({ trust: "AnyCertificate" }),
+    ClientAssertion.layer({ algorithms: Fapi.algorithms }),
+    RequestObject.layer({
+      algorithms: Fapi.algorithms,
+      longest: Fapi.longestRequest,
+      required: true,
+    }),
+  ).pipe(Layer.provide(ClientKeys.layer), Layer.provide(ClientDocuments.layer))
+
   const Features = Layer.mergeAll(
+    ciba ? CibaFeatures : Layer.empty,
     AuthorizationCodeGrant.layer,
     RefreshTokenGrant.layer,
     RevocationEndpoint.layer,
@@ -203,20 +244,23 @@ const server = Effect.gen(function* () {
     InteractionRoutes.layer,
     LogoutRoutes.layer,
     managed ? SessionManagement.layer : Layer.empty,
+    ciba ? Layer.mergeAll(ApprovalRoutes.layer, CibaApprovals.layerRoute(port)) : Layer.empty,
     RotateRoute,
   ).pipe(
-    Layer.provide(InteractionRoutes.layerOptions({ stateCookie: managed })),
-    Layer.provide([Core, Pages.layer, AnyPassword]),
-  )
-
-  return HttpRouter.serve(Routes).pipe(
     Layer.provide(
-      BunHttpServer.layer({
-        port,
-        hostname: "0.0.0.0",
-        tls: { cert: Bun.file(certificate), key: Bun.file(key), ciphers: CIPHERS },
+      InteractionRoutes.layerOptions({
+        stateCookie: managed,
+        ...(ciba ? { certificateHeader: "x-forwarded-tls-client-cert" } : {}),
       }),
     ),
+    Layer.provide([Core, Pages.layer, AnyPassword]),
+    Layer.provide(CibaApprovals.layerApprovers),
+  )
+
+  const tls = { cert: Bun.file(certificate), key: Bun.file(key), ciphers: CIPHERS }
+
+  return HttpRouter.serve(Routes).pipe(
+    Layer.provide(BunHttpServer.layer({ port, hostname: "0.0.0.0", ...(ciba ? {} : { tls }) })),
   )
 })
 

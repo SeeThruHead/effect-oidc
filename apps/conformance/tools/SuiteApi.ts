@@ -17,7 +17,7 @@ export type Variant = typeof Variant.Type
 
 const Module = Schema.Struct({
   testModule: Schema.String,
-  variant: Schema.optionalKey(Variant),
+  variant: Schema.optionalKey(Schema.NullOr(Variant)),
 })
 export type Module = typeof Module.Type
 

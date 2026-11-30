@@ -7,6 +7,7 @@ export SUITE_API="https://127.0.0.1:${SUITE_PORT:-18443}"
 export FAPI_KEYS=.data/fapi-keys.json
 case "$1" in
   fapi2-*) plan="$1-final-test-plan" ;;
+  fapi-ciba-*) plan="fapi-ciba-id1-test-plan" ;;
   *) plan="oidcc-$1-certification-test-plan" ;;
 esac
-PLAN="$plan" OUTPUT="../../conformance-results/$1.json" bun tools/suite.ts
+CIBA_MODE="${1#fapi-ciba-}" PLAN="$plan" OUTPUT="../../conformance-results/$1.json" bun tools/suite.ts

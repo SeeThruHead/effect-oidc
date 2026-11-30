@@ -1,0 +1,21 @@
+{
+	auto_https off
+	default_sni op.test
+	admin off
+}
+
+:9443 {
+	tls /certificates/op.crt /certificates/op.key {
+		ciphers TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+		client_auth {
+			mode request
+		}
+	}
+	@named header X-Fapi-Interaction-Id *
+	@unnamed not header X-Fapi-Interaction-Id *
+	header @named X-Fapi-Interaction-Id {http.request.header.X-Fapi-Interaction-Id}
+	header @unnamed X-Fapi-Interaction-Id {http.request.uuid}
+	reverse_proxy op-inner:9000 {
+		header_up X-Forwarded-Tls-Client-Cert {http.request.tls.client.certificate_der_base64}
+	}
+}

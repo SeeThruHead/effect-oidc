@@ -82,6 +82,36 @@ export const fapiClientsFor = (
     }),
   )
 
+export type CibaMode = "poll" | "ping"
+
+export const cibaClientsFor = (
+  suite: string,
+  alias: string,
+  keys: FapiKeys.FapiKeys,
+  mode: CibaMode,
+): ReadonlyArray<Client> =>
+  FapiKeys.names.map((name) =>
+    Client.make({
+      id: ClientId.make(`fapi-${name}`),
+      name: `Conformance ${name}`,
+      application: "Web",
+      authentication: { _tag: "Confidential", method: "private_key_jwt", secrets: [] },
+      redirectUris: [],
+      grantTypes: ["urn:openid:params:grant-type:ciba", "refresh_token"],
+      responseTypes: [],
+      scopes,
+      consent: "Required",
+      pkce: "Required",
+      idTokenAlgorithm: "PS256",
+      metadata: {
+        jwks: { keys: [FapiKeys.published(keys[name])] },
+        tls_client_certificate_bound_access_tokens: true,
+        backchannel_token_delivery_mode: mode,
+        backchannel_client_notification_endpoint: `${suite}/test/a/${alias}/ciba-notification-endpoint`,
+      },
+    }),
+  )
+
 export const username = "foo"
 
 export const account: Account = {

@@ -75,6 +75,13 @@ const Clients = Layer.unwrap(
       yield* webClient("bound", secret, {
         metadata: { tls_client_certificate_bound_access_tokens: true },
       }),
+      yield* webClient("front", secret, {
+        authentication: { _tag: "Public" },
+        pkce: "Required",
+        grantTypes: ["implicit"],
+        responseTypes: ["id_token token"],
+        metadata: { tls_client_certificate_bound_access_tokens: true },
+      }),
       yield* webClient("public", secret, { authentication: { _tag: "Public" }, pkce: "Required" }),
     ])
   }),
@@ -201,6 +208,9 @@ layer(siteWith(verifying, HEADER))("a certificate the proxy verified", (it) => {
         const withCertificate = { ...credentials, [HEADER]: Certificates.worker }
         const reply = yield* signIn(ada, { client_id: "bound" })
         const none = yield* exchange(ada, codeIn(reply), {}, credentials)
+        const empty = yield* exchange(ada, codeIn(reply), {}, { ...credentials, [HEADER]: "" })
+        const muddled = yield* exchange(ada, codeIn(reply), {}, { ...credentials, [HEADER]: "x" })
+        const guessed = yield* exchange(ada, "no such code", {}, credentials)
         const answered = yield* exchange(ada, codeIn(reply), {}, withCertificate)
         const { access_token } = yield* tokensIn(answered.json)
         const token = bearer(access_token)
@@ -209,7 +219,15 @@ layer(siteWith(verifying, HEADER))("a certificate the proxy verified", (it) => {
         const stolen = yield* ada.get("/userinfo", { ...token, [HEADER]: Certificates.odd })
         const described = yield* ada.post("/introspect", { token: access_token }, credentials)
 
-        assert.include(none.json, { error: "invalid_request" })
+        const refusals = [none, empty, muddled, guessed].map(({ json }) => json)
+
+        assert.deepStrictEqual(
+          refusals,
+          refusals.map(() => ({
+            error: "invalid_request",
+            error_description: "a client certificate is required",
+          })),
+        )
         assert.include(info.json, { sub: "ada" })
         assert.strictEqual(bare.status, 401)
         assert.strictEqual(stolen.status, 401)
@@ -217,6 +235,19 @@ layer(siteWith(verifying, HEADER))("a certificate the proxy verified", (it) => {
           token_type: "Bearer",
           cnf: { "x5t#S256": Certificates.workerThumbprint },
         })
+      }),
+    )
+
+    it.effect("and gives none that asks for it in the front channel", () =>
+      Effect.gen(function* () {
+        const ada = yield* visitor
+        const reply = yield* signIn(ada, {
+          client_id: "front",
+          response_type: "id_token token",
+          nonce: "n",
+        })
+
+        assert.include(reply.location.hash, "error=invalid_request")
       }),
     )
 

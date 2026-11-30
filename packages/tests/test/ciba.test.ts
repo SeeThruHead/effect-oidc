@@ -21,7 +21,18 @@ import * as InteractionRoutes from "@effect-oidc/ui-default/InteractionRoutes"
 import { Pages } from "@effect-oidc/ui-default/Pages"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
-import { Context, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
+import {
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  Option,
+  Predicate,
+  Redacted,
+  Ref,
+  Schema,
+  Struct,
+} from "effect"
 import { Digest } from "effect/crypto"
 import { Jwk } from "effect/jose"
 import { TestClock } from "effect/testing"
@@ -157,10 +168,10 @@ const featuresWith = (full: boolean) =>
 
       return Layer.mergeAll(
         AuthorizationCodeGrant.layer,
-        (full ? CibaGrant.layer({ push: true }) : CibaGrant.layer()).pipe(
-          Layer.provide(TestApprovers),
-          Layer.provide(asked),
-        ),
+        (full
+          ? CibaGrant.layer({ push: true, requestAlgorithms: ["ES256"] })
+          : CibaGrant.layer()
+        ).pipe(Layer.provide(TestApprovers), Layer.provide(asked)),
         full ? RequestObject.layer() : Layer.empty,
         Unlucky,
       ).pipe(
@@ -256,6 +267,21 @@ const allowed = Effect.fnUntraced(function* (by: Visitor) {
 
 const poll = (by: Visitor, auth_req_id: string, client = "till") =>
   by.post("/token", { grant_type: GRANT_TYPE, auth_req_id }, basic(client, secret))
+
+const requestClaims = Effect.map(DateTime.now, (now) => {
+  const seconds = DateTime.toEpochMillis(now) / 1000
+
+  return {
+    iss: "till",
+    aud: Provider.issuer,
+    iat: seconds,
+    nbf: seconds,
+    exp: seconds + 60,
+    jti: "one",
+    scope: "openid",
+    login_hint: "grace",
+  }
+})
 
 const wait = TestClock.adjust("6 seconds")
 
@@ -412,21 +438,26 @@ layer(siteWith(true))("a request answered on the person's own device", (it) => {
     Effect.gen(function* () {
       const shop = yield* visitor
       const { signing } = yield* Asked
-      const request = yield* signed(signing, {
-        iss: "till",
-        aud: Provider.issuer,
-        scope: "openid",
-        login_hint: "grace",
-      })
-      const reply = yield* shop.post(
-        "/backchannel_authentication",
-        { request },
-        basic("till", secret),
-      )
-      const bad = yield* ask(shop, { request: "a.b.c" })
+      const claims = yield* requestClaims
+      const send = (form: Readonly<Record<string, string>>) =>
+        shop.post("/backchannel_authentication", form, basic("till", secret))
+      const request = yield* signed(signing, claims)
+      const lasting = yield* signed(signing, Struct.omit(claims, ["exp"]))
+      const misaddressed = yield* signed(signing, { ...claims, aud: "https://other.example" })
+      const reply = yield* send({ request })
+      const refused = yield* Effect.all([
+        send({ request, scope: "openid" }),
+        send({ request: lasting }),
+        send({ request: misaddressed }),
+        send({ request: "a.b.c" }),
+        send({ request_uri: "https://app.example/request" }),
+      ])
 
       assert.strictEqual(reply.status, 200)
-      assert.include(bad.json, { error: "invalid_request_object" })
+      assert.deepStrictEqual(
+        refused.map(({ json }) => Predicate.hasProperty(json, "error") && json.error),
+        refused.map(() => "invalid_request"),
+      )
     }),
   )
 
@@ -507,24 +538,56 @@ layer(siteWith(true))("a request answered on the person's own device", (it) => {
       }),
     )
 
+    it.effect.each([
+      [401, 1],
+      [302, 1],
+      [429, 4],
+      [503, 4],
+    ] as const)(
+      "that answers %s is told %s times in five minutes",
+      Effect.fn(function* ([status, times]) {
+        const shop = yield* visitor
+        const ada = yield* visitor
+        const { received, statuses } = yield* Receiver.Receiver
+        const { auth_req_id } = yield* started(shop, token, "pinged")
+        yield* Ref.set(statuses, status)
+        yield* allowed(ada)
+        yield* passTime(5)
+        const all = yield* Ref.get(received)
+        yield* Ref.set(statuses, 200)
+        yield* passTime(20)
+        yield* Ref.set(received, [])
+
+        assert.lengthOf(
+          all.filter(({ body }) => body.includes(auth_req_id)),
+          times,
+        )
+      }),
+    )
+
     it.effect("tells it, whatever the answer, and an app that polls is not told", () =>
       Effect.gen(function* () {
         const shop = yield* visitor
         const ada = yield* visitor
         const { received } = yield* Receiver.Receiver
         const first = yield* started(shop, token, "pinged")
+        const early = yield* poll(shop, first.auth_req_id, "pinged")
         yield* allowed(ada)
         const second = yield* started(shop, token, "pinged")
+        yield* poll(shop, second.auth_req_id, "pinged")
         const page = yield* opened(ada)
         yield* ada.post(`${interactionOf(page)}/deny`, {})
+        const refused = yield* poll(shop, second.auth_req_id, "pinged")
+        const reply = yield* poll(shop, first.auth_req_id, "pinged")
         yield* started(shop, token)
         const other = yield* opened(ada)
         yield* ada.post(`${interactionOf(other)}/deny`, {})
         yield* passTime(1)
         const all = yield* Ref.get(received)
         const told = all.filter(({ url }) => url === NOTIFY).map(({ body }) => body)
-        const reply = yield* poll(shop, first.auth_req_id, "pinged")
 
+        assert.include(early.json, { error: "authorization_pending" })
+        assert.include(refused.json, { error: "access_denied" })
         assert.sameMembers(told, [
           `{"auth_req_id":"${first.auth_req_id}"}`,
           `{"auth_req_id":"${second.auth_req_id}"}`,
@@ -722,6 +785,7 @@ layer(siteWith(true))("a request answered on the person's own device", (it) => {
 
       assert.deepInclude(discovery.json, {
         backchannel_authentication_endpoint: `${Provider.issuer}/backchannel_authentication`,
+        backchannel_authentication_request_signing_alg_values_supported: ["ES256"],
         backchannel_token_delivery_modes_supported: ["poll", "ping", "push"],
       })
       assert.strictEqual(answered.status, 200)
@@ -758,7 +822,14 @@ layer(siteWith(false))("a provider without signed requests or pushing", (it) => 
       const pushed = yield* ask(shop, { client_notification_token: "tell-me" }, "pushed")
       const discovery = yield* shop.get("/.well-known/openid-configuration")
 
-      const reply = yield* ask(shop, { request: "a.b.c" })
+      const { signing } = yield* Asked
+      const claims = yield* requestClaims
+      const request = yield* signed(signing, claims)
+      const reply = yield* shop.post(
+        "/backchannel_authentication",
+        { request },
+        basic("till", secret),
+      )
       const plain = yield* ask(shop)
 
       assert.include(pushed.json, { error: "unauthorized_client" })

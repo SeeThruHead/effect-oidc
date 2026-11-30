@@ -1,0 +1,18 @@
+services:
+  op:
+    environment:
+      PORT: "9000"
+    ports: !reset []
+    networks: !override
+      default:
+        aliases: [op-inner]
+  proxy:
+    image: caddy:2.10.2
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../.data:/certificates:ro
+    ports: ["127.0.0.1:${OP_PORT}:9443"]
+    networks:
+      default:
+        aliases: [op.test]
+    depends_on: [op]

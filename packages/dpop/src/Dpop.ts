@@ -6,7 +6,7 @@ import { Parameters } from "@effect-oidc/core/Parameters"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
 import { RequestExtensions } from "@effect-oidc/core/RequestExtensions"
 import { RequestProofs, type RequestProof } from "@effect-oidc/core/RequestProofs"
-import { PATH as TOKEN_PATH } from "@effect-oidc/core/TokenEndpoint"
+import { PATH as TOKEN_PATH, TokenChecks, type TokenCheck } from "@effect-oidc/core/TokenEndpoint"
 import { TokenRules, type TokenRule } from "@effect-oidc/core/TokenRules"
 import { Effect, Layer, Option, Schema } from "effect"
 import type { Jwk } from "effect/jose"
@@ -45,6 +45,7 @@ export const layer = ({
   Layer.effectDiscard(
     Effect.gen(function* () {
       const { issuer } = yield* ProviderConfig
+      const checks = yield* TokenChecks
       const confirmations = yield* Confirmations
       const extensions = yield* RequestExtensions
       const metadata = yield* Endpoint.Metadata
@@ -52,6 +53,11 @@ export const layer = ({
       const requestProofs = yield* RequestProofs
       const rules = yield* TokenRules
       const tokenUrl = `${issuer}${TOKEN_PATH}`
+
+      const check: TokenCheck = Effect.fn("Dpop.check")(function* ({ client, presented }) {
+        const isRequired = required || isDemandedBy(client)
+        if (presented.proofs[HEADER] === undefined && isRequired) return yield* missing
+      })
 
       const rule: TokenRule = Effect.fn("Dpop.rule")(function* ({ client, grant, presented }) {
         const proof = presented.proofs[HEADER]
@@ -78,6 +84,7 @@ export const layer = ({
         return Parameters.make(Object.fromEntries([...Object.entries(parameters), [NAME, jkt]]))
       })
 
+      yield* checks.add("dpop", check)
       yield* rules.add("dpop", rule)
       yield* requestProofs.add("dpop", pushed)
       yield* extensions.add({

@@ -18,9 +18,12 @@
     "@effect-oidc/grant-refresh-token": "workspace:*",
     "@effect-oidc/http": "workspace:*",
     "@effect-oidc/http-api": "workspace:*",
+    "@effect-oidc/keys-rotating": "workspace:*",
     "@effect-oidc/rpc": "workspace:*",
+    "@effect-oidc/store-sql": "workspace:*",
     "@effect-oidc/ui-default": "workspace:*",
     "@effect/platform-bun": "4.1.7",
+    "@effect/sql-sqlite-bun": "4.1.7",
     "effect": "4.1.7"
   },
   "devDependencies": {

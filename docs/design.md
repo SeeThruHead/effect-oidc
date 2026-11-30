@@ -157,9 +157,18 @@ against a checkout, set `EFFECT_AUTH` to its `packages/auth/src/oauth/index.ts`.
 
 ## Extensions and milestones
 
-1. Design, rules, proofs.
-2. Core. 3. Basic OP. 4. Refresh, revocation, logout, Config OP. 5. Registration, Dynamic OP, RPC, SQL. 6. Docs, plain image.
-3. The product. 8. Advanced requests. 9. Sender constraint and FAPI 2.0. 10. Further grants.
+| Milestone | What                                   |
+| --------- | -------------------------------------- |
+| 1         | design, rules, proofs                  |
+| 2         | core                                   |
+| 3         | Basic OP                               |
+| 4         | refresh, revocation, logout, Config OP |
+| 5         | registration, Dynamic OP, RPC, SQL     |
+| 6         | docs, plain image                      |
+| 7         | the product                            |
+| 8         | advanced requests                      |
+| 9         | sender constraint and FAPI 2.0         |
+| 10        | further grants                         |
 
 | Extension                                  | Reference                     | Package                    | Milestone |
 | ------------------------------------------ | ----------------------------- | -------------------------- | --------- |

@@ -16,6 +16,9 @@ export const sources: ReadonlyArray<Source> = [
   { title: "Overview", file: "README.md", address: "index.html" },
   { title: "Guide", file: "docs/guide.md", address: "guide.html" },
   { title: "Features", file: "docs/features.md", address: "features.html" },
+  { title: "Protecting an API", file: "docs/apis.md", address: "apis.html" },
+  { title: "Storing", file: "docs/storing.md", address: "storing.html" },
+  { title: "Security", file: "docs/security.md", address: "security.html" },
   { title: "The product", file: "docs/product.md", address: "product.html" },
   { title: "Moving from Pocket ID", file: "docs/moving-from-pocket-id.md", address: "moving.html" },
   { title: "Design", file: "docs/design.md", address: "design.html" },
@@ -23,6 +26,10 @@ export const sources: ReadonlyArray<Source> = [
 ]
 
 const EXAMPLES = { title: "Examples", address: "examples.html" }
+
+const REFERENCE = { title: "Packages", address: "packages.html" }
+
+const unshipped = ["lint", "proofs", "tests"]
 
 const EXAMPLE_FOLDER = "apps/examples/src"
 
@@ -151,7 +158,7 @@ const tab =
 
 const framed = (address: string, title: string, body: string): Page => ({
   address,
-  html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} - effect-oidc</title><style>${style}</style></head><body><div class="frame"><nav aria-label="Pages">${[...sources, EXAMPLES].map(tab(address)).join("")}</nav><main>${body}</main></div></body></html>\n`,
+  html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title} - effect-oidc</title><style>${style}</style></head><body><div class="frame"><nav aria-label="Pages">${[...sources, REFERENCE, EXAMPLES].map(tab(address)).join("")}</nav><main>${body}</main></div></body></html>\n`,
 })
 
 const examplePaths = Effect.fnUntraced(function* (root: string) {
@@ -172,6 +179,45 @@ const exampleSection = Effect.fnUntraced(function* (root: string, path: string) 
   const shown = yield* highlighted(path, code, languageOf(path))
 
   return `<h2 id="${slug(path)}">${escaped(path)}</h2>${shown}`
+})
+
+const EXPORTED = /^export (?:declare )?(?:const|class|type|function) (\w+)/gm
+
+const exportsIn = (code: string): ReadonlyArray<string> =>
+  Array.dedupe(Array.fromIterable(code.matchAll(EXPORTED)).map(([, name = ""]) => name))
+
+const listed = (names: ReadonlyArray<string>): string =>
+  names.map((name) => `<code>${escaped(name)}</code>`).join(" ")
+
+const packageSection = Effect.fnUntraced(function* (root: string, name: string) {
+  const files = yield* FileSystem.FileSystem
+  const folder = `${root}/packages/${name}/src`
+  const found = yield* files.readDirectory(folder)
+  const modules = found.filter((file) => file.endsWith(".ts") && file !== "index.ts").toSorted()
+  const rows = yield* Effect.forEach(modules, (file) =>
+    Effect.map(
+      files.readFileString(`${folder}/${file}`),
+      (code) =>
+        `<tr><td><code>${name}/${file.replace(/\.ts$/, "")}</code></td><td>${listed(exportsIn(code))}</td></tr>`,
+    ),
+  )
+
+  return `<h2 id="${name}">${name}</h2><table><thead><tr><th>Module</th><th>Exports</th></tr></thead><tbody>${rows.join("")}</tbody></table>`
+})
+
+const referencePage = Effect.fnUntraced(function* (root: string) {
+  const files = yield* FileSystem.FileSystem
+  const found = yield* files.readDirectory(`${root}/packages`)
+  const names = found.filter((name) => !unshipped.includes(name)).toSorted()
+  const sections = yield* Effect.forEach(names, (name) => packageSection(root, name))
+
+  return framed(
+    REFERENCE.address,
+    REFERENCE.title,
+    withTables(
+      `<h1>Packages</h1><p>What each package exports, read from its source. Each is imported as <code>@effect-oidc/</code> and the module's name. What a package is for is under <a href="features.html">Features</a>.</p>${sections.join("")}`,
+    ),
+  )
 })
 
 const pageFrom = Effect.fnUntraced(function* (
@@ -198,7 +244,9 @@ export const build = Effect.fn("Site.build")(function* (root: string) {
     `<h1>Examples</h1><p>The tests run the providers here, apart from the lines that listen on a port. The last file is an example of the plain image's settings.</p>${sections.join("")}`,
   )
 
-  return [...pages, shown]
+  const reference = yield* referencePage(root)
+
+  return [...pages, reference, shown]
 })
 
 export const write = Effect.fn("Site.write")(function* (root: string, directory: string) {

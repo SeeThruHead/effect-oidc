@@ -12,7 +12,12 @@ const siteWith = Effect.fnUntraced(function* (readme: string) {
   const files = yield* FileSystem.FileSystem
   const directory = yield* files.makeTempDirectoryScoped()
   yield* Effect.forEach(
-    [...sources.map(({ file }) => file), "apps/server/example.yaml", "apps/examples/src/a.ts"],
+    [
+      ...sources.map(({ file }) => file),
+      "apps/server/example.yaml",
+      "apps/examples/src/a.ts",
+      "packages/a/src/A.ts",
+    ],
     Effect.fnUntraced(function* (file) {
       yield* files.makeDirectory(`${directory}/${file.split("/").slice(0, -1).join("/")}`, {
         recursive: true,
@@ -90,6 +95,22 @@ layer(BunServices.layer)("the documentation site", (it) => {
         .replaceAll(/<[^>]+>/g, "")
 
       assert.include(text, `const a = '&#x3C;b>$&#x26;' &#x26;&#x26; "c"`)
+    }),
+  )
+
+  it.effect("lists what every shipped package exports, and no other", () =>
+    Effect.gen(function* () {
+      const files = yield* FileSystem.FileSystem
+      const pages = yield* build(root)
+      const folders = yield* files.readDirectory(`${root}/packages`)
+      const reference = pages.find(({ address }) => address === "packages.html")
+      const html = reference?.html ?? ""
+      const headings = all(html, /<h2 id="([^"]+)"/g)
+      const unshipped = folders.filter((name) => !headings.includes(name))
+
+      assert.sameMembers(unshipped, ["lint", "proofs", "tests"])
+      assert.include(html, "<code>core/Records</code>")
+      assert.include(html, "<code>Outgoing</code>")
     }),
   )
 

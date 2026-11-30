@@ -12,7 +12,8 @@ and records in memory. Four things are yours to replace, each a service with a l
 | `KeyStore`        | what signs tokens                         | `layerStatic`, `layerGenerated`, `RotatingKeys.layer`  |
 | `Records`         | where state is kept                       | `layerMemory`, `SqlRecords.layer`                      |
 
-`Provider.layer` builds the endpoints on top. Each grant is a layer beside it.
+`Provider.layer` builds the endpoints on top. Each grant is a layer beside it. [Storing](storing.md) covers the last two,
+[Protecting an API](apis.md) what an API does with a token, and [Security](security.md) what a deployment must do.
 
 ## Serving it
 

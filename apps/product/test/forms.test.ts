@@ -24,6 +24,10 @@ const settings = decodeSettings({
   devices: true,
   pushed: true,
   freshSignIn: true,
+  secondFactor: true,
+  darkLogoUri: "https://app.example/dark.png",
+  accessMinutes: 5,
+  refreshDays: 2,
   federated: [
     { issuer: "https://platform.example", subject: "job", jwks_uri: "https://platform.example/k" },
   ],

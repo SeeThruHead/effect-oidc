@@ -46,6 +46,7 @@ export type ErrorView = { readonly code: string; readonly description: string }
 const decodeBranding = Schema.decodeUnknownOption(
   Schema.Struct({
     logo_uri: Schema.optionalKey(WebUrl),
+    logo_dark_uri: Schema.optionalKey(WebUrl),
     policy_uri: Schema.optionalKey(WebUrl),
     tos_uri: Schema.optionalKey(WebUrl),
   }),
@@ -54,10 +55,16 @@ const decodeBranding = Schema.decodeUnknownOption(
 const link = (url: string | undefined, text: string): ReadonlyArray<string> =>
   url === undefined ? [] : [`<a href="${escape(url)}" rel="noopener">${escape(text)}</a>`]
 
+const picture = (light: string, dark: string | undefined): string =>
+  dark === undefined
+    ? light
+    : `<picture><source media="(prefers-color-scheme: dark)" srcset="${escape(dark)}">${light}</picture>`
+
 export const logo = (client: Client): string =>
   Option.match(decodeBranding(client.metadata), {
     onNone: () => "",
-    onSome: ({ logo_uri }) => (logo_uri === undefined ? "" : image(logo_uri, client.name)),
+    onSome: ({ logo_dark_uri, logo_uri }) =>
+      logo_uri === undefined ? "" : picture(image(logo_uri, client.name), logo_dark_uri),
   })
 
 export const terms = (client: Client): string =>

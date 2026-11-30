@@ -1,8 +1,9 @@
-import { AuthorizationChecks } from "@effect-oidc/core/Authorization"
+import { AuthorizationChecks, AuthorizationDemands } from "@effect-oidc/core/Authorization"
 import * as Endpoint from "@effect-oidc/core/Endpoint"
 import { AccessDenied } from "@effect-oidc/core/OAuthError"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Layer } from "effect"
+import { DateTime, Effect, Layer } from "effect"
+import { TestClock } from "effect/testing"
 import { Site, visitor } from "../support/Browser.ts"
 import { authorizeUrl, codeIn, signIn } from "../support/Flow.ts"
 import * as Provider from "../support/Provider.ts"
@@ -27,6 +28,13 @@ const Extensions = Layer.effectDiscard(
       session.signIn.account === "grace"
         ? new AccessDenied({ description: "grace may not use this app" })
         : Effect.void,
+    )
+    const demands = yield* AuthorizationDemands
+    yield* demands.add("code-for-posted", ({ client, session }) =>
+      client.id === "posted" ? (session.signIn.amr ?? []).includes("otp") : true,
+    )
+    yield* demands.add("not-the-first-minute", ({ client, session }) =>
+      client.id === "strict" ? DateTime.toEpochMillis(session.signIn.at) >= 60_000 : true,
     )
     yield* Endpoint.install(extension("quiet", Endpoint.answer({ _tag: "Empty" })))
     yield* Endpoint.install(
@@ -91,6 +99,30 @@ layer(Installed)("an endpoint installed by an extension", (it) => {
       assert.strictEqual(refused.location.searchParams.get("error"), "access_denied")
       assert.notStrictEqual(codeIn(allowed), "")
       assert.match(choosing.location.pathname, /^\/interaction\//)
+    }),
+  )
+
+  it.effect("a demand an extension adds asks for a new sign-in, and takes nothing less", () =>
+    Effect.gen(function* () {
+      const ada = yield* visitor
+      yield* signIn(ada)
+      const strict = {
+        client_id: "strict",
+        code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+        code_challenge_method: "S256",
+      }
+      const asked = yield* ada.get(authorizeUrl({ client_id: "posted" }))
+      const silent = yield* ada.get(authorizeUrl({ client_id: "posted", prompt: "none" }))
+      const weak = yield* signIn(ada, { client_id: "posted" })
+      const early = yield* ada.get(authorizeUrl(strict))
+      yield* TestClock.adjust("1 minute")
+      const later = yield* signIn(ada, strict)
+
+      assert.match(asked.location.pathname, /^\/interaction\//)
+      assert.strictEqual(silent.location.searchParams.get("error"), "login_required")
+      assert.strictEqual(weak.location.searchParams.get("error"), "access_denied")
+      assert.match(early.location.pathname, /^\/interaction\//)
+      assert.notStrictEqual(codeIn(later), "")
     }),
   )
 

@@ -47,6 +47,7 @@ layer(siteLayer())("dynamic registration", (it) => {
         const { client_id, client_secret = "" } = yield* register(ada, {
           client_name: "Sprocket",
           logo_uri: "https://app.example/logo.png",
+          logo_dark_uri: "https://app.example/dark.png",
           policy_uri: "https://app.example/policy",
           tos_uri: "https://app.example/tos",
         })
@@ -60,10 +61,25 @@ layer(siteLayer())("dynamic registration", (it) => {
         const answered = yield* exchange(ada, codeIn(reply), {}, basic(client_id, client_secret))
 
         assert.include(page.body, "Sprocket")
-        assert.include(page.body, `<img class="logo" src="https://app.example/logo.png"`)
+        assert.include(
+          page.body,
+          `srcset="https://app.example/dark.png"><img class="logo" src="https://app.example/logo.png"`,
+        )
         assert.include(page.body, `href="https://app.example/policy"`)
         assert.include(page.body, `href="https://app.example/tos"`)
         assert.strictEqual(answered.status, 200)
+      }),
+    )
+
+    it.effect("shows one logo on every page when there is no dark one", () =>
+      Effect.gen(function* () {
+        const ada = yield* visitor
+        const { client_id } = yield* register(ada, { logo_uri: "https://app.example/logo.png" })
+        const asked = yield* ada.get(authorizeUrl({ client_id }))
+        const page = yield* ada.get(interactionOf(asked))
+
+        assert.include(page.body, `<img class="logo" src="https://app.example/logo.png"`)
+        assert.notInclude(page.body, "<picture>")
       }),
     )
 

@@ -1,4 +1,4 @@
-import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Context, DateTime, Effect, Layer, Option, Schema, type Duration } from "effect"
 import { Grant, factsOf, withFacts, type CodeBinding, type SignIn } from "./Grant.ts"
 import {
   AccessToken,
@@ -100,7 +100,10 @@ export class Grants extends Context.Service<
       readonly redirectUri: string
       readonly verifier: Option.Option<CodeVerifier>
     }) => Effect.Effect<Grant, GrantRefused | GrantsUnavailable>
-    readonly issueRefreshToken: (grant: Grant) => Effect.Effect<RefreshToken, GrantsUnavailable>
+    readonly issueRefreshToken: (
+      grant: Grant,
+      lifetime?: Duration.Duration,
+    ) => Effect.Effect<RefreshToken, GrantsUnavailable>
     readonly rotate: (request: {
       readonly token: RefreshToken
       readonly client: ClientId
@@ -111,6 +114,7 @@ export class Grants extends Context.Service<
     readonly issueAccessToken: (
       grant: Grant,
       scopes: ReadonlyArray<Scope>,
+      lifetime?: Duration.Duration,
     ) => Effect.Effect<AccessToken, GrantsUnavailable>
     readonly access: (
       token: AccessToken,
@@ -223,10 +227,13 @@ export class Grants extends Context.Service<
         return grant
       })
 
-      const issueRefreshToken = Effect.fn("Grants.issueRefreshToken")(function* (grant: Grant) {
+      const issueRefreshToken = Effect.fn("Grants.issueRefreshToken")(function* (
+        grant: Grant,
+        lifetime: Duration.Duration = lifetimes.refreshToken,
+      ) {
         const issuedAt = yield* DateTime.now
         const token = yield* secrets.mint((text) => RefreshToken.make(text))
-        const expiresAt = DateTime.addDuration(grant.issuedAt, lifetimes.refreshToken)
+        const expiresAt = DateTime.addDuration(grant.issuedAt, lifetime)
 
         yield* refreshes.insert(
           token,
@@ -267,10 +274,11 @@ export class Grants extends Context.Service<
       const issueAccessToken = Effect.fn("Grants.issueAccessToken")(function* (
         grant: Grant,
         scopes: ReadonlyArray<Scope>,
+        lifetime: Duration.Duration = lifetimes.accessToken,
       ) {
         const issuedAt = yield* DateTime.now
         const token = yield* secrets.mint((text) => AccessToken.make(text))
-        const expiresAt = DateTime.addDuration(issuedAt, lifetimes.accessToken)
+        const expiresAt = DateTime.addDuration(issuedAt, lifetime)
 
         yield* accesses.insert(
           token,

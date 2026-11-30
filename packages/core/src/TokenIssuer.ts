@@ -1,5 +1,6 @@
 import { Context, Duration, Effect, Layer, Schema } from "effect"
 import type { Client } from "./Client.ts"
+import { tokenLifetimes } from "./ClientLifetimes.ts"
 import type { Grant } from "./Grant.ts"
 import { Grants, type GrantsUnavailable } from "./Grants.ts"
 import { IdTokens, type AccountGone, type IdTokenUnavailable } from "./IdTokens.ts"
@@ -43,11 +44,12 @@ export class TokenIssuer extends Context.Service<
         readonly scopes: ReadonlyArray<Scope>
       }) {
         const { client, grant, scopes } = options
-        const accessToken = yield* grants.issueAccessToken(grant, scopes)
+        const own = tokenLifetimes(client, lifetimes)
+        const accessToken = yield* grants.issueAccessToken(grant, scopes, own.accessToken)
         const response: TokenResponse = {
           access_token: accessToken,
           token_type: "Bearer",
-          expires_in: Duration.toSeconds(lifetimes.accessToken),
+          expires_in: Duration.toSeconds(own.accessToken),
           scope: scopes,
         }
         const identified = includes(scopes, "openid")
@@ -55,7 +57,9 @@ export class TokenIssuer extends Context.Service<
           : response
         if (!includes(grant.scopes, "offline_access")) return identified
 
-        return { ...identified, refresh_token: yield* grants.issueRefreshToken(grant) }
+        const refreshToken = yield* grants.issueRefreshToken(grant, own.refreshToken)
+
+        return { ...identified, refresh_token: refreshToken }
       })
 
       return TokenIssuer.of({ issue })

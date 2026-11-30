@@ -1,3 +1,4 @@
+import { tokenLifetimes } from "@effect-oidc/core/ClientLifetimes"
 import { Grants } from "@effect-oidc/core/Grants"
 import { IdTokens } from "@effect-oidc/core/IdTokens"
 import type { AccessToken } from "@effect-oidc/core/Ids"
@@ -35,10 +36,10 @@ export const layer = (flows: ReadonlyArray<ReadonlyArray<Part>>) =>
       const grants = yield* Grants
       const idTokens = yield* IdTokens
 
-      const tokenFields = (accessToken: AccessToken, { grant }: Granted): Fields => ({
+      const tokenFields = (accessToken: AccessToken, { client, grant }: Granted): Fields => ({
         access_token: accessToken,
         token_type: "Bearer",
-        expires_in: String(Duration.toSeconds(lifetimes.accessToken)),
+        expires_in: String(Duration.toSeconds(tokenLifetimes(client, lifetimes).accessToken)),
         scope: grant.scopes.join(" "),
       })
 
@@ -48,7 +49,11 @@ export const layer = (flows: ReadonlyArray<ReadonlyArray<Part>>) =>
           const code = yield* when(parts.includes("code"), grants.issueCode(grant))
           const accessToken = yield* when(
             parts.includes("token"),
-            grants.issueAccessToken(grant, grant.scopes),
+            grants.issueAccessToken(
+              grant,
+              grant.scopes,
+              tokenLifetimes(client, lifetimes).accessToken,
+            ),
           )
           const issued = {
             ...Option.match(

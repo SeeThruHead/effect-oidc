@@ -191,6 +191,19 @@ const appFields = (fields: Fields, groups: ReadonlyArray<Group>): string =>
     Layout.input(fields, "backchannelLogoutUri", "Address to tell about sign-outs", 'type="url"'),
     Layout.input(fields, "launchUri", "Address to open the app at", 'type="url"'),
     Layout.input(fields, "logoUri", "Address of the logo", 'type="url"'),
+    Layout.input(fields, "darkLogoUri", "Address of the logo on dark pages", 'type="url"'),
+    Layout.input(
+      fields,
+      "accessMinutes",
+      "Access lasts, in minutes (usually 60)",
+      'type="number" min="1" max="60"',
+    ),
+    Layout.input(
+      fields,
+      "refreshDays",
+      "It may renew access for, in days (usually 14)",
+      'type="number" min="1" max="14"',
+    ),
     Layout.choices({
       kind: "radio",
       fields,
@@ -210,6 +223,7 @@ const appFields = (fields: Fields, groups: ReadonlyArray<Group>): string =>
     Layout.checkbox(fields, "consent", "Ask people before giving it their details"),
     Layout.checkbox(fields, "devices", "It runs on devices without a browser"),
     Layout.checkbox(fields, "freshSignIn", "Ask people to sign in again every time"),
+    Layout.checkbox(fields, "secondFactor", "Require a passkey, or a password with a code"),
     Layout.checkbox(fields, "pushed", "Only accept requests it pushed first"),
     Layout.lines(fields, "federated", "Issuers whose tokens stand in for a secret (JSON)"),
   ].join("")

@@ -1,5 +1,10 @@
 import { Layer } from "effect"
-import { Authorization, AuthorizationChecks, AuthorizationFields } from "./Authorization.ts"
+import {
+  Authorization,
+  AuthorizationChecks,
+  AuthorizationDemands,
+  AuthorizationFields,
+} from "./Authorization.ts"
 import { AuthorizationEndpoint } from "./AuthorizationEndpoint.ts"
 import { ClientAuthentication } from "./ClientAuthentication.ts"
 import { Consents } from "./Consents.ts"
@@ -27,6 +32,7 @@ const registries = Layer.mergeAll(
   ResponseTypes.layer,
   AuthorizationFields.layer,
   AuthorizationChecks.layer,
+  AuthorizationDemands.layer,
   Continuations.layer,
   RequestResolution.layer,
 )

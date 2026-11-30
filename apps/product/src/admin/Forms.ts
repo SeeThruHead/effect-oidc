@@ -116,6 +116,9 @@ export const settingsFields = (settings: ClientSettings): Fields => [
   ["backchannelLogoutUri", settings.backchannelLogoutUri ?? ""],
   ["launchUri", settings.launchUri ?? ""],
   ["logoUri", settings.logoUri ?? ""],
+  ["darkLogoUri", settings.darkLogoUri ?? ""],
+  ["accessMinutes", String(settings.accessMinutes ?? "")],
+  ["refreshDays", String(settings.refreshDays ?? "")],
   ["federated", settings.federated === undefined ? "" : encodeFederated(settings.federated)],
   ["access", settings.access._tag],
   ...groupsIn(settings).map((group) => ["groups", group] as const),
@@ -125,6 +128,7 @@ export const settingsFields = (settings: ClientSettings): Fields => [
   ...checked("devices", settings.devices === true),
   ...checked("pushed", settings.pushed === true),
   ...checked("freshSignIn", settings.freshSignIn === true),
+  ...checked("secondFactor", settings.secondFactor === true),
 ]
 
 const federatedFrom = Effect.fnUntraced(function* (fields: Fields) {
@@ -143,6 +147,12 @@ const federatedFrom = Effect.fnUntraced(function* (fields: Fields) {
 })
 
 const ticked = (fields: Fields, name: string) => (isChecked(fields, name) ? { [name]: true } : {})
+
+const numbered = (fields: Fields, name: string) => {
+  const text = trimmed(fields, name)
+
+  return text === "" ? {} : { [name]: Number(text) }
+}
 
 const accessFrom = (fields: Fields) =>
   valueOf(fields, "access") === "Groups"
@@ -165,8 +175,14 @@ export const settingsFrom = Effect.fn("Forms.settingsFrom")(function* (fields: F
     ...ticked(fields, "devices"),
     ...ticked(fields, "pushed"),
     ...ticked(fields, "freshSignIn"),
+    ...ticked(fields, "secondFactor"),
+    ...given("darkLogoUri", trimmed(fields, "darkLogoUri")),
+    ...numbered(fields, "accessMinutes"),
+    ...numbered(fields, "refreshDays"),
     access: accessFrom(fields),
   })
 
-  return yield* refusing("name and addresses, which must be exact and secure,")(settings)
+  return yield* refusing("name, the lifetimes, and the addresses, which must be exact and secure,")(
+    settings,
+  )
 })

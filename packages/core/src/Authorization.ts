@@ -9,12 +9,12 @@ import { Grants } from "./Grants.ts"
 import { BrowserToken, InteractionId } from "./Ids.ts"
 import { Interaction, type Performed, type Question } from "./Interaction.ts"
 import {
+  AccessDenied,
   ConsentRequired,
   LoginRequired,
   codeOf,
   orServerError,
   type OAuthError,
-  type AccessDenied,
   type ServerError,
 } from "./OAuthError.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
@@ -57,6 +57,24 @@ export class AuthorizationChecks extends Context.Service<
     Registry.make<AuthorizationCheck>("AuthorizationChecks"),
   )
 }
+
+export type AuthorizationDemand = (attempted: {
+  readonly client: Client
+  readonly request: AuthorizationRequest
+  readonly session: Session
+}) => boolean
+
+export class AuthorizationDemands extends Context.Service<
+  AuthorizationDemands,
+  Registry.Registry<AuthorizationDemand>
+>()("@effect-oidc/core/AuthorizationDemands") {
+  static readonly layer = Layer.effect(
+    AuthorizationDemands,
+    Registry.make<AuthorizationDemand>("AuthorizationDemands"),
+  )
+}
+
+const tooWeak = new AccessDenied({ description: "this app asks for a stronger sign-in" })
 
 export class AuthorizationFields extends Context.Service<
   AuthorizationFields,
@@ -102,6 +120,7 @@ export class Authorization extends Context.Service<
       const types = yield* ResponseTypes
       const extraFields = yield* AuthorizationFields
       const checks = yield* AuthorizationChecks
+      const demands = yield* AuthorizationDemands
       const continuations = yield* Continuations
       const grants = yield* Grants
       const consents = yield* Consents
@@ -219,12 +238,24 @@ export class Authorization extends Context.Service<
         return covers(granted, request.scopes)
       })
 
+      const isStrongEnough = ({ client, request }: Attempt, session: Session) =>
+        Effect.map(demands.all, (all) =>
+          all.every((demand) => demand({ client, request, session })),
+        )
+
+      const isOutdated = Effect.fnUntraced(function* (attempt: Attempt, session: Session) {
+        const now = yield* DateTime.now
+        const isStrong = yield* isStrongEnough(attempt, session)
+        const maxAge = strictestAge(attempt.client, attempt.request.maxAge)
+
+        return !isStrong || isTooOld(session, maxAge, now)
+      })
+
       const factsAbout = Effect.fnUntraced(function* (
         attempt: Attempt,
         session: Option.Option<Session>,
       ) {
         const { client, performed, request } = attempt
-        const now = yield* DateTime.now
         const asked = (prompt: Prompt): boolean => request.prompts.includes(prompt)
         const subject = yield* Effect.transposeOption(
           Option.map(session, ({ signIn }) => subjects.of(client, signIn.account)),
@@ -233,10 +264,12 @@ export class Authorization extends Context.Service<
           Option.map(session, (current) => consentCovers(attempt, current)),
         )
         const hinted = Option.fromUndefinedOr(request.subject)
-        const maxAge = strictestAge(client, request.maxAge)
+        const outdated = yield* Effect.transposeOption(
+          Option.map(session, (current) => isOutdated(attempt, current)),
+        )
         const facts: SignInPolicy.SignInFacts = {
           signedIn: Option.isSome(session),
-          tooOld: Option.exists(session, (current) => isTooOld(current, maxAge, now)),
+          tooOld: Option.getOrElse(outdated, () => false),
           otherSubject: Option.exists(
             Option.all([hinted, subject]),
             ([wanted, actual]) => wanted !== actual,
@@ -254,11 +287,11 @@ export class Authorization extends Context.Service<
         return facts
       })
 
-      const checkAccess = Effect.fnUntraced(function* (
-        { client, request }: Attempt,
-        session: Session,
-      ) {
+      const checkAccess = Effect.fnUntraced(function* (attempt: Attempt, session: Session) {
+        const { client, request } = attempt
         const all = yield* checks.all
+        const isStrong = yield* isStrongEnough(attempt, session)
+        if (!isStrong) return yield* tooWeak
 
         yield* Effect.forEach(all, (check) => check({ client, request, session }), {
           discard: true,

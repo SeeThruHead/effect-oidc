@@ -17,6 +17,10 @@ const ALL = "all"
 
 const SECRETS_KEPT = 2
 
+const MINUTE = 60
+
+const DAY = 86_400
+
 export const ClientSettings = Schema.Struct({
   name: Schema.NonEmptyString.check(Schema.isMaxLength(100)),
   redirectUris: Schema.NonEmptyArray(RedirectUri),
@@ -30,6 +34,12 @@ export const ClientSettings = Schema.Struct({
   devices: Schema.optionalKey(Schema.Literal(true)),
   pushed: Schema.optionalKey(Schema.Literal(true)),
   freshSignIn: Schema.optionalKey(Schema.Literal(true)),
+  secondFactor: Schema.optionalKey(Schema.Literal(true)),
+  darkLogoUri: Schema.optionalKey(WebUrl),
+  accessMinutes: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 60 })),
+  ),
+  refreshDays: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 14 }))),
   federated: Schema.optionalKey(Schema.NonEmptyArray(FederatedIdentity)),
   access: Schema.TaggedUnion({ Everyone: {}, Groups: { groups: Schema.Array(GroupId) } }),
 })
@@ -94,6 +104,14 @@ const metadataFor = (settings: ClientSettings) => ({
   ],
   ...(settings.pushed === undefined ? {} : { require_pushed_authorization_requests: true }),
   ...(settings.freshSignIn === undefined ? {} : { default_max_age: 0 }),
+  ...(settings.secondFactor === undefined ? {} : { second_factor: true }),
+  ...(settings.darkLogoUri === undefined ? {} : { logo_dark_uri: settings.darkLogoUri }),
+  ...(settings.accessMinutes === undefined
+    ? {}
+    : { access_token_lifetime: settings.accessMinutes * MINUTE }),
+  ...(settings.refreshDays === undefined
+    ? {}
+    : { refresh_token_lifetime: settings.refreshDays * DAY }),
   ...(settings.access._tag === "Everyone" ? {} : { allowed_groups: settings.access.groups }),
   ...(settings.backchannelLogoutUri === undefined
     ? {}

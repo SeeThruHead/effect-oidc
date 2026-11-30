@@ -1,4 +1,8 @@
-import { AuthorizationChecks, AuthorizationFields } from "@effect-oidc/core/Authorization"
+import {
+  AuthorizationChecks,
+  AuthorizationDemands,
+  AuthorizationFields,
+} from "@effect-oidc/core/Authorization"
 import type { Client } from "@effect-oidc/core/Client"
 import { AccessDenied, orServerError } from "@effect-oidc/core/OAuthError"
 import { Effect, Layer, Option, Schema } from "effect"
@@ -17,11 +21,23 @@ export const mayUse = (client: Client, user: Pick<User, "groups">): boolean =>
       allowed_groups === undefined || allowed_groups.some((group) => user.groups.includes(group)),
   })
 
+const decodeFactors = Schema.decodeUnknownOption(
+  Schema.Struct({ second_factor: Schema.Literal(true) }),
+)
+
+const needsSecondFactor = (client: Client): boolean => Option.isSome(decodeFactors(client.metadata))
+
+const SECOND_FACTORS = ["hwk", "mfa"]
+
+export const hasSecondFactor = (amr: ReadonlyArray<string> = []): boolean =>
+  SECOND_FACTORS.some((factor) => amr.includes(factor))
+
 const denied = new AccessDenied({ description: "you are not in a group that may use this app" })
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const checks = yield* AuthorizationChecks
+    const demands = yield* AuthorizationDemands
     const fields = yield* AuthorizationFields
     const users = yield* Users
     const audit = yield* AuditLog
@@ -39,6 +55,11 @@ export const layer = Layer.effectDiscard(
         const allowed = Option.filter(found, (user) => !user.disabled && mayUse(client, user))
         if (Option.isNone(allowed)) return yield* refuse(client, account)
       }).pipe(orServerError),
+    )
+
+    yield* demands.add(
+      "second_factor",
+      ({ client, session }) => !needsSecondFactor(client) || hasSecondFactor(session.signIn.amr),
     )
 
     yield* fields.add("audit", ({ client, session }) =>

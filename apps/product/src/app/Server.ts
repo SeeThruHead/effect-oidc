@@ -63,6 +63,8 @@ import { Passwords } from "../passwords/Passwords.ts"
 import { Sealed } from "../passwords/Sealed.ts"
 import { AppProvisioning } from "../provisioning/AppProvisioning.ts"
 import * as ProvisioningRoutes from "../provisioning/ProvisioningRoutes.ts"
+import * as SignUpRoutes from "../signup/SignUpRoutes.ts"
+import { SignUps } from "../signup/SignUps.ts"
 import * as Accounts from "../users/Accounts.ts"
 import { Users } from "../users/Users.ts"
 import * as Bootstrap from "./Bootstrap.ts"
@@ -161,11 +163,15 @@ const Mail = Layer.unwrap(
   ),
 )
 
+const Limits = RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory))
+
 const PasswordSignIn = Passwords.layer.pipe(
   Layer.provide(Sealed.layer),
   Layer.provide(Password.layer({ algorithm: Kdf.argon2id() })),
-  Layer.provide(RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory))),
+  Layer.provide(Limits),
 )
+
+const SigningUp = SignUps.layer.pipe(Layer.provide(Limits))
 
 const directoryLayer = (settings: DirectorySettings) =>
   DirectorySync.layer(settings).pipe(
@@ -199,6 +205,7 @@ const Behaviour = Layer.mergeAll(
   SelfService.layer,
   PasskeySignIn.layer,
   SigningKeys.layer,
+  SigningUp,
   Provisioned,
   Synced,
 ).pipe(Layer.provide(SignOut.layer), Layer.provideMerge(Mail), Layer.provideMerge(PasswordSignIn))
@@ -247,6 +254,7 @@ export const layer = Layer.mergeAll(
   ProvisioningRoutes.layer,
   BrandingRoutes.layer,
   KeyRoutes.layer,
+  SignUpRoutes.layer,
   Api.layer,
   JsonRoutes.layer,
   McpTools.layer,

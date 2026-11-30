@@ -1,3 +1,4 @@
+import type { SessionToken } from "@effect-oidc/core/Ids"
 import { Sessions, type Session, type SessionsUnavailable } from "@effect-oidc/core/Sessions"
 import { browserOf } from "@effect-oidc/http/HttpEndpoints"
 import { Context, Effect, Layer, Option, Schema } from "effect"
@@ -28,6 +29,9 @@ export class Visitors extends Context.Service<
   Visitors,
   {
     readonly seen: (request: HttpServerRequest.HttpServerRequest) => Seen
+    readonly holding: (
+      token: SessionToken,
+    ) => Effect.Effect<SignedIn, SignedOut | SessionsUnavailable | UsersUnavailable>
     readonly signedIn: (
       request: HttpServerRequest.HttpServerRequest,
     ) => Effect.Effect<SignedIn, SignedOut | SessionsUnavailable | UsersUnavailable>
@@ -52,12 +56,7 @@ export class Visitors extends Context.Service<
         agent: (request.headers["user-agent"] ?? "").slice(0, LONGEST_AGENT),
       })
 
-      const signedIn = Effect.fn("Visitors.signedIn")(function* (
-        request: HttpServerRequest.HttpServerRequest,
-      ) {
-        const { session: token } = browserOf(request)
-        if (token === undefined) return yield* new SignedOut()
-
+      const holding = Effect.fn("Visitors.holding")(function* (token: SessionToken) {
         const session = yield* sessions.find(token)
         if (Option.isNone(session)) return yield* new SignedOut()
 
@@ -68,7 +67,16 @@ export class Visitors extends Context.Service<
         return { user: enabled.value, session: session.value }
       })
 
-      return Visitors.of({ seen, signedIn })
+      const signedIn = Effect.fn("Visitors.signedIn")(function* (
+        request: HttpServerRequest.HttpServerRequest,
+      ) {
+        const { session: token } = browserOf(request)
+        if (token === undefined) return yield* new SignedOut()
+
+        return yield* holding(token)
+      })
+
+      return Visitors.of({ seen, holding, signedIn })
     }),
   )
 }

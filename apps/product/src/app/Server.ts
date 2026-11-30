@@ -25,7 +25,9 @@ import { BunCrypto } from "@effect/platform-bun"
 import { Duration, Effect, Layer, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import * as ClientAccess from "../access/ClientAccess.ts"
+import * as Api from "../api/Api.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
+import { Clients } from "../clients/Clients.ts"
 import { Groups } from "../groups/Groups.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
 import * as AccountRoutes from "../pages/AccountRoutes.ts"
@@ -64,7 +66,13 @@ const PasskeyStore = Layer.unwrap(
   ),
 )
 
-const People = Layer.mergeAll(Users.layer, Groups.layer, OneTimeLinks.layer, AuditLog.layer)
+const People = Layer.mergeAll(
+  Users.layer,
+  Groups.layer,
+  OneTimeLinks.layer,
+  AuditLog.layer,
+  Clients.layer,
+)
 
 const Foundation = Layer.mergeAll(
   ClientRegistry.layerRecords,
@@ -100,7 +108,7 @@ const Features = Layer.mergeAll(
   Layer.provide(FetchHttpClient.layer),
 )
 
-const Core = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer).pipe(
+export const layerCore = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer).pipe(
   Layer.provideMerge(Provider.layer),
   Layer.provideMerge(Foundation),
 )
@@ -137,11 +145,12 @@ export const layer = Layer.mergeAll(
   LogoutRoutes.layer,
   SignInRoutes.layer,
   AccountRoutes.layer,
+  Api.layer,
   Health,
   Home,
 ).pipe(
   Layer.provide(InteractionRoutes.layerOptions({ stateCookie: false })),
   Layer.provideMerge(ProductPages.layer),
-  Layer.provideMerge(Core),
+  Layer.provideMerge(layerCore),
   Layer.provide(NoPasswords),
 )

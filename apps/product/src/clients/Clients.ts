@@ -1,0 +1,241 @@
+import { Client } from "@effect-oidc/core/Client"
+import { ClientId, SecretHash } from "@effect-oidc/core/Ids"
+import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
+import { Secrets } from "@effect-oidc/core/Secrets"
+import * as Table from "@effect-oidc/core/Table"
+import { RedirectUri, WebUrl } from "@effect-oidc/core/Uris"
+import { ClientMetadata } from "@effect-oidc/registration/ClientMetadata"
+import { clientFrom, methodOf, usesSecret } from "@effect-oidc/registration/RegisteredClient"
+import { Context, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { GroupId } from "../users/User.ts"
+
+const ALL = "all"
+
+const SECRETS_KEPT = 2
+
+export const ClientSettings = Schema.Struct({
+  name: Schema.NonEmptyString.check(Schema.isMaxLength(100)),
+  redirectUris: Schema.NonEmptyArray(RedirectUri),
+  postLogoutRedirectUris: Schema.Array(RedirectUri),
+  backchannelLogoutUri: Schema.optionalKey(WebUrl),
+  launchUri: Schema.optionalKey(WebUrl),
+  logoUri: Schema.optionalKey(WebUrl),
+  isPublic: Schema.Boolean,
+  pkce: Schema.Literals(["Required", "Optional"]),
+  consent: Schema.Literals(["Required", "Implicit"]),
+  allowedGroups: Schema.Array(GroupId),
+})
+export type ClientSettings = typeof ClientSettings.Type
+
+export const ClientView = Schema.Struct({
+  id: ClientId,
+  settings: ClientSettings,
+  secrets: Schema.Int,
+})
+export type ClientView = typeof ClientView.Type
+
+export class ClientRefused extends Schema.TaggedError<
+  ClientRefused,
+  { readonly brand: unique symbol }
+>()("ClientRefused", { reason: Schema.String }) {}
+
+export class NoSuchClient extends Schema.TaggedError<
+  NoSuchClient,
+  { readonly brand: unique symbol }
+>()("NoSuchClient", {}) {}
+
+export class ClientsUnavailable extends Schema.TaggedError<
+  ClientsUnavailable,
+  { readonly brand: unique symbol }
+>()("ClientsUnavailable", { cause: Schema.Defect() }) {}
+
+export type ClientError = ClientRefused | ClientsUnavailable | NoSuchClient
+
+export type NewSecret = {
+  readonly view: ClientView
+  readonly secret: Option.Option<Redacted.Redacted>
+}
+
+const Stored = Schema.Struct({ settings: ClientSettings })
+
+const decodeStored = Schema.decodeUnknownOption(Stored)
+
+const decodeMetadata = Schema.decodeUnknownEffect(ClientMetadata)
+
+const encodeSettings = Schema.encodeEffect(Schema.toCodecJson(ClientSettings))
+
+const isKnown = Schema.is(Schema.Union([ClientRefused, NoSuchClient]))
+
+const settle = Effect.mapError((error: unknown) =>
+  isKnown(error) ? error : new ClientsUnavailable({ cause: error }),
+)
+
+const metadataFor = (settings: ClientSettings) => ({
+  client_name: settings.name,
+  redirect_uris: settings.redirectUris,
+  post_logout_redirect_uris: settings.postLogoutRedirectUris,
+  token_endpoint_auth_method: settings.isPublic ? "none" : "client_secret_basic",
+  grant_types: ["authorization_code", "refresh_token"],
+  allowed_groups: settings.allowedGroups,
+  ...(settings.backchannelLogoutUri === undefined
+    ? {}
+    : { backchannel_logout_uri: settings.backchannelLogoutUri }),
+  ...(settings.logoUri === undefined ? {} : { logo_uri: settings.logoUri }),
+  ...(settings.launchUri === undefined ? {} : { initiate_login_uri: settings.launchUri }),
+})
+
+const secretsOf = (client: Client): ReadonlyArray<SecretHash> =>
+  client.authentication._tag === "Confidential" ? client.authentication.secrets : []
+
+const viewOf = (client: Client): Option.Option<ClientView> =>
+  Option.map(decodeStored(client.metadata), ({ settings }) => ({
+    id: client.id,
+    settings,
+    secrets: secretsOf(client).length,
+  }))
+
+export class Clients extends Context.Service<
+  Clients,
+  {
+    readonly create: (
+      settings: ClientSettings,
+      known?: { readonly id: ClientId; readonly secrets: ReadonlyArray<SecretHash> },
+    ) => Effect.Effect<NewSecret, ClientRefused | ClientsUnavailable>
+    readonly update: (
+      id: ClientId,
+      settings: ClientSettings,
+    ) => Effect.Effect<ClientView, ClientError>
+    readonly newSecret: (id: ClientId) => Effect.Effect<NewSecret, ClientError>
+    readonly dropOldSecrets: (id: ClientId) => Effect.Effect<ClientView, ClientError>
+    readonly remove: (id: ClientId) => Effect.Effect<void, ClientsUnavailable>
+    readonly find: (id: ClientId) => Effect.Effect<Client, ClientError>
+    readonly list: Effect.Effect<ReadonlyArray<ClientView>, ClientsUnavailable>
+  }
+>()("@effect-oidc/product/Clients") {
+  static readonly layer = Layer.effect(
+    Clients,
+    Effect.gen(function* () {
+      const { scopeNames } = yield* ProviderConfig
+      const secrets = yield* Secrets
+      const table = yield* Table.make("clients", Client)
+
+      const clientFor = Effect.fnUntraced(
+        function* (id: ClientId, settings: ClientSettings, hashes: ReadonlyArray<SecretHash>) {
+          const metadata = metadataFor(settings)
+          const known = yield* decodeMetadata(metadata)
+          const stored = yield* encodeSettings(settings)
+
+          return clientFrom({
+            id,
+            registration: {
+              given: { ...metadata, settings: stored },
+              known,
+              redirectUris: settings.redirectUris,
+            },
+            secrets: usesSecret(methodOf(known)) ? hashes : [],
+            scopes: scopeNames,
+            pkce: settings.pkce,
+            consent: settings.consent,
+          })
+        },
+        Effect.mapError((error) => new ClientRefused({ reason: error.message })),
+      )
+
+      const put = (client: Client) => table.put(client.id, client, { tags: [ALL] })
+
+      const shown = Effect.fnUntraced(function* (client: Client) {
+        const view = viewOf(client)
+        if (Option.isNone(view)) return yield* new NoSuchClient()
+
+        return view.value
+      })
+
+      const mint = Effect.gen(function* () {
+        const secret = yield* secrets.mint((text) => text)
+
+        return { secret: Redacted.make(secret), hash: yield* secrets.hash(secret) }
+      })
+
+      const create = Effect.fn("Clients.create")(
+        function* (
+          settings: ClientSettings,
+          known?: { readonly id: ClientId; readonly secrets: ReadonlyArray<SecretHash> },
+        ) {
+          const id = known?.id ?? (yield* secrets.mintId((text) => ClientId.make(text)))
+          const { hash, secret } = yield* mint
+          const client = yield* clientFor(id, settings, known?.secrets ?? [hash])
+          const isNew = yield* table.insert(id, client, { tags: [ALL] })
+          if (!isNew) return yield* new ClientRefused({ reason: "this client id is taken" })
+
+          return {
+            view: { id, settings, secrets: secretsOf(client).length },
+            secret: known === undefined && !settings.isPublic ? Option.some(secret) : Option.none(),
+          }
+        },
+        Effect.mapError((error) =>
+          error._tag === "ClientRefused" ? error : new ClientsUnavailable({ cause: error }),
+        ),
+      )
+
+      const find = Effect.fn("Clients.find")(function* (id: ClientId) {
+        const found = yield* table.find(id)
+        if (Option.isNone(found)) return yield* new NoSuchClient()
+
+        return found.value
+      }, settle)
+
+      const update = Effect.fn("Clients.update")(function* (
+        id: ClientId,
+        settings: ClientSettings,
+      ) {
+        const current = yield* find(id)
+        const client = yield* clientFor(id, settings, secretsOf(current))
+        yield* put(client)
+
+        return yield* shown(client)
+      }, settle)
+
+      const withSecrets = Effect.fnUntraced(function* (
+        id: ClientId,
+        choose: (hashes: ReadonlyArray<SecretHash>) => ReadonlyArray<SecretHash>,
+      ) {
+        const current = yield* find(id)
+        const { settings } = yield* shown(current)
+        const client = yield* clientFor(id, settings, choose(secretsOf(current)))
+        yield* put(client)
+
+        return yield* shown(client)
+      })
+
+      const newSecret = Effect.fn("Clients.newSecret")(function* (id: ClientId) {
+        const { hash, secret } = yield* mint
+        const view = yield* withSecrets(id, (hashes) => [hash, ...hashes].slice(0, SECRETS_KEPT))
+
+        return { view, secret: view.secrets === 0 ? Option.none() : Option.some(secret) }
+      }, settle)
+
+      const dropOldSecrets = Effect.fn("Clients.dropOldSecrets")(function* (id: ClientId) {
+        return yield* withSecrets(id, (hashes) => hashes.slice(0, 1))
+      }, settle)
+
+      return Clients.of({
+        create,
+        update,
+        newSecret,
+        dropOldSecrets,
+        remove: (id) =>
+          table.remove(id).pipe(
+            Effect.asVoid,
+            Effect.mapError((cause) => new ClientsUnavailable({ cause })),
+          ),
+        find,
+        list: table.tagged(ALL).pipe(
+          Effect.mapBoth({
+            onSuccess: (clients) => clients.flatMap((client) => Option.toArray(viewOf(client))),
+            onFailure: (cause) => new ClientsUnavailable({ cause }),
+          }),
+        ),
+      })
+    }),
+  )
+}

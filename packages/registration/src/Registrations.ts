@@ -52,7 +52,13 @@ export type Issued = {
 
 const refuse = (description: string) => new InvalidClientMetadata({ description })
 
-const FETCHED = ["backchannel_logout_uri", "jwks_uri", "request_uris", "sector_identifier_uri"]
+const FETCHED = [
+  "backchannel_client_notification_endpoint",
+  "backchannel_logout_uri",
+  "jwks_uri",
+  "request_uris",
+  "sector_identifier_uri",
+]
 
 const isFetchable = (address: unknown, mayFetch: (url: URL) => boolean): boolean =>
   Predicate.isString(address) && URL.canParse(address) && mayFetch(new URL(address))

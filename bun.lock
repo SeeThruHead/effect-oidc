@@ -191,6 +191,23 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/ciba": {
+      "name": "@effect-oidc/ciba",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "@effect-oidc/grant-device": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/client-assertion": {
       "name": "@effect-oidc/client-assertion",
       "version": "0.0.0",
@@ -819,6 +836,7 @@
       "name": "@effect-oidc/tests",
       "dependencies": {
         "@effect-oidc/ber": "workspace:*",
+        "@effect-oidc/ciba": "workspace:*",
         "@effect-oidc/client-assertion": "workspace:*",
         "@effect-oidc/client-documents": "workspace:*",
         "@effect-oidc/core": "workspace:*",
@@ -895,6 +913,7 @@
       "name": "@effect-oidc/ui-default",
       "version": "0.0.0",
       "dependencies": {
+        "@effect-oidc/ciba": "workspace:*",
         "@effect-oidc/core": "workspace:*",
         "@effect-oidc/grant-device": "workspace:*",
         "@effect-oidc/http": "workspace:*",
@@ -945,6 +964,8 @@
     "@babel/types": ["@babel/types@7.29.15", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.15", "@babel/helper-validator-identifier": "^7.29.7" } }, "sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ=="],
 
     "@effect-oidc/ber": ["@effect-oidc/ber@workspace:packages/ber"],
+
+    "@effect-oidc/ciba": ["@effect-oidc/ciba@workspace:packages/ciba"],
 
     "@effect-oidc/client-assertion": ["@effect-oidc/client-assertion@workspace:packages/client-assertion"],
 

@@ -39,6 +39,16 @@ export class InvalidTarget extends Schema.TaggedError<InvalidTarget, Unique>()(
   fields,
 ) {}
 
+export class UnknownUserId extends Schema.TaggedError<UnknownUserId, Unique>()(
+  "UnknownUserId",
+  fields,
+) {}
+
+export class InvalidBindingMessage extends Schema.TaggedError<InvalidBindingMessage, Unique>()(
+  "InvalidBindingMessage",
+  fields,
+) {}
+
 export class InvalidDpopProof extends Schema.TaggedError<InvalidDpopProof, Unique>()(
   "InvalidDpopProof",
   fields,
@@ -153,6 +163,8 @@ export const OAuthError = Schema.Union([
   UnsupportedGrantType,
   InvalidScope,
   InvalidTarget,
+  UnknownUserId,
+  InvalidBindingMessage,
   InvalidDpopProof,
   InvalidAuthorizationDetails,
   AccessDenied,
@@ -194,6 +206,8 @@ const registered: { readonly [Tag in OAuthError["_tag"]]: Registered } = {
   UnsupportedGrantType: { code: "unsupported_grant_type", standing: "BadRequest" },
   InvalidScope: { code: "invalid_scope", standing: "BadRequest" },
   InvalidTarget: { code: "invalid_target", standing: "BadRequest" },
+  UnknownUserId: { code: "unknown_user_id", standing: "BadRequest" },
+  InvalidBindingMessage: { code: "invalid_binding_message", standing: "BadRequest" },
   InvalidDpopProof: { code: "invalid_dpop_proof", standing: "BadRequest" },
   InvalidAuthorizationDetails: { code: "invalid_authorization_details", standing: "BadRequest" },
   AccessDenied: { code: "access_denied", standing: "BadRequest" },

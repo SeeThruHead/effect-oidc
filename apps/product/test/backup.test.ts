@@ -12,7 +12,7 @@ import { Users } from "../src/users/Users.ts"
 import { profile } from "./Domain.ts"
 import * as Product from "./Product.ts"
 
-const OPENING = /(?:Table\.make(?:Secret)?|Outbox\.make)[^"]*"([a-z-]+)"/g
+const OPENING = /(?:Table\.make(?:Secret)?|Outbox\.make|Waiting\.make)[^"]*"([a-z-]+)"/g
 
 const sources = new URL("../../../", import.meta.url).pathname
 

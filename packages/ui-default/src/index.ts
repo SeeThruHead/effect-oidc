@@ -1,3 +1,4 @@
+export * as ApprovalRoutes from "./ApprovalRoutes.ts"
 export * as Authenticator from "./Authenticator.ts"
 export * as DeviceRoutes from "./DeviceRoutes.ts"
 export * as InteractionRoutes from "./InteractionRoutes.ts"

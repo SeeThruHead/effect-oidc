@@ -128,6 +128,18 @@ const deviceDone = (result: DeviceResult): Sheet => {
   return sheet(title, `<h1>${title}</h1><p>${text}</p>`)
 }
 
+const approvalTexts: { readonly [R in DeviceResult]: readonly [string, string] } = {
+  allowed: ["You allowed it", "You can go back to the app."],
+  denied: ["You did not allow it", "You can close this page."],
+  late: ["That took too long", "Start again in the app."],
+}
+
+const approvalDone = (result: DeviceResult): Sheet => {
+  const [title, text] = approvalTexts[result]
+
+  return sheet(title, `<h1>${title}</h1><p>${text}</p>`)
+}
+
 const logout = ({ action }: LogoutView): Sheet =>
   sheet(
     "Sign out",
@@ -162,6 +174,7 @@ export class Pages extends Context.Service<
     readonly consent: (view: ConsentView) => string
     readonly device: (view: DeviceView) => string
     readonly deviceDone: (result: DeviceResult) => string
+    readonly approvalDone: (result: DeviceResult) => string
     readonly logout: (view: LogoutView) => string
     readonly loggedOut: (view: LoggedOutView) => string
     readonly error: (view: ErrorView) => string
@@ -176,6 +189,7 @@ export class Pages extends Context.Service<
       consent: flow(consent, shown),
       device: flow(device, shown),
       deviceDone: flow(deviceDone, shown),
+      approvalDone: flow(approvalDone, shown),
       logout: flow(logout, shown),
       loggedOut: flow(loggedOut, shown),
       error: flow(error, shown),

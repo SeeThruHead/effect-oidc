@@ -4,28 +4,26 @@ import { allowsGrant, type Client } from "@effect-oidc/core/Client"
 import { ClientRegistry } from "@effect-oidc/core/ClientRegistry"
 import { Continuations } from "@effect-oidc/core/Continuations"
 import type { Answer } from "@effect-oidc/core/Endpoint"
-import type { Grant } from "@effect-oidc/core/Grant"
-import { Grants } from "@effect-oidc/core/Grants"
 import {
   BrowserToken,
-  ClientId,
-  GrantId,
-  Scope,
   SecretHash,
+  type ClientId,
+  type GrantId,
+  type Scope,
   type SessionToken,
 } from "@effect-oidc/core/Ids"
 import { nothingPerformed } from "@effect-oidc/core/Interaction"
 import { orServerError } from "@effect-oidc/core/OAuthError"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
-import { Extensions } from "@effect-oidc/core/RequestExtensions"
-import * as Rule from "@effect-oidc/core/Rule"
+import type { Extensions } from "@effect-oidc/core/RequestExtensions"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import { Sessions } from "@effect-oidc/core/Sessions"
 import * as Table from "@effect-oidc/core/Table"
 import { RedirectUri } from "@effect-oidc/core/Uris"
 import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
-import * as DeviceLifecycle from "./DeviceLifecycle.ts"
+import type { Outcome } from "./Polling.ts"
+import * as Waiting from "./Waiting.ts"
 
 export const GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
 
@@ -34,8 +32,6 @@ export const VERIFY_PATH = "/device"
 const CONTINUATION = "device"
 
 const LIFETIME = Duration.minutes(10)
-
-const INTERVAL_SECONDS = 5
 
 const LETTERS = "BCDFGHJKLMNPQRSTVWXZ"
 
@@ -54,20 +50,6 @@ export const UserCode = Schema.String.check(Schema.isPattern(/^[B-DF-HJ-NP-TV-XZ
   Schema.brand("UserCode"),
 )
 export type UserCode = typeof UserCode.Type
-
-const Device = Schema.Struct({
-  key: SecretHash,
-  client: ClientId,
-  scopes: Schema.Array(Scope),
-  extensions: Extensions.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
-  expiresAt: Schema.DateTimeUtc,
-  interval: Schema.Int,
-  nextPollAt: Schema.Int,
-  denied: Schema.Boolean,
-  redeemed: Schema.Boolean,
-  grant: Schema.optionalKey(GrantId),
-})
-type Device = typeof Device.Type
 
 const Named = Schema.Struct({ device: SecretHash, expiresAt: Schema.DateTimeUtc })
 
@@ -98,12 +80,6 @@ export type Started = {
   readonly interval: number
 }
 
-export type Polled =
-  | { readonly outcome: "Redeemed"; readonly device: Device }
-  | {
-      readonly outcome: "Denied" | "Expired" | "Pending" | "TooSoon" | "Unknown"
-    }
-
 const isUnknown = Schema.is(DeviceCodeUnknown)
 
 const unavailable = Effect.mapError((cause: unknown) => new DevicesUnavailable({ cause }))
@@ -111,26 +87,6 @@ const unavailable = Effect.mapError((cause: unknown) => new DevicesUnavailable({
 const settle = Effect.mapError((error: unknown) =>
   isUnknown(error) ? error : new DevicesUnavailable({ cause: error }),
 )
-
-const secondsOf = (at: DateTime.Utc): number => Math.floor(DateTime.toEpochMillis(at) / 1000)
-
-const factsOf = (device: Device): DeviceLifecycle.DeviceFacts => ({
-  approved: device.grant !== undefined,
-  denied: device.denied,
-  redeemed: device.redeemed,
-  interval: device.interval,
-  nextPollAt: device.nextPollAt,
-  expiresAt: secondsOf(device.expiresAt),
-  deviceClient: device.client,
-})
-
-const withFacts = (device: Device, facts: DeviceLifecycle.DeviceFacts): Device => ({
-  ...device,
-  denied: facts.denied,
-  redeemed: facts.redeemed,
-  interval: facts.interval,
-  nextPollAt: facts.nextPollAt,
-})
 
 const decodeUserCode = Schema.decodeOption(UserCode)
 
@@ -158,7 +114,7 @@ export class Devices extends Context.Service<
       code: DeviceCode,
       client: ClientId,
       seen: Option.Option<GrantId>,
-    ) => Effect.Effect<Polled, DevicesUnavailable>
+    ) => Effect.Effect<Outcome, DevicesUnavailable>
     readonly verify: (visit: {
       readonly code: Option.Option<UserCode>
       readonly browser: Option.Option<BrowserToken>
@@ -173,11 +129,10 @@ export class Devices extends Context.Service<
       const authorization = yield* Authorization
       const clients = yield* ClientRegistry
       const continuations = yield* Continuations
-      const grants = yield* Grants
       const random = yield* SecureRandom.SecureRandom
       const secrets = yield* Secrets
       const sessions = yield* Sessions
-      const devices = yield* Table.make("devices", Device)
+      const devices = yield* Waiting.make("devices")
       const named = yield* Table.makeSecret("device-user-codes", Named)
       const verificationUri = `${issuer}${VERIFY_PATH}`
 
@@ -195,18 +150,14 @@ export class Devices extends Context.Service<
         const deviceCode = yield* secrets.mint((text) => DeviceCode.make(text))
         const userCode = yield* mintUserCode
         const key = yield* secrets.hash(deviceCode)
-        const device: Device = {
+        yield* devices.insert({
           key,
           client: client.id,
           scopes,
           extensions,
           expiresAt,
-          interval: INTERVAL_SECONDS,
-          nextPollAt: 0,
-          denied: false,
-          redeemed: false,
-        }
-        yield* devices.insert(key, device, { expiresAt })
+          ...Waiting.unanswered,
+        })
         yield* named.insert(userCode, { device: key, expiresAt }, { expiresAt })
 
         const started: Started = {
@@ -214,7 +165,7 @@ export class Devices extends Context.Service<
           userCode,
           verificationUri,
           expiresIn: Duration.toSeconds(LIFETIME),
-          interval: INTERVAL_SECONDS,
+          interval: Waiting.INTERVAL_SECONDS,
         }
 
         return started
@@ -225,12 +176,8 @@ export class Devices extends Context.Service<
         client: ClientId,
       ) {
         const key = yield* secrets.hash(code)
-        const found = yield* devices.find(key)
 
-        return found.pipe(
-          Option.filter((device) => device.client === client && !device.redeemed),
-          Option.flatMap(({ grant }) => Option.fromUndefinedOr(grant)),
-        )
+        return yield* devices.approved(key, client)
       }, unavailable)
 
       const poll = Effect.fn("Devices.poll")(function* (
@@ -238,48 +185,23 @@ export class Devices extends Context.Service<
         client: ClientId,
         seen: Option.Option<GrantId>,
       ) {
-        const now = yield* DateTime.now
         const key = yield* secrets.hash(code)
-        const polled = yield* devices.change(key, (device) => {
-          const verdict = Rule.decide(DeviceLifecycle.poll, {
-            ...factsOf(device),
-            approved: Option.isSome(seen),
-            now: secondsOf(now),
-            nextIfPolled: secondsOf(now) + device.interval,
-            client,
-          })
-          const value = withFacts(device, verdict.facts)
 
-          return { value, result: { outcome: verdict.outcome, device: value } }
-        })
-        const unknown: Polled = { outcome: "Unknown" }
-
-        return Option.match(polled, {
-          onNone: () => unknown,
-          onSome: ({ device, outcome }): Polled => {
-            if (outcome === "WrongClient" || outcome === "Used") return unknown
-
-            return outcome === "Redeemed" ? { outcome, device } : { outcome }
-          },
-        })
+        return yield* devices.poll(key, client, seen)
       }, unavailable)
 
       const deviceNamed = Effect.fnUntraced(function* (code: Option.Option<UserCode>) {
         const name = yield* Effect.transposeOption(Option.map(code, named.find))
         const device = yield* Effect.transposeOption(
-          Option.map(Option.flatten(name), (entry) => devices.find(entry.device)),
+          Option.map(Option.flatten(name), (entry) => devices.open(entry.device)),
         )
-        const now = yield* DateTime.now
-        const open = Option.flatten(device).pipe(
-          Option.filter(({ expiresAt }) => DateTime.isLessThan(now, expiresAt)),
-          Option.filter(({ denied, grant }) => grant === undefined && !denied),
-        )
+        const open = Option.flatten(device)
         if (Option.isNone(open)) return yield* new DeviceCodeUnknown()
 
         return open.value
       })
 
-      const clientOf = Effect.fnUntraced(function* (device: Device) {
+      const clientOf = Effect.fnUntraced(function* (device: Waiting.Waiting) {
         const found = yield* clients.find(device.client)
         const allowed = Option.filter(found, (client) => allowsGrant(client, GRANT_TYPE))
         if (Option.isNone(allowed)) return yield* new DeviceCodeUnknown()
@@ -287,7 +209,7 @@ export class Devices extends Context.Service<
         return allowed.value
       })
 
-      const requestFor = (device: Device): AuthorizationRequest => ({
+      const requestFor = (device: Waiting.Waiting): AuthorizationRequest => ({
         client: device.client,
         responseType: GRANT_TYPE,
         target: {
@@ -323,39 +245,6 @@ export class Devices extends Context.Service<
         return { ...answered, browser }
       }, settle)
 
-      const approveWith = Effect.fnUntraced(function* (key: string, grant: Grant) {
-        const now = yield* DateTime.now
-        const outcome = yield* devices.change(key, (device) => {
-          const verdict = Rule.decide(DeviceLifecycle.approve, {
-            ...factsOf(device),
-            now: secondsOf(now),
-          })
-          const value = withFacts(device, verdict.facts)
-          const isApproved = verdict.outcome === "Approved"
-
-          return {
-            value: isApproved ? { ...value, grant: grant.id } : value,
-            result: verdict.outcome,
-          }
-        })
-        const isApproved = Option.contains(outcome, "Approved")
-        if (!isApproved) yield* grants.revoke(grant.id)
-
-        return isApproved
-      })
-
-      const denyDevice = Effect.fnUntraced(function* (key: string) {
-        const now = yield* DateTime.now
-        yield* devices.change(key, (device) => {
-          const verdict = Rule.decide(DeviceLifecycle.deny, {
-            ...factsOf(device),
-            now: secondsOf(now),
-          })
-
-          return { value: withFacts(device, verdict.facts), result: undefined }
-        })
-      })
-
       const ending = (result: "allowed" | "denied" | "late") => ({
         _tag: "Redirect" as const,
         location: `${verificationUri}/${result}`,
@@ -363,12 +252,12 @@ export class Devices extends Context.Service<
 
       yield* continuations.add(CONTINUATION, {
         granted: (key, grant) =>
-          approveWith(key, grant).pipe(
-            Effect.map((isApproved) => ending(isApproved ? "allowed" : "late")),
+          devices.approve(key, grant).pipe(
+            Effect.map((won) => ending(Option.isSome(won) ? "allowed" : "late")),
             orServerError,
           ),
         refused: (key) =>
-          denyDevice(key).pipe(
+          devices.deny(key).pipe(
             Effect.catch((error) => Effect.logError(error)),
             Effect.as(ending("denied")),
           ),

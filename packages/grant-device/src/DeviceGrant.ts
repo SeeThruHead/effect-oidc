@@ -1,26 +1,17 @@
 import { allowsGrant, type Client } from "@effect-oidc/core/Client"
-import { ClientAuthentication, type Presented } from "@effect-oidc/core/ClientAuthentication"
+import { ClientAuthentication } from "@effect-oidc/core/ClientAuthentication"
 import * as Endpoint from "@effect-oidc/core/Endpoint"
-import { Grants } from "@effect-oidc/core/Grants"
-import type { GrantId, Scope } from "@effect-oidc/core/Ids"
-import {
-  AccessDenied,
-  AuthorizationPending,
-  ExpiredToken,
-  InvalidGrant,
-  SlowDown,
-  UnauthorizedClient,
-  orServerError,
-} from "@effect-oidc/core/OAuthError"
+import type { Scope } from "@effect-oidc/core/Ids"
+import { UnauthorizedClient, orServerError } from "@effect-oidc/core/OAuthError"
 import * as Parameters from "@effect-oidc/core/Parameters"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
 import { RequestExtensions } from "@effect-oidc/core/RequestExtensions"
 import { Scopes } from "@effect-oidc/core/Scopes"
 import { words } from "@effect-oidc/core/SpaceDelimited"
 import { GrantTypes, presentedBy, type GrantType } from "@effect-oidc/core/TokenEndpoint"
-import { TokenIssuer } from "@effect-oidc/core/TokenIssuer"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { DeviceCode, Devices, GRANT_TYPE, shownCode } from "./Devices.ts"
+import * as Polling from "./Polling.ts"
 
 const PATH = "/device_authorization"
 
@@ -29,8 +20,6 @@ const decodeStart = Parameters.decode(Schema.Struct({ scope: Schema.optionalKey(
 const decodePoll = Parameters.decode(Schema.Struct({ device_code: Schema.String }))
 
 const decodeCode = Schema.decodeEffect(DeviceCode)
-
-const invalidGrant = new InvalidGrant({ description: "the device code is not valid" })
 
 const isKept = (client: Client, scope: Scope): boolean =>
   scope !== "offline_access" || allowsGrant(client, "refresh_token")
@@ -42,9 +31,8 @@ const Endpoints = Layer.effectDiscard(
     const requestExtensions = yield* RequestExtensions
     const authentication = yield* ClientAuthentication
     const devices = yield* Devices
-    const grants = yield* Grants
     const grantTypes = yield* GrantTypes
-    const tokens = yield* TokenIssuer
+    const redeem = yield* Polling.makeExchange
 
     const scopesFor = Effect.fnUntraced(function* (client: Client, asked: string | undefined) {
       const names = words(asked ?? "")
@@ -78,50 +66,18 @@ const Endpoints = Layer.effectDiscard(
       })
     }, orServerError)
 
-    const planFor = Effect.fnUntraced(function* (options: {
-      readonly client: Client
-      readonly id: GrantId
-      readonly presented: Presented
+    const exchange: GrantType = Effect.fn("DeviceGrant.exchange")(function* ({
+      client,
+      parameters,
+      presented,
     }) {
-      const { client, presented } = options
-      const grant = yield* grants.active(options.id)
-      const plan = yield* tokens.plan({ client, grant, scopes: grant.scopes, presented })
+      const { device_code } = yield* decodePoll(parameters)
+      const code = yield* Effect.mapError(decodeCode(device_code), () => Polling.invalidGrant)
+      const seen = yield* devices.approved(code, client.id)
+      const poll = devices.poll(code, client.id, seen).pipe(orServerError)
 
-      return { grant, plan }
-    })
-
-    const exchange: GrantType = Effect.fn("DeviceGrant.exchange")(
-      function* ({ client, parameters, presented }) {
-        const { device_code } = yield* decodePoll(parameters)
-        const code = yield* Effect.mapError(decodeCode(device_code), () => invalidGrant)
-        const seen = yield* devices.approved(code, client.id)
-        const planned = yield* Effect.transposeOption(
-          Option.map(seen, (id) => planFor({ client, id, presented })),
-        )
-        const polled = yield* devices.poll(code, client.id, seen)
-        switch (polled.outcome) {
-          case "Pending":
-            return yield* new AuthorizationPending({ description: "nobody has answered yet" })
-          case "TooSoon":
-            return yield* new SlowDown({ description: "wait longer between polls" })
-          case "Denied":
-            return yield* new AccessDenied({ description: "the user declined" })
-          case "Expired":
-            return yield* new ExpiredToken({ description: "the device code has run out" })
-          case "Unknown":
-            return yield* invalidGrant
-          case "Redeemed": {
-            const { grant, plan } = yield* Effect.fromOption(planned)
-
-            return yield* tokens.issue({ client, grant, plan })
-          }
-        }
-      },
-      Effect.catchTag(["GrantRefused", "AccountGone", "NoSuchElementError"], () =>
-        Effect.fail(invalidGrant),
-      ),
-      orServerError,
-    )
+      return yield* redeem({ client, presented, seen, poll })
+    }, orServerError)
 
     yield* grantTypes.add(GRANT_TYPE, exchange)
     yield* Endpoint.install(

@@ -2,6 +2,7 @@ import { defineConfig } from "vitest/config"
 
 const shipped = [
   "ber",
+  "ciba",
   "client-assertion",
   "client-documents",
   "core",

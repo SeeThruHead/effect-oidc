@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@effect-oidc/ber": "workspace:*",
+    "@effect-oidc/ciba": "workspace:*",
     "@effect-oidc/client-assertion": "workspace:*",
     "@effect-oidc/client-documents": "workspace:*",
     "@effect-oidc/core": "workspace:*",

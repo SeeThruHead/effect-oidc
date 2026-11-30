@@ -3,6 +3,7 @@ import { CredentialId } from "@effect-oidc/webauthn/Ids"
 import { Context, Schema, type Option } from "effect"
 import { Rpc, RpcGroup, RpcMiddleware } from "effect/rpc"
 import { ApiKeyId, ApiKeyName } from "../account/ApiKeys.ts"
+import { Api, ApiDetails, ApiId } from "../apis/Apis.ts"
 import { AuditEntry } from "../audit/AuditLog.ts"
 import { ClientSettings, ClientView } from "../clients/Clients.ts"
 import { Group, GroupName } from "../groups/Groups.ts"
@@ -152,6 +153,10 @@ export class AdminRpcs extends RpcGroup.make(
   }),
   Rpc.make("groups.update", { payload: { group: Group }, error }),
   Rpc.make("groups.remove", { payload: { id: GroupId }, error }),
+  Rpc.make("apis.list", { success: Schema.Array(Api), error }),
+  Rpc.make("apis.create", { payload: { details: ApiDetails }, success: Api, error }),
+  Rpc.make("apis.update", { payload: { api: Api }, error }),
+  Rpc.make("apis.remove", { payload: { id: ApiId }, error }),
   Rpc.make("clients.list", { success: Schema.Array(ClientView), error }),
   Rpc.make("clients.create", {
     payload: { settings: ClientSettings },

@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 import { Administration } from "../admin/Administration.ts"
+import { Apis } from "../apis/Apis.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { Clients, type NewSecret } from "../clients/Clients.ts"
 import { Groups } from "../groups/Groups.ts"
@@ -14,6 +15,7 @@ const newClient = ({ secret, view }: NewSecret) => ({ client: view, secret })
 export const layer = AdminRpcs.toLayer(
   Effect.gen(function* () {
     const admin = yield* Administration
+    const apis = yield* Apis
     const audit = yield* AuditLog
     const clients = yield* Clients
     const groups = yield* Groups
@@ -35,6 +37,11 @@ export const layer = AdminRpcs.toLayer(
       "groups.update": ({ group }) =>
         Effect.flatMap(by, (account) => admin.updateGroup(account, group)),
       "groups.remove": ({ id }) => Effect.flatMap(by, (account) => admin.removeGroup(account, id)),
+      "apis.list": () => answering(apis.list),
+      "apis.create": ({ details }) =>
+        Effect.flatMap(by, (account) => admin.createApi(account, details)),
+      "apis.update": ({ api }) => Effect.flatMap(by, (account) => admin.updateApi(account, api)),
+      "apis.remove": ({ id }) => Effect.flatMap(by, (account) => admin.removeApi(account, id)),
       "clients.list": () => answering(clients.list),
       "clients.create": ({ settings }) =>
         Effect.flatMap(by, (account) => admin.createClient(account, settings)).pipe(

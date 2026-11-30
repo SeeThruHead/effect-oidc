@@ -1,7 +1,10 @@
+import { Scope } from "@effect-oidc/core/Ids"
+import { ResourceId } from "@effect-oidc/resource-indicators/Resources"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import * as Forms from "../src/admin/Forms.ts"
 import { ClientSettings } from "../src/clients/Clients.ts"
+import { ApiDetails } from "../src/apis/Apis.ts"
 import { GroupName } from "../src/groups/Groups.ts"
 import type { Refused } from "../src/api/Contract.ts"
 import { GroupId } from "../src/users/User.ts"
@@ -25,6 +28,9 @@ const settings = decodeSettings({
   pushed: true,
   freshSignIn: true,
   secondFactor: true,
+  machine: true,
+  readableTokens: true,
+  apiScopes: ["notes:read", "notes:write"],
   darkLogoUri: "https://app.example/dark.png",
   accessMinutes: 5,
   refreshDays: 2,
@@ -80,6 +86,21 @@ describe("a form", () => {
     }),
   )
 
+  it.effect("gives back the API it was filled with, each scope once", () =>
+    Effect.gen(function* () {
+      const notes = ApiDetails.make({
+        name: "Notes",
+        identifier: ResourceId.make("https://notes.example"),
+        scopes: [Scope.make("notes:read"), Scope.make("notes:write")],
+      })
+      const fields = Forms.apiFields(notes)
+      const twice = replaced(fields, "scopes", "notes:read notes:write\nnotes:read")
+
+      assert.deepStrictEqual(yield* Forms.apiFrom(fields), notes)
+      assert.deepStrictEqual(yield* Forms.apiFrom(twice), notes)
+    }),
+  )
+
   it.effect("takes empty claims and an empty email as none", () =>
     Effect.gen(function* () {
       const fields = Forms.profileFields(profile("ada"))
@@ -102,6 +123,21 @@ describe("a form", () => {
       Forms.profileFrom(replaced(Forms.profileFields(profile("ada")), "claims", "[]")),
     ],
     ["a group without a name", Forms.groupFrom([])],
+    [
+      "an API without scopes",
+      Forms.apiFrom([
+        ["name", "a"],
+        ["identifier", "urn:a"],
+      ]),
+    ],
+    [
+      "an API that is no URI",
+      Forms.apiFrom([
+        ["name", "a"],
+        ["identifier", "a"],
+        ["scopes", "a"],
+      ]),
+    ],
     [
       "no callback address",
       Forms.settingsFrom(without(Forms.settingsFields(settings), "redirectUris")),

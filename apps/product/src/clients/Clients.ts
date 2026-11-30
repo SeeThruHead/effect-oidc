@@ -1,6 +1,6 @@
 import { Client } from "@effect-oidc/core/Client"
 import { ClientAuthentication, EITHER_SECRET } from "@effect-oidc/core/ClientAuthentication"
-import { ClientId } from "@effect-oidc/core/Ids"
+import { ClientId, Scope } from "@effect-oidc/core/Ids"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import * as Table from "@effect-oidc/core/Table"
@@ -41,6 +41,9 @@ export const ClientSettings = Schema.Struct({
   ),
   refreshDays: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 14 }))),
   federated: Schema.optionalKey(Schema.NonEmptyArray(FederatedIdentity)),
+  machine: Schema.optionalKey(Schema.Literal(true)),
+  readableTokens: Schema.optionalKey(Schema.Literal(true)),
+  apiScopes: Schema.optionalKey(Schema.NonEmptyArray(Scope)),
   access: Schema.TaggedUnion({ Everyone: {}, Groups: { groups: Schema.Array(GroupId) } }),
 })
 export type ClientSettings = typeof ClientSettings.Type
@@ -101,7 +104,9 @@ const metadataFor = (settings: ClientSettings) => ({
     "authorization_code",
     "refresh_token",
     ...(settings.devices === undefined ? [] : [GRANT_TYPE]),
+    ...(settings.machine === undefined ? [] : ["client_credentials"]),
   ],
+  ...(settings.readableTokens === undefined ? {} : { access_token_format: "jwt" }),
   ...(settings.pushed === undefined ? {} : { require_pushed_authorization_requests: true }),
   ...(settings.freshSignIn === undefined ? {} : { default_max_age: 0 }),
   ...(settings.secondFactor === undefined ? {} : { second_factor: true }),
@@ -179,7 +184,7 @@ export class Clients extends Context.Service<
                 redirectUris: settings.redirectUris,
               },
               secrets: sha256In(kept),
-              scopes: scopeNames,
+              scopes: [...scopeNames, ...(settings.apiScopes ?? [])],
               pkce: settings.pkce,
               consent: settings.consent,
             }),

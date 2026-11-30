@@ -1,6 +1,7 @@
 import { FederatedIdentity } from "@effect-oidc/federated-credentials/FederatedCredentials"
-import { Effect, Schema } from "effect"
+import { Array, Effect, Schema } from "effect"
 import { Refused } from "../api/Contract.ts"
+import { ApiDetails } from "../apis/Apis.ts"
 import { ClientSettings } from "../clients/Clients.ts"
 import { Group, type GroupName } from "../groups/Groups.ts"
 import { Profile, type GroupId } from "../users/User.ts"
@@ -95,6 +96,24 @@ export const groupFrom = Effect.fn("Forms.groupFrom")(function* (fields: Fields)
   return yield* refusing("name")(decodeGroup({ name: trimmed(fields, "name"), claims }))
 })
 
+const decodeApi = Schema.decodeUnknownEffect(ApiDetails)
+
+export const apiFields = ({ identifier, name, scopes }: ApiDetails): Fields => [
+  ["name", name],
+  ["identifier", identifier],
+  ["scopes", scopes.join("\n")],
+]
+
+export const apiFrom = Effect.fn("Forms.apiFrom")(function* (fields: Fields) {
+  const details = decodeApi({
+    name: trimmed(fields, "name"),
+    identifier: trimmed(fields, "identifier"),
+    scopes: Array.dedupe(linesOf(fields, "scopes")),
+  })
+
+  return yield* refusing("name, the identifier, which is an absolute URI, and the scopes,")(details)
+})
+
 const decodeSettings = Schema.decodeUnknownEffect(ClientSettings)
 
 const Federated = Schema.fromJsonString(
@@ -129,6 +148,9 @@ export const settingsFields = (settings: ClientSettings): Fields => [
   ...checked("pushed", settings.pushed === true),
   ...checked("freshSignIn", settings.freshSignIn === true),
   ...checked("secondFactor", settings.secondFactor === true),
+  ...checked("machine", settings.machine === true),
+  ...checked("readableTokens", settings.readableTokens === true),
+  ...(settings.apiScopes ?? []).map((scope) => ["apiScopes", scope] as const),
 ]
 
 const federatedFrom = Effect.fnUntraced(function* (fields: Fields) {
@@ -147,6 +169,12 @@ const federatedFrom = Effect.fnUntraced(function* (fields: Fields) {
 })
 
 const ticked = (fields: Fields, name: string) => (isChecked(fields, name) ? { [name]: true } : {})
+
+const chosen = (fields: Fields, name: string) => {
+  const values = valuesOf(fields, name)
+
+  return values.length === 0 ? {} : { [name]: values }
+}
 
 const numbered = (fields: Fields, name: string) => {
   const text = trimmed(fields, name)
@@ -176,6 +204,9 @@ export const settingsFrom = Effect.fn("Forms.settingsFrom")(function* (fields: F
     ...ticked(fields, "pushed"),
     ...ticked(fields, "freshSignIn"),
     ...ticked(fields, "secondFactor"),
+    ...ticked(fields, "machine"),
+    ...ticked(fields, "readableTokens"),
+    ...chosen(fields, "apiScopes"),
     ...given("darkLogoUri", trimmed(fields, "darkLogoUri")),
     ...numbered(fields, "accessMinutes"),
     ...numbered(fields, "refreshDays"),

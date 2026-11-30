@@ -1,6 +1,7 @@
 import { escape } from "@effect-oidc/http/Html"
 import type { AccountId } from "@effect-oidc/core/Ids"
 import { DateTime, type Schema } from "effect"
+import type { Api } from "../apis/Apis.ts"
 import type { AuditEntry, AuditEvent } from "../audit/AuditLog.ts"
 import type { Whereabouts } from "../audit/Whereabouts.ts"
 import type { ClientView } from "../clients/Clients.ts"
@@ -184,7 +185,25 @@ const everyoneOrGroups: ReadonlyArray<Layout.Choice> = [
   { value: "Groups", text: "Only members of the groups ticked below" },
 ]
 
-const appFields = (fields: Fields, groups: ReadonlyArray<Group>): string =>
+const scopeChoices = (apis: ReadonlyArray<Api>): ReadonlyArray<Layout.Choice> =>
+  apis.flatMap(({ name, scopes }) =>
+    scopes.map((scope) => ({ value: scope, text: `${scope} (${name})` })),
+  )
+
+type Among = { readonly groups: ReadonlyArray<Group>; readonly apis: ReadonlyArray<Api> }
+
+const apiChoices = (fields: Fields, apis: ReadonlyArray<Api>): string =>
+  apis.length === 0
+    ? ""
+    : Layout.choices({
+        kind: "checkbox",
+        fields,
+        name: "apiScopes",
+        legend: "APIs it may use",
+        among: scopeChoices(apis),
+      })
+
+const appFields = (fields: Fields, { apis, groups }: Among): string =>
   [
     Layout.input(fields, "name", "Name", "required"),
     Layout.lines(fields, "redirectUris", "Callback addresses, one per line"),
@@ -219,6 +238,9 @@ const appFields = (fields: Fields, groups: ReadonlyArray<Group>): string =>
       legend: "Groups",
       among: choicesOf(groups),
     }),
+    apiChoices(fields, apis),
+    Layout.checkbox(fields, "machine", "It may use APIs as itself, with nobody signed in"),
+    Layout.checkbox(fields, "readableTokens", "Its access tokens can be read by the API (JWT)"),
     Layout.checkbox(fields, "isPublic", "Public: it runs where it cannot keep a secret"),
     Layout.checkbox(fields, "pkce", "Require PKCE"),
     Layout.checkbox(fields, "consent", "Ask people before giving it their details"),
@@ -233,10 +255,7 @@ const accessText = ({ settings }: ClientView): string =>
   settings.access._tag === "Everyone" ? "everyone" : `${settings.access.groups.length} groups`
 
 export const appsPage = (
-  view: Shown & {
-    readonly apps: ReadonlyArray<ClientView>
-    readonly groups: ReadonlyArray<Group>
-  },
+  view: Shown & Among & { readonly apps: ReadonlyArray<ClientView> },
 ): string =>
   Layout.layout(
     view.frame,
@@ -259,7 +278,7 @@ export const appsPage = (
           action: "/admin/apps",
           submit: "Add",
           problem: view.problem,
-          body: appFields(view.fields, view.groups),
+          body: appFields(view.fields, view),
         }),
       ),
   )
@@ -276,11 +295,7 @@ const secretsSection = (path: string, { secrets, settings }: ClientView): string
       )
 
 export const appPage = (
-  view: Shown & {
-    readonly app: ClientView
-    readonly groups: ReadonlyArray<Group>
-    readonly issuer: string
-  },
+  view: Shown & Among & { readonly app: ClientView; readonly issuer: string },
 ): string => {
   const path = `/admin/apps/${encodeURIComponent(view.app.id)}`
 
@@ -305,7 +320,7 @@ export const appPage = (
           action: path,
           submit: "Save",
           problem: view.problem,
-          body: appFields(view.fields, view.groups),
+          body: appFields(view.fields, view),
         }),
       ) +
       secretsSection(path, view.app) +
@@ -363,6 +378,8 @@ export const eventText = (event: AuditEvent): string => {
       return `changed the app ${event.client}`
     case "GroupChanged":
       return `changed the group ${event.group}`
+    case "ApiChanged":
+      return `changed the API ${event.api}`
   }
 }
 

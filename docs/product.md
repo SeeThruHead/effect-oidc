@@ -112,7 +112,14 @@ own platform. That one is a JSON list:
 
 The subject is exact. Key addresses must be public; for a platform on a private network, put its keys in `jwks` instead.
 
-## The API
+## APIs
+
+An API has an identifier and scopes that no other API has. Tick the scopes an app may use on the app's page. The app asks
+for them like any scope and, with `resource` set to the identifier, gets a token for that API alone. Two more settings
+on the app's page: it may use APIs as itself, with nobody signed in, and its access tokens can be JWTs the API checks
+with the keys at `/jwks`.
+
+## The admin API
 
 Every action is at `POST /api/v1/<area>/<action>`, described by `/api/openapi.json`, and is also an RPC at `/api/rpc`.
 Send an API key as a bearer token.

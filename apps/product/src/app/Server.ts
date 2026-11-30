@@ -9,10 +9,12 @@ import { Secrets } from "@effect-oidc/core/Secrets"
 import { Subjects } from "@effect-oidc/core/Subjects"
 import * as FederatedCredentials from "@effect-oidc/federated-credentials/FederatedCredentials"
 import * as AuthorizationCodeGrant from "@effect-oidc/grant-authorization-code/AuthorizationCodeGrant"
+import * as ClientCredentialsGrant from "@effect-oidc/grant-client-credentials/ClientCredentialsGrant"
 import * as DeviceGrant from "@effect-oidc/grant-device/DeviceGrant"
 import * as RefreshTokenGrant from "@effect-oidc/grant-refresh-token/RefreshTokenGrant"
 import * as HttpEndpoints from "@effect-oidc/http/HttpEndpoints"
 import * as IntrospectionEndpoint from "@effect-oidc/introspection/IntrospectionEndpoint"
+import * as JwtAccessToken from "@effect-oidc/jwt-access-token/JwtAccessToken"
 import { RotatingKeys } from "@effect-oidc/keys-rotating/RotatingKeys"
 import { Directory } from "@effect-oidc/ldap/Directory"
 import * as BackChannelLogout from "@effect-oidc/logout-backchannel/BackChannelLogout"
@@ -20,6 +22,7 @@ import * as FrontChannelLogout from "@effect-oidc/logout-frontchannel/FrontChann
 import { EndSessionEndpoint } from "@effect-oidc/logout/EndSessionEndpoint"
 import { Logout } from "@effect-oidc/logout/Logout"
 import * as PushedRequests from "@effect-oidc/par/PushedRequests"
+import * as ResourceIndicators from "@effect-oidc/resource-indicators/ResourceIndicators"
 import * as RevocationEndpoint from "@effect-oidc/revocation/RevocationEndpoint"
 import { Scim } from "@effect-oidc/scim/Scim"
 import { Mailer } from "@effect-oidc/smtp/Mailer"
@@ -45,6 +48,8 @@ import { Actions } from "../api/Actions.ts"
 import * as Api from "../api/Api.ts"
 import * as JsonRoutes from "../api/JsonRoutes.ts"
 import * as McpTools from "../api/McpTools.ts"
+import * as ApiRoutes from "../apis/ApiRoutes.ts"
+import { Apis, layerResources } from "../apis/Apis.ts"
 import * as AuditExport from "../audit/AuditExport.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import * as Whereabouts from "../audit/Whereabouts.ts"
@@ -114,6 +119,7 @@ const People = Layer.mergeAll(
   OneTimeLinks.layer,
   AuditLog.layer,
   ApiKeys.layer,
+  Apis.layer,
   Clients.layer,
 )
 
@@ -146,6 +152,9 @@ const Features = Layer.mergeAll(
   FederatedCredentials.layer,
   PushedRequests.layer(),
   DeviceGrant.layer,
+  ClientCredentialsGrant.layer,
+  JwtAccessToken.layer(),
+  ResourceIndicators.layer.pipe(Layer.provide(layerResources)),
   ClientAccess.layer,
   layerBcrypt,
   SingleLogout,
@@ -262,6 +271,7 @@ export const layer = Layer.mergeAll(
   AccountRoutes.layer,
   PasswordRoutes.layer,
   AdminRoutes.layer,
+  ApiRoutes.layer,
   DirectoryRoutes.layer,
   ProvisioningRoutes.layer,
   BrandingRoutes.layer,

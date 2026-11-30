@@ -4,6 +4,7 @@ import * as Problems from "@effect-oidc/ui-default/Problems"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Refused } from "../api/Contract.ts"
+import { Apis } from "../apis/Apis.ts"
 import { Settings } from "../app/Settings.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { makeWhereabouts } from "../audit/Whereabouts.ts"
@@ -50,6 +51,7 @@ export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const { issuer } = yield* Settings
     const admin = yield* Administration
+    const apis = yield* Apis
     const audit = yield* AuditLog
     const clients = yield* Clients
     const groups = yield* Groups
@@ -227,12 +229,14 @@ export const layer = Layer.effectDiscard(
       return goTo("/admin/groups")
     })
 
+    const choices = Effect.all({ groups: groups.list, apis: apis.list })
+
     const showApps = Effect.fnUntraced(function* (attempt: Attempt) {
       const apps = yield* clients.list
-      const all = yield* groups.list
+      const among = yield* choices
 
       return Problems.html(
-        AdminPages.appsPage({ frame: frame("/admin/apps"), ...attempt, apps, groups: all }),
+        AdminPages.appsPage({ frame: frame("/admin/apps"), ...attempt, ...among, apps }),
         statusOf(attempt),
       )
     })
@@ -267,13 +271,13 @@ export const layer = Layer.effectDiscard(
 
     const showApp = Effect.fnUntraced(function* (id: ClientId, attempt?: Attempt) {
       const apps = yield* clients.list
-      const all = yield* groups.list
+      const among = yield* choices
       const app = apps.find((each) => each.id === id)
       if (app === undefined) return yield* gone("app")
       const shown = attempt ?? untouched(Forms.settingsFields(app.settings))
 
       return Problems.html(
-        AdminPages.appPage({ frame: frame("/admin/apps"), ...shown, app, groups: all, issuer }),
+        AdminPages.appPage({ frame: frame("/admin/apps"), ...shown, ...among, app, issuer }),
         statusOf(shown),
       )
     })

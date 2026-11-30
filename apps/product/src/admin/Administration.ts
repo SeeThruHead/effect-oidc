@@ -5,6 +5,7 @@ import { SignOut } from "../access/SignOut.ts"
 import { ApiKeys } from "../account/ApiKeys.ts"
 import { answering } from "../api/Answering.ts"
 import { Refused, type Unavailable } from "../api/Contract.ts"
+import { Apis, type Api, type ApiDetails, type ApiId } from "../apis/Apis.ts"
 import { Settings } from "../app/Settings.ts"
 import { AuditLog, fromInside, type AuditEvent } from "../audit/AuditLog.ts"
 import {
@@ -41,6 +42,9 @@ export class Administration extends Context.Service<
     readonly createGroup: (by: AccountId, name: GroupName, claims: Schema.JsonObject) => Done<Group>
     readonly updateGroup: (by: AccountId, group: Group) => Done<void>
     readonly removeGroup: (by: AccountId, id: GroupId) => Done<void>
+    readonly createApi: (by: AccountId, details: ApiDetails) => Done<Api>
+    readonly updateApi: (by: AccountId, api: Api) => Done<void>
+    readonly removeApi: (by: AccountId, id: ApiId) => Done<void>
     readonly createClient: (by: AccountId, settings: ClientSettings) => Done<NewSecret>
     readonly updateClient: (
       by: AccountId,
@@ -57,6 +61,7 @@ export class Administration extends Context.Service<
     Effect.gen(function* () {
       const { issuer } = yield* Settings
       const apiKeys = yield* ApiKeys
+      const apis = yield* Apis
       const audit = yield* AuditLog
       const clients = yield* Clients
       const groups = yield* Groups
@@ -186,6 +191,22 @@ export class Administration extends Context.Service<
         yield* recordGroup(by, id)
       }, answering)
 
+      const changeApi = <A, E extends { readonly _tag: string }>(
+        by: AccountId,
+        api: ApiId,
+        change: Effect.Effect<A, E>,
+      ) => answering(Effect.tap(change, record({ _tag: "ApiChanged", api }, by)))
+
+      const createApi = Effect.fn("Administration.createApi")(function* (
+        by: AccountId,
+        details: ApiDetails,
+      ) {
+        const api = yield* apis.create(details)
+        yield* record({ _tag: "ApiChanged", api: api.id }, by)
+
+        return api
+      }, answering)
+
       const changeClient = <A>(
         by: AccountId,
         client: ClientId,
@@ -214,6 +235,9 @@ export class Administration extends Context.Service<
         createGroup,
         updateGroup,
         removeGroup,
+        createApi,
+        updateApi: (by, api) => changeApi(by, api.id, apis.update(api)),
+        removeApi: (by, id) => changeApi(by, id, apis.remove(id)),
         createClient,
         updateClient: (by, id, settings) => changeClient(by, id, clients.update(id, settings)),
         newSecret: (by, id) => changeClient(by, id, clients.newSecret(id)),

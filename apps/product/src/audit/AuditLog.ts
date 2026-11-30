@@ -2,6 +2,7 @@ import { AccountId, ClientId } from "@effect-oidc/core/Ids"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import * as Table from "@effect-oidc/core/Table"
 import { Context, DateTime, Duration, Effect, Layer, Order, Schema } from "effect"
+import { ApiId } from "../apis/Apis.ts"
 import { GroupId } from "../users/User.ts"
 
 const ALL = "all"
@@ -28,6 +29,7 @@ export const AuditEvent = Schema.TaggedUnion({
   CodeRemoved: {},
   AppChanged: { client: ClientId },
   GroupChanged: { group: GroupId },
+  ApiChanged: { api: ApiId },
   KeyRotated: { algorithm: Schema.String },
   SignedUp: {},
   SignUpLinkChanged: {},

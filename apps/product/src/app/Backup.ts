@@ -5,6 +5,7 @@ const ONLY_OWNER = 0o600
 
 export const keptTables: ReadonlyArray<string> = [
   "api-keys",
+  "apis",
   "audit",
   "clients",
   "consents",

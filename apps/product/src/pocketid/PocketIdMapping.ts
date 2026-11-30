@@ -131,6 +131,11 @@ export const retirementOf = (client: PocketClient): string | undefined => {
 const isWithoutSecret = (client: PocketClient, secrets: ReadonlyArray<HeldSecret>): boolean =>
   !client.is_public && secrets.length === 0
 
+const hasLogo = ({ dark_image_type, image_type }: PocketClient): boolean =>
+  [image_type, dark_image_type].some((type) => (type ?? "") !== "")
+
+const isLostUrl = (url: string | null | undefined): boolean => (url ?? "") !== "" && !isWebUrl(url)
+
 export const lossesOf = (
   client: PocketClient,
   secrets: ReadonlyArray<HeldSecret>,
@@ -140,7 +145,13 @@ export const lossesOf = (
     [client.requires_reauthentication ?? false, "asked for a fresh sign-in every time"],
     [client.requires_pushed_authorization_requests ?? false, "required pushed requests"],
     [(client.credentials?.federatedIdentities ?? []).length > 0, "used federated credentials"],
-    [(client.image_type ?? "") !== "", "had a logo; set its address again"],
+    [hasLogo(client), "had a logo; set its address again"],
+    [
+      (client.logout_callback_urls ?? []).some(isInexactUri),
+      "lost an address to return to after signing out",
+    ],
+    [isLostUrl(client.backchannel_logout_url), "lost its address to tell about sign-outs"],
+    [isLostUrl(client.launch_url), "lost the address to open it at"],
   ]
 
   return losses.flatMap(([isLost, what]) => (isLost ? [what] : []))

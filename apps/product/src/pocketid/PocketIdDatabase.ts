@@ -85,6 +85,7 @@ export const PocketClient = Schema.Struct({
   backchannel_logout_url: Schema.optionalKey(Schema.String),
   launch_url: Schema.optionalKey(Schema.NullOr(Schema.String)),
   image_type: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  dark_image_type: Schema.optionalKey(Schema.NullOr(Schema.String)),
   is_public: Flag,
   pkce_enabled: Flag,
   skip_consent: Schema.optionalKey(Flag),

@@ -5,6 +5,8 @@ import { SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { FetchHttpClient, HttpRouter } from "effect/http"
 import { Otlp, OtlpSerialization } from "effect/observability"
+import { backUp, restore } from "./app/Backup.ts"
+import * as Database from "./app/Database.ts"
 import * as Server from "./app/Server.ts"
 import { Settings } from "./app/Settings.ts"
 import { PocketIdDatabase } from "./pocketid/PocketIdDatabase.ts"
@@ -59,6 +61,34 @@ const importFrom = Command.make(
   ),
 )
 
+const DataOnly = Database.layer.pipe(Layer.provide(Settings.layer))
+
+const backUpTo = Command.make(
+  "backup",
+  {
+    file: Argument.File("file").pipe(Argument.withDescription("A new file to write")),
+  },
+  Effect.fn(function* ({ file }) {
+    const count = yield* backUp(file)
+
+    yield* Console.log(`${count} records are in ${file}. Keep the wrapping key as well, elsewhere.`)
+  }),
+).pipe(Command.withDescription("Write everything that lasts to a file"), Command.provide(DataOnly))
+
+const restoreFrom = Command.make(
+  "restore",
+  {
+    file: Argument.File("file", { mustExist: true }).pipe(
+      Argument.withDescription("A file that backup wrote"),
+    ),
+  },
+  Effect.fn(function* ({ file }) {
+    const count = yield* restore(file)
+
+    yield* Console.log(`${count} records are back. Everyone has to sign in again.`)
+  }),
+).pipe(Command.withDescription("Read a backup into an empty database"), Command.provide(DataOnly))
+
 const wrappingKey = Command.make(
   "wrapping-key",
   {},
@@ -75,7 +105,7 @@ const wrappingKey = Command.make(
 
 const program = Command.make("effect-oidc-product").pipe(
   Command.withDescription("Sign-in for your apps"),
-  Command.withSubcommands([serve, importFrom, wrappingKey]),
+  Command.withSubcommands([serve, importFrom, backUpTo, restoreFrom, wrappingKey]),
   Command.run({ version: VERSION }),
 )
 

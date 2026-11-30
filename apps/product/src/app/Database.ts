@@ -1,7 +1,9 @@
+import type { Records } from "@effect-oidc/core/Records"
 import * as SqlRecords from "@effect-oidc/store-sql/SqlRecords"
 import { PgClient } from "@effect/sql-pg"
 import { SqliteClient } from "@effect/sql-sqlite-bun"
 import { Effect, Layer, Redacted } from "effect"
+import type { SqlClient, SqlError } from "effect/sql"
 import { Settings } from "./Settings.ts"
 import { SettingsInvalid } from "./SettingsInvalid.ts"
 
@@ -9,12 +11,14 @@ const SQLITE = "sqlite:"
 
 const isPostgres = (url: string): boolean => /^postgres(ql)?:/.test(url)
 
-const sqlLayer = (url: string) =>
+type Opened = Layer.Layer<Records | SqlClient.SqlClient, SqlError.SqlError>
+
+const sqlLayer = (url: string): Opened =>
   url.startsWith(SQLITE)
     ? SqlRecords.layer.pipe(
-        Layer.provide(SqliteClient.layer({ filename: url.slice(SQLITE.length) })),
+        Layer.provideMerge(SqliteClient.layer({ filename: url.slice(SQLITE.length) })),
       )
-    : SqlRecords.layer.pipe(Layer.provide(PgClient.layer({ url: Redacted.make(url) })))
+    : SqlRecords.layer.pipe(Layer.provideMerge(PgClient.layer({ url: Redacted.make(url) })))
 
 const isSupported = (url: string): boolean => url.startsWith(SQLITE) || isPostgres(url)
 

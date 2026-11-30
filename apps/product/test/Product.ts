@@ -40,7 +40,7 @@ const configured = (changes: Configuration) =>
     }),
   ).pipe(Layer.provide(BunServices.layer))
 
-export const layerWith = (changes: Configuration) =>
+export const onSettings = <E>(settings: Layer.Layer<Settings, E>) =>
   Layer.mergeAll(
     AccountHandlers.layer,
     AdminHandlers.layer,
@@ -49,8 +49,10 @@ export const layerWith = (changes: Configuration) =>
   ).pipe(
     Layer.provideMerge(Server.layerCore),
     Layer.provide(BunServices.layer),
-    Layer.provideMerge(configured(changes)),
+    Layer.provideMerge(settings),
   )
+
+export const layerWith = (changes: Configuration) => onSettings(configured(changes))
 
 export const layer = layerWith({})
 

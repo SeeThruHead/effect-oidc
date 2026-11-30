@@ -1,0 +1,69 @@
+import * as SqlBackup from "@effect-oidc/store-sql/SqlBackup"
+import { Array, Effect, FileSystem } from "effect"
+
+const ONLY_OWNER = 0o600
+
+export const keptTables: ReadonlyArray<string> = [
+  "api-keys",
+  "audit",
+  "clients",
+  "consents",
+  "directory-groups",
+  "directory-people",
+  "groups",
+  "passkeys",
+  "passwords",
+  "registrations",
+  "scim-targets",
+  "signing-keys",
+  "user-names",
+  "users",
+]
+
+export const passingTables: ReadonlyArray<string> = [
+  "access-tokens",
+  "client-assertions",
+  "code-setups",
+  "codes",
+  "device-user-codes",
+  "devices",
+  "federated-tokens",
+  "grants",
+  "interactions",
+  "logouts",
+  "mail-outbox",
+  "mail-sent",
+  "one-time-links",
+  "passkey-challenges",
+  "pushed-requests",
+  "refresh-tokens",
+  "sessions",
+]
+
+const checkTables = Effect.gen(function* () {
+  const present = yield* SqlBackup.tables()
+  const unknown = Array.difference(present, [...keptTables, ...passingTables])
+  if (unknown.length > 0)
+    return yield* new SqlBackup.BackupRefused({
+      reason: `nothing says whether to keep ${unknown.join(", ")}`,
+    })
+})
+
+export const backUp = Effect.fn("Backup.backUp")(function* (file: string) {
+  const files = yield* FileSystem.FileSystem
+  yield* checkTables
+  const records = yield* SqlBackup.dump(keptTables)
+  const text = yield* SqlBackup.toText(records)
+  yield* files.writeFileString(file, text, { flag: "wx", mode: ONLY_OWNER })
+
+  return records.length
+})
+
+export const restore = Effect.fn("Backup.restore")(function* (file: string) {
+  const files = yield* FileSystem.FileSystem
+  const text = yield* files.readFileString(file)
+  const records = yield* SqlBackup.fromText(text)
+  yield* SqlBackup.load(records)
+
+  return records.length
+})

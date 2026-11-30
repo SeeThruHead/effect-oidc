@@ -2,10 +2,8 @@ import { Layer } from "effect"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import * as AccountHandlers from "./AccountHandlers.ts"
 import * as AdminHandlers from "./AdminHandlers.ts"
-import { AccountRpcs, AdminRpcs } from "./Contract.ts"
 import * as Guards from "./Guards.ts"
-
-export class ProductRpcs extends AccountRpcs.merge(AdminRpcs) {}
+import { ProductRpcs } from "./ProductRpcs.ts"
 
 export const layer = RpcServer.layerHttp({
   group: ProductRpcs,

@@ -40,7 +40,10 @@ import { ApiKeys } from "../account/ApiKeys.ts"
 import { SelfService } from "../account/SelfService.ts"
 import { Administration } from "../admin/Administration.ts"
 import * as AdminRoutes from "../admin/AdminRoutes.ts"
+import { Actions } from "../api/Actions.ts"
 import * as Api from "../api/Api.ts"
+import * as JsonRoutes from "../api/JsonRoutes.ts"
+import * as McpTools from "../api/McpTools.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { Clients, layerBcrypt } from "../clients/Clients.ts"
 import * as DirectoryRoutes from "../directory/DirectoryRoutes.ts"
@@ -191,7 +194,7 @@ const Provisioned = AppProvisioning.layer.pipe(
   Layer.provide(FetchHttpClient.layer),
 )
 
-const Actions = Layer.mergeAll(
+const Behaviour = Layer.mergeAll(
   Administration.layer,
   SelfService.layer,
   PasskeySignIn.layer,
@@ -200,7 +203,7 @@ const Actions = Layer.mergeAll(
   Synced,
 ).pipe(Layer.provide(SignOut.layer), Layer.provideMerge(Mail), Layer.provideMerge(PasswordSignIn))
 
-export const layerCore = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer, Actions).pipe(
+export const layerCore = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer, Behaviour).pipe(
   Layer.provideMerge(Provider.layer),
   Layer.provideMerge(layerFoundation),
 )
@@ -245,9 +248,12 @@ export const layer = Layer.mergeAll(
   BrandingRoutes.layer,
   KeyRoutes.layer,
   Api.layer,
+  JsonRoutes.layer,
+  McpTools.layer,
   Health,
   Home,
 ).pipe(
+  Layer.provide(Actions.layer),
   Layer.provide(InteractionRoutes.layerOptions({ stateCookie: false })),
   Layer.provideMerge(ProductPages.layer),
   Layer.provideMerge(layerCore),

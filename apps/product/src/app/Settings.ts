@@ -29,6 +29,7 @@ export class Settings extends Context.Service<
     readonly directory: Option.Option<DirectorySettings>
     readonly emailSignIn: boolean
     readonly passwords: boolean
+    readonly mcp: boolean
   }
 >()("@effect-oidc/product/Settings") {
   static readonly layer = Layer.effect(
@@ -58,6 +59,7 @@ export class Settings extends Context.Service<
         directory: yield* readDirectorySettings,
         emailSignIn: yield* Config.Boolean("OIDC_EMAIL_SIGN_IN").pipe(Config.withDefault(false)),
         passwords: yield* Config.Boolean("OIDC_PASSWORDS").pipe(Config.withDefault(false)),
+        mcp: yield* Config.Boolean("OIDC_MCP").pipe(Config.withDefault(false)),
         adminName: yield* Config.schema(Username, "OIDC_ADMIN").pipe(
           Config.withDefault(Username.make("admin")),
         ),

@@ -11,7 +11,17 @@ import {
   type Outcome,
 } from "@effect-oidc/scim/Provisioning"
 import { ExternalId, Scim } from "@effect-oidc/scim/Scim"
-import { Context, DateTime, Effect, Layer, Option, Redacted, Schedule, Schema } from "effect"
+import {
+  Context,
+  DateTime,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+  Schedule,
+  Schema,
+  Semaphore,
+} from "effect"
 import { mayUse } from "../access/ClientAccess.ts"
 import { Refused } from "../api/Contract.ts"
 import { AuditLog, fromInside } from "../audit/AuditLog.ts"
@@ -24,6 +34,8 @@ import { Users } from "../users/Users.ts"
 const ALL = "all"
 
 const EVERY = "1 hour"
+
+const AFTER_START = "10 seconds"
 
 const LastRun = Schema.Struct({
   at: Schema.DateTimeUtc,
@@ -131,6 +143,7 @@ export class AppProvisioning extends Context.Service<
       const sealed = yield* Sealed
       const users = yield* Users
       const table = yield* Table.make("scim-targets", Target)
+      const oneAtATime = yield* Semaphore.make(1)
 
       const put = (target: Target) => table.put(target.client, target, { tags: [ALL] })
 
@@ -200,18 +213,20 @@ export class AppProvisioning extends Context.Service<
           const found = yield* table.find(client)
           yield* Effect.forEach(Option.toArray(found), runTarget, { discard: true })
         },
+        oneAtATime.withPermit,
         Effect.mapError((cause) => new ProvisioningUnavailable({ cause })),
       )
 
       const runAll = table.tagged(ALL).pipe(
-        Effect.flatMap(Effect.forEach(runTarget, { discard: true })),
         Effect.mapError((cause) => new ProvisioningUnavailable({ cause })),
+        Effect.flatMap(Effect.forEach(({ client }) => run(client), { discard: true })),
         Effect.withSpan("AppProvisioning.runAll"),
       )
 
       yield* runAll.pipe(
         Effect.catch((error) => Effect.logError(error)),
         Effect.repeat(Schedule.spaced(EVERY)),
+        Effect.delay(AFTER_START),
         Effect.forkScoped,
       )
 

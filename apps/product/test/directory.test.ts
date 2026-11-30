@@ -17,6 +17,7 @@ import {
   Redacted,
   Ref,
 } from "effect"
+import { TestClock } from "effect/testing"
 import { SignOut } from "../src/access/SignOut.ts"
 import { readDirectorySettings, type DirectorySettings } from "../src/app/DirectorySettings.ts"
 import { AuditLog } from "../src/audit/AuditLog.ts"
@@ -69,6 +70,7 @@ const FakeDirectory = Layer.effect(
     Directory.of({
       search: Effect.fnUntraced(function* () {
         const contents = yield* Ref.get(shelf)
+        yield* TestClock.withLive(Effect.sleep("5 millis"))
         if (Option.isNone(contents))
           return yield* new LdapBroken({ step: "connecting", cause: "down" })
 
@@ -153,6 +155,21 @@ layer(syncing())("a directory sync", (test) => {
       assert.deepStrictEqual([bob.email, bob.emailVerified, bob.admin], [undefined, false, false])
       assert.deepStrictEqual(yield* groupNames("ada"), ["admins", "crew"])
       assert.deepStrictEqual(yield* groupNames("bob"), ["crew"])
+    }),
+  )
+
+  test.effect("adds each group and person once, even when two start together", () =>
+    Effect.gen(function* () {
+      const groups = yield* Groups
+      const users = yield* Users
+      yield* fill([person("solo")], [group("solos", "solo")])
+      const runs = yield* Effect.all([run, run], { concurrency: "unbounded" })
+      const allGroups = yield* groups.list
+      const everyone = yield* users.list
+
+      assert.strictEqual(allGroups.filter(({ name }) => name === "solos").length, 1)
+      assert.strictEqual(everyone.filter(({ username }) => username === "solo").length, 1)
+      assert.isTrue(runs.some(({ steps }) => steps.length === 0))
     }),
   )
 

@@ -11,6 +11,7 @@ import {
 } from "@effect-oidc/scim/Scim"
 import { assert, layer } from "@effect/vitest"
 import { Context, Effect, Layer, Option, Redacted, Ref } from "effect"
+import { TestClock } from "effect/testing"
 import { Clients, type ClientSettings } from "../src/clients/Clients.ts"
 import { GroupName, Groups } from "../src/groups/Groups.ts"
 import { Sealed } from "../src/passwords/Sealed.ts"
@@ -55,6 +56,8 @@ const FakeScim = Layer.effect(
           }))
           const { isDown, users } = yield* Ref.get(app)
           if (isDown) return yield* new ScimFailed({ step: "list its people", cause: "down" })
+
+          yield* TestClock.withLive(Effect.sleep("20 millis"))
 
           return users.map(remoteFor)
         }),
@@ -153,6 +156,24 @@ layer(tests)("sending people to an app", (it) => {
         [false],
       )
       assert.isTrue(first.tokens.every((token) => token === "t0ken"))
+    }),
+  )
+
+  it.effect("adds each person once, even when two runs start together", () =>
+    Effect.gen(function* () {
+      const { app, client, group, provisioning, save } = yield* setUp("together")
+      const users = yield* Users
+      yield* users.create(profile("only", { groups: [group] }))
+      yield* save(Option.some("t"))
+      yield* Effect.all([provisioning.run(client), provisioning.run(client)], {
+        concurrency: "unbounded",
+      })
+      const sent = yield* Ref.get(app)
+
+      assert.deepStrictEqual(
+        sent.users.map(({ userName }) => userName),
+        ["only"],
+      )
     }),
   )
 

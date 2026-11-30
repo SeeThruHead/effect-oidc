@@ -1,6 +1,6 @@
 import * as Table from "@effect-oidc/core/Table"
 import { Directory } from "@effect-oidc/ldap/Directory"
-import { Context, Effect, Layer, Option, Schedule, Schema } from "effect"
+import { Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
 import { SignOut } from "../access/SignOut.ts"
 import type { DirectorySettings } from "../app/DirectorySettings.ts"
 import { AuditLog, fromInside } from "../audit/AuditLog.ts"
@@ -21,6 +21,8 @@ import {
 import { searchesFor, snapshotFrom } from "./DirectorySnapshot.ts"
 
 const ALL = "all"
+
+const AFTER_START = "10 seconds"
 
 export class DirectoryUnavailable extends Schema.TaggedError<
   DirectoryUnavailable,
@@ -69,6 +71,7 @@ export class DirectorySync extends Context.Service<
         const signOut = yield* SignOut
         const users = yield* Users
         const personLinks = yield* Table.make("directory-people", PersonLink)
+        const oneAtATime = yield* Semaphore.make(1)
         const groupLinks = yield* Table.make("directory-groups", GroupLink)
 
         const keepPerson = (link: PersonLink) =>
@@ -183,11 +186,12 @@ export class DirectorySync extends Context.Service<
           }
 
           return done
-        }).pipe(unavailable, Effect.withSpan("DirectorySync.run"))
+        }).pipe(unavailable, oneAtATime.withPermit, Effect.withSpan("DirectorySync.run"))
 
         yield* run.pipe(
           Effect.catch((error) => Effect.logError(error)),
           Effect.repeat(Schedule.spaced(settings.every)),
+          Effect.delay(AFTER_START),
           Effect.forkScoped,
         )
 

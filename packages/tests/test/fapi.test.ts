@@ -384,7 +384,7 @@ layer(Site.layerBare.pipe(Layer.provideMerge(features)))("a FAPI 2.0 app", (it) 
         const ada = yield* visitor
         const pushed = yield* push(ada, "vault", request)
 
-        assert.include(pushed.json, { error: "invalid_request_object" })
+        assert.include(pushed.json, { error: "invalid_request" })
       }),
     )
   })

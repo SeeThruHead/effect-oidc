@@ -17,3 +17,5 @@ formal certification asks for those screenshots. `SKIPPED` means the feature is 
 | backchannel-rp-initiated-logout | release-v5.3.5 | 2 | 0 | 0 | 0 | 0 |
 | frontchannel-rp-initiated-logout | release-v5.3.5 | 2 | 0 | 0 | 0 | 0 |
 | session-management | release-v5.3.5 | 2 | 0 | 0 | 0 | 0 |
+| fapi2-security-profile | release-v5.3.5 | 51 | 1 | 0 | 1 | 0 |
+| fapi2-message-signing | release-v5.3.5 | 65 | 1 | 0 | 1 | 0 |

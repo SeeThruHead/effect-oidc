@@ -2,7 +2,12 @@ import { ClientDocuments } from "@effect-oidc/client-documents/ClientDocuments"
 import * as ClientJwt from "@effect-oidc/client-documents/ClientJwt"
 import type { Client } from "@effect-oidc/core/Client"
 import * as Endpoint from "@effect-oidc/core/Endpoint"
-import { InvalidRequestObject, InvalidRequestUri } from "@effect-oidc/core/OAuthError"
+import { isType } from "@effect-oidc/core/MediaType"
+import {
+  InvalidRequest,
+  InvalidRequestObject,
+  InvalidRequestUri,
+} from "@effect-oidc/core/OAuthError"
 import { Parameters, isRepeatable, joined } from "@effect-oidc/core/Parameters"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
 import { PUSHED, RequestResolution, type ResolutionStep } from "@effect-oidc/core/RequestResolution"
@@ -48,7 +53,7 @@ const carriers = new Set(["request", "request_uri"])
 
 const invalidObject = new InvalidRequestObject({ description: "the request object is not valid" })
 
-const mustSign = new InvalidRequestObject({ description: "the request must be a signed object" })
+const mustSign = new InvalidRequest({ description: "the request must be a signed object" })
 
 const settingsOf = (client: Client): typeof Settings.Type =>
   Option.getOrElse(decodeSettings(client.metadata), () => ({}))
@@ -93,7 +98,7 @@ const isShort = (
 const standsAlone = (client: Client, type: string | undefined, registered: Registered): boolean => {
   if (registered.client_id === undefined || registered.sub === client.id) return false
 
-  return agrees(type, TYPE) || type === "JWT"
+  return type === undefined || isType(type, TYPE) || isType(type, "JWT")
 }
 
 const isTexts = Schema.is(Schema.Array(Schema.String))

@@ -1,3 +1,4 @@
+import { isType } from "@effect-oidc/core/MediaType"
 import { InvalidDpopProof, type ServerError, orServerError } from "@effect-oidc/core/OAuthError"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import * as Table from "@effect-oidc/core/Table"
@@ -31,7 +32,7 @@ export type Thumbprint = typeof Thumbprint.Type
 
 const decodeHeader = Schema.decodeUnknownEffect(
   Schema.Struct({
-    typ: Schema.Literal(TYPE),
+    typ: Schema.String,
     alg: Jwk.AsymmetricAlgorithm,
     jwk: Jwk.PublicJwk,
   }),
@@ -91,8 +92,8 @@ export class Proofs extends Context.Service<
         const opened = Effect.fnUntraced(
           function* (proof: string) {
             const { protectedHeader } = yield* Jwt.decodeUnverified(proof)
-            const { alg, jwk } = yield* decodeHeader(protectedHeader)
-            if (!offered.includes(alg)) return yield* invalid
+            const { alg, jwk, typ } = yield* decodeHeader(protectedHeader)
+            if (!offered.includes(alg) || !isType(typ, TYPE)) return yield* invalid
 
             const key = yield* Jwk.importPublic(jwk, alg)
             const { payload } = yield* Jws.verify(proof, key)

@@ -13,6 +13,8 @@ const plans = [
   "backchannel-rp-initiated-logout",
   "frontchannel-rp-initiated-logout",
   "session-management",
+  "fapi2-security-profile",
+  "fapi2-message-signing",
 ]
 
 const decodeReport = Schema.decodeEffect(

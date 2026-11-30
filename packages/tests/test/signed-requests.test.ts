@@ -53,7 +53,7 @@ layer(siteWith({ outside: "Ignored" }))("a request that is only what was signed"
     Effect.gen(function* () {
       const ada = yield* visitor
       const { client_id, signing } = yield* registerWithKey(ada)
-      const request = yield* signed(signing, claims(client_id), TYPE)
+      const request = yield* signed(signing, claims(client_id), "application/OAuth-authz-REQ+jwt")
       const asked = yield* visit(ada, { client_id, request })
       const reply = yield* declined(ada, asked)
 
@@ -123,7 +123,7 @@ layer(siteWith({}))("a client that must sign", (it) => {
       const other = yield* ada.get(authorizeUrl())
       const asked = yield* ada.get(authorizeUrl({ client_id, request }))
 
-      assert.strictEqual(errorIn(plain), "invalid_request_object")
+      assert.strictEqual(errorIn(plain), "invalid_request")
       assert.match(interactionOf(other), /^\/interaction\//)
       assert.match(interactionOf(asked), /^\/interaction\//)
     }),
@@ -150,7 +150,7 @@ layer(siteWith(everything))("a provider that wants every request signed", (it) =
       const reply = yield* declined(ada, asked)
       const discovery = yield* ada.get("/.well-known/openid-configuration")
 
-      assert.include(plain.json, { error: "invalid_request_object" })
+      assert.include(plain.json, { error: "invalid_request" })
       assert.strictEqual(reply.location.searchParams.get("state"), "signed-state")
       assert.include(discovery.json, { require_signed_request_object: true })
     }),

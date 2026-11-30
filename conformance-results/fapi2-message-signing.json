@@ -1,0 +1,346 @@
+{
+  "plan": "fapi2-message-signing-final-test-plan",
+  "suite": "release-v5.3.5",
+  "modules": [
+    {
+      "module": "fapi2-security-profile-final-discovery-end-point-verification",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-happy-flow",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-user-rejects-authentication",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-request-object-with-multiple-aud-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-authorization-request-without-state-success",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-authorization-request-without-nonce-success",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-authorization-request-with-64-char-nonce-success",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-other-scope-order-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-test-claims-parameter-identity-claims",
+      "result": "WARNING",
+      "findings": [
+        {
+          "condition": "CheckForUnexpectedClaimsInIdToken",
+          "message": "id_token includes claims with names that are not known. This may indicate the authorization server has misunderstood the spec, or it may be using extensions the test suite is unaware of."
+        }
+      ]
+    },
+    {
+      "module": "fapi2-security-profile-final-access-token-type-header-case-sensitivity",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-request-object-with-nbf-8-seconds-in-the-future-is-accepted",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-check-dpop-proof-nbf-exp",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-dpopproof-with-iat-10seconds-before-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-dpopproof-with-iat-10seconds-after-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-mismatched-dpop-jkt-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-token-endpoint-fails-with-mismatched-dpop-proof-jkt",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-token-endpoint-fails-with-mismatched-dpop-jkt",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-dpopproof-at-par-endpoint-binding-success",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-dpop-auth-code-binding-success",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-different-nonce-inside-and-outside-request-object",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-different-state-inside-and-outside-request-object",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-authorization-request-with-long-nonce",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-authorization-request-with-long-state",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-request-object-without-exp-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-request-object-without-nbf-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-state-only-outside-request-object-not-used",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-request-object-without-redirect-uri-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-expired-request-object-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-request-object-with-bad-aud-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-request-object-with-exp-over-60-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-request-object-with-nbf-over-60-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-signed-request-object-with-RS256-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-request-object-signature-algorithm-is-not-none",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-request-object-with-invalid-signature-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-matching-key-in-authorization-request",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-unsigned-request-at-par-endpoint-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-plain-fapi-tolerate-unregistered-redirect-uri",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-unsigned-authorization-request-without-using-par-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-redirect-uri-in-authorization-request",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-response-type-code-idtoken-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-response-type-token-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-client-id-in-token-endpoint",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-holder-of-key-required",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-holder-of-key-required-at-non-alias-token-endpoint",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-authorization-code-is-bound-to-client",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-attempt-reuse-authorization-code-after-one-second",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-token-endpoint-fails-with-expired-auth-code",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-signed-client-assertion-with-RS256-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-client-assertion-in-token-endpoint",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-client-assertion-with-exp-is-5-minutes-in-past-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-client-assertion-with-wrong-aud-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-client-assertion-with-no-sub-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-invalid-client-assertions-fail",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-dpop-negative-tests",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-refresh-token",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-par-ensure-reused-request-uri-prior-to-auth-completion-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-par-attempt-reuse-request_uri",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-par-attempt-to-use-expired-request_uri",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-par-attempt-to-use-request_uri-for-different-client",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-par-authorization-request-containing-request_uri-form-param",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-par-attempt-invalid-http-method",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-par-ensure-pkce-required",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-ensure-pkce-code-verifier-required",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-incorrect-pkce-code-verifier-rejected",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-par-plain-pkce-rejected",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-par-authorization-request-containing-request_uri",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi2-security-profile-final-par-without-duplicate-parameters",
+      "result": "PASSED",
+      "findings": []
+    }
+  ]
+}

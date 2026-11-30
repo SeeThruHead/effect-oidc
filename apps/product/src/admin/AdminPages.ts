@@ -375,5 +375,5 @@ export const auditPage = (view: {
         auditRows(view.entries, view.nameOf),
         "Nothing yet.",
       ),
-    ),
+    ) + `<p>${Layout.link("/admin/audit.ndjson", "Download all of it")}</p>`,
   )

@@ -44,6 +44,7 @@ import { Actions } from "../api/Actions.ts"
 import * as Api from "../api/Api.ts"
 import * as JsonRoutes from "../api/JsonRoutes.ts"
 import * as McpTools from "../api/McpTools.ts"
+import * as AuditExport from "../audit/AuditExport.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { Clients, layerBcrypt } from "../clients/Clients.ts"
 import * as DirectoryRoutes from "../directory/DirectoryRoutes.ts"
@@ -255,6 +256,7 @@ export const layer = Layer.mergeAll(
   BrandingRoutes.layer,
   KeyRoutes.layer,
   SignUpRoutes.layer,
+  AuditExport.layer,
   Api.layer,
   JsonRoutes.layer,
   McpTools.layer,

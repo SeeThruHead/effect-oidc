@@ -152,6 +152,8 @@ layer(Running.layer, { timeout: "60 seconds", excludeTestServices: true })(
           const stopped = yield* act(() => page.getByText("Last run").count())
           yield* visit(page, "/admin/audit")
           const audited = yield* act(() => page.getByText("changed the app").count())
+          const exported = yield* act(() => context.request.get(`${origin}/admin/audit.ndjson`))
+          const exportedText = yield* act(() => exported.text())
 
           yield* visit(page, "/admin/sign-ups")
           yield* fill(page, "For how many days", "900")
@@ -209,6 +211,7 @@ layer(Running.layer, { timeout: "60 seconds", excludeTestServices: true })(
           assert.match(secret, /^[\w-]{43}$/)
           assert.match(second, /^[\w-]{43}$/)
           assert.notStrictEqual(secret, second)
+          assert.include(exportedText, '"_tag":"AppChanged"')
           assert.include(tooLong, "1 to 90 days")
           assert.strictEqual(notOpen, 1)
           assert.include(usernameTaken, "belongs to someone else")

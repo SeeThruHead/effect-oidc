@@ -7,6 +7,8 @@ const plans = [
   "basic",
   "config",
   "dynamic",
+  "implicit",
+  "hybrid",
   "rp-initiated-logout",
   "backchannel-rp-initiated-logout",
   "frontchannel-rp-initiated-logout",

@@ -209,13 +209,8 @@
     },
     {
       "module": "oidcc-ensure-request-without-nonce-succeeds-for-code-flow",
-      "result": "INTERRUPTED",
-      "findings": [
-        {
-          "condition": "CheckIfAuthorizationEndpointError",
-          "message": "The authorization was expected to succeed, but the server returned an error from the authorization endpoint"
-        }
-      ]
+      "result": "PASSED",
+      "findings": []
     },
     {
       "module": "oidcc-scope-profile",

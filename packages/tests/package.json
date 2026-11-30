@@ -26,13 +26,17 @@
     "@effect-oidc/registration": "workspace:*",
     "@effect-oidc/request-object": "workspace:*",
     "@effect-oidc/revocation": "workspace:*",
+    "@effect-oidc/rpc": "workspace:*",
     "@effect-oidc/session-management": "workspace:*",
+    "@effect-oidc/store-sql": "workspace:*",
     "@effect-oidc/ui-default": "workspace:*",
     "effect": "4.1.7"
   },
   "devDependencies": {
     "@effect-oidc/lint": "workspace:*",
     "@effect/platform-bun": "4.1.7",
+    "@effect/sql-pglite": "4.1.7",
+    "@effect/sql-sqlite-bun": "4.1.7",
     "@effect/tsgo": "0.74.1",
     "@effect/vitest": "4.1.7",
     "@types/bun": "1.4.3",

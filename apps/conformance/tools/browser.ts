@@ -132,11 +132,12 @@ export const override = {
       "bad-post-logout-redirect-uri",
       "query-added-to-post-logout-redirect-uri",
       "modified-id-token-hint",
+      "no-id-token-hint",
       "bad-id-token-hint",
     ].map((name) => [`oidcc-rp-initiated-logout-${name}`, { browser: seesLogoutError }]),
   ),
   ...Object.fromEntries(
-    ["no-id-token-hint", "no-params", "only-state"].map((name) => [
+    ["no-params", "only-state"].map((name) => [
       `oidcc-rp-initiated-logout-${name}`,
       { browser: confirmsLogout },
     ]),

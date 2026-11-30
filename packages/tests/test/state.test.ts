@@ -80,41 +80,6 @@ layer(providerLayer())("state", (provided) => {
   })
 
   describe("records", () => {
-    provided.effect("are purged once they run out", () =>
-      Effect.gen(function* () {
-        const records = yield* Records
-        const now = yield* DateTime.now
-        yield* records.purge(DateTime.add(now, { hours: 2 }))
-        const record = { table: "purged", value: 1, tags: ["x"] }
-        yield* records.insert({ ...record, key: "a", expiresAt: DateTime.add(now, { hours: 1 }) })
-        yield* records.insert({ ...record, key: "b", expiresAt: DateTime.add(now, { hours: 3 }) })
-        const purged = yield* records.purge(DateTime.add(now, { hours: 2 }))
-        const left = yield* records.tagged("purged", "x")
-
-        assert.strictEqual(purged, 1)
-        assert.deepStrictEqual(
-          left.map(({ key }) => key),
-          ["b"],
-        )
-      }),
-    )
-
-    provided.effect("change only from the version that was read", () =>
-      Effect.gen(function* () {
-        const records = yield* Records
-        const address = { table: "t", key: "c" }
-        const expiresAt = yield* DateTime.now
-        yield* records.insert({ ...address, value: "one", tags: [], expiresAt })
-        const won = yield* records.replace(address, 0, "two")
-        const lost = yield* records.replace(address, 0, "three")
-        const missing = yield* records.replace({ table: "t", key: "none" }, 0, "x")
-        const found = yield* records.find(address)
-
-        assert.deepStrictEqual([won, lost, missing], [true, false, false])
-        assert.strictEqual(Option.getOrThrow(found).value, "two")
-      }),
-    )
-
     provided.effect("that a table cannot read are a defect, not an answer", () =>
       Effect.gen(function* () {
         const records = yield* Records

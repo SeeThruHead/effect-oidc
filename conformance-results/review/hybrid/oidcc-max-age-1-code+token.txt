@@ -1,0 +1,1 @@
+The server must ask the user to login for a second time; a screenshot of this must be uploaded.

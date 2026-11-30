@@ -172,6 +172,7 @@ client is the other half of the end-to-end test once it is available; nothing he
 | Back-channel logout                        | OIDC Back-Channel Logout 1.0  | `logout-backchannel`       | 4         |
 | Front-channel logout                       | OIDC Front-Channel Logout 1.0 | `logout-frontchannel`      | 4         |
 | Session management                         | OIDC Session Management 1.0   | `session-management`       | 4         |
+| Implicit and hybrid responses              | OIDC Core 3.2, 3.3            | `implicit`                 | 5         |
 | Dynamic client registration                | OIDC Registration, RFC 7591   | `registration`             | 5         |
 | Registration management                    | RFC 7592                      | `registration`             | 5         |
 | private_key_jwt                            | RFC 7523                      | `client-assertion`         | 5         |

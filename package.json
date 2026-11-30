@@ -23,6 +23,7 @@
   },
   "overrides": {
     "@effect/platform-bun": "4.1.7",
+    "@effect/sql-pglite": "4.1.7",
     "@effect/sql-sqlite-bun": "4.1.7",
     "@effect/vitest": "4.1.7",
     "effect": "4.1.7"

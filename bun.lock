@@ -42,6 +42,7 @@
         "@types/bun": "1.4.3",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
+        "playwright": "1.65.1",
         "typescript": "7.0.2",
       },
     },
@@ -343,12 +344,46 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/rpc": {
+      "name": "@effect-oidc/rpc",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "@effect-oidc/keys-rotating": "workspace:*",
+        "@effect-oidc/registration": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/session-management": {
       "name": "@effect-oidc/session-management",
       "version": "0.0.0",
       "dependencies": {
         "@effect-oidc/core": "workspace:*",
         "@effect-oidc/http": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
+    "packages/store-sql": {
+      "name": "@effect-oidc/store-sql",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -379,13 +414,17 @@
         "@effect-oidc/registration": "workspace:*",
         "@effect-oidc/request-object": "workspace:*",
         "@effect-oidc/revocation": "workspace:*",
+        "@effect-oidc/rpc": "workspace:*",
         "@effect-oidc/session-management": "workspace:*",
+        "@effect-oidc/store-sql": "workspace:*",
         "@effect-oidc/ui-default": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
         "@effect-oidc/lint": "workspace:*",
         "@effect/platform-bun": "4.1.7",
+        "@effect/sql-pglite": "4.1.7",
+        "@effect/sql-sqlite-bun": "4.1.7",
         "@effect/tsgo": "0.74.1",
         "@effect/vitest": "4.1.7",
         "@types/bun": "1.4.3",
@@ -417,6 +456,7 @@
   },
   "overrides": {
     "@effect/platform-bun": "4.1.7",
+    "@effect/sql-pglite": "4.1.7",
     "@effect/sql-sqlite-bun": "4.1.7",
     "@effect/vitest": "4.1.7",
     "effect": "4.1.7",
@@ -468,7 +508,11 @@
 
     "@effect-oidc/revocation": ["@effect-oidc/revocation@workspace:packages/revocation"],
 
+    "@effect-oidc/rpc": ["@effect-oidc/rpc@workspace:packages/rpc"],
+
     "@effect-oidc/session-management": ["@effect-oidc/session-management@workspace:packages/session-management"],
+
+    "@effect-oidc/store-sql": ["@effect-oidc/store-sql@workspace:packages/store-sql"],
 
     "@effect-oidc/tests": ["@effect-oidc/tests@workspace:packages/tests"],
 
@@ -477,6 +521,10 @@
     "@effect/platform-bun": ["@effect/platform-bun@4.1.7", "", { "dependencies": { "@effect/platform-node-shared": "4.1.7" }, "peerDependencies": { "effect": "^4.1.7" } }, "sha512-UWWFcWhpjtV/A1EUBaIGqCghCIAZmKaJndjV2pHdv4M7Rz/mP+jGwaX5zApX6QYc1dz0CXLO0bkhovQGJI5Zhg=="],
 
     "@effect/platform-node-shared": ["@effect/platform-node-shared@4.1.7", "", { "dependencies": { "@types/ws": "^8.18.2", "ws": "^8.23.0" }, "peerDependencies": { "effect": "^4.1.7" } }, "sha512-EDnlB5zL6EW0ahVAeQAUtpuMHc/0yruMLKBsX3nC4Zn3PuG4McWv2A6Rvdk2OUSFM/OFTCclt3sKWNCvk3pEUw=="],
+
+    "@effect/sql-pglite": ["@effect/sql-pglite@4.1.7", "", { "dependencies": { "@electric-sql/pglite": "^0.5.17" }, "peerDependencies": { "effect": "^4.1.7" } }, "sha512-k68BCOvk3hIlxBELo/ecnWYmZsaaUqRapL/XR26jOjiDO7hcYe51hNALerr7XYPl6JR634J+4Pw80xShrLbPRg=="],
+
+    "@effect/sql-sqlite-bun": ["@effect/sql-sqlite-bun@4.1.7", "", { "peerDependencies": { "effect": "^4.1.7" } }, "sha512-bnJAUku+uZy/CWdIwoI9ua89dSPl1sFh0HkZ8qGa6rcEtrSwM1Vw1gi7qJ7DhNsHpiuaqYHo8/IA9nu1qnJIgg=="],
 
     "@effect/tsgo": ["@effect/tsgo@0.74.1", "", { "optionalDependencies": { "@effect/tsgo-darwin-arm64": "0.74.1", "@effect/tsgo-darwin-x64": "0.74.1", "@effect/tsgo-linux-arm": "0.74.1", "@effect/tsgo-linux-arm64": "0.74.1", "@effect/tsgo-linux-x64": "0.74.1", "@effect/tsgo-win32-arm64": "0.74.1", "@effect/tsgo-win32-x64": "0.74.1" }, "bin": { "effect-tsgo": "dist/effect-tsgo.cjs" } }, "sha512-SGfx5zK3mMRDxe5Meli8saW07eQPJTwPhUgFsZ+8uNqWLuHoCHK7Xc2Mv0VWc2X0Z/0YDgwdvwx6bgAsxqxPtw=="],
 
@@ -495,6 +543,8 @@
     "@effect/tsgo-win32-x64": ["@effect/tsgo-win32-x64@0.74.1", "", { "os": "win32", "cpu": "x64" }, "sha512-QK/FVrXElIXQlVyQFxFPFly2bobOZEfUILhoesyQf5xc4eHlxszD6JdskSjA1pLZYsFmcE+EH5uND//+J0Yn8g=="],
 
     "@effect/vitest": ["@effect/vitest@4.1.7", "", { "peerDependencies": { "effect": "^4.1.7", "vitest": ">=5.0.0 <6.0.0" } }, "sha512-4Rj7db3Zol7HtCkuQ2KZ26KrbIWIKAS2rpvH5s3drB1sMZh93nSaK6zXZ6EOtMtWl2CM/flz7tJ8ADaMCRHUWw=="],
+
+    "@electric-sql/pglite": ["@electric-sql/pglite@0.5.17", "", {}, "sha512-8SvKjiUjaU+0O0dbxjOfN+jXz14TEqDWbwDkYOW1aQ11y/ph2JvFVI27ABBo5nfw+ZfSqy4hKCNlbnbB1TDE+g=="],
 
     "@istanbuljs/schema": ["@istanbuljs/schema@0.1.6", "", {}, "sha512-+Sg6GCR/wy1oSmQDFq4LQDAhm3ETKnorxN+y5nbLULOR3P0c14f2Wurzj3/xqPXtasLFfHd5iRFQ7AJt4KH2cw=="],
 
@@ -789,6 +839,10 @@
     "picocolors": ["picocolors@1.1.1", "", {}, "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA=="],
 
     "picomatch": ["picomatch@4.0.7", "", {}, "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="],
+
+    "playwright": ["playwright@1.65.1", "", { "dependencies": { "playwright-core": "1.65.1" }, "bin": { "playwright": "cli.js" } }, "sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw=="],
+
+    "playwright-core": ["playwright-core@1.65.1", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw=="],
 
     "postcss": ["postcss@8.5.34", "", { "dependencies": { "nanoid": "^3.3.20", "picocolors": "^1.1.1", "source-map-js": "^1.2.4" } }, "sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw=="],
 

@@ -118,7 +118,11 @@ export class EndSessionEndpoint extends Context.Service<
         uri: string | undefined,
         state: string | undefined,
       ) {
-        if (uri === undefined || Option.isNone(client)) return undefined
+        if (uri === undefined) return undefined
+        if (Option.isNone(client))
+          return yield* new InvalidRequest({
+            description: "id_token_hint is required to return to an app",
+          })
         if (!postLogoutRedirectUris(client.value).some((registered) => registered === uri))
           return yield* new InvalidRequest({
             description: "post_logout_redirect_uri is not registered",

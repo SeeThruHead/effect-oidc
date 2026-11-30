@@ -11,7 +11,8 @@
     "suite": "suite/plan.sh",
     "suite:up": "suite/up.sh",
     "suite:down": "suite/down.sh",
-    "suite:summary": "bun tools/summary.ts"
+    "suite:summary": "bun tools/summary.ts",
+    "suite:review": "suite/review.sh"
   },
   "dependencies": {
     "@effect-oidc/client-assertion": "workspace:*",
@@ -41,6 +42,7 @@
     "@types/bun": "1.4.3",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
+    "playwright": "1.65.1",
     "typescript": "7.0.2"
   }
 }

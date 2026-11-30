@@ -17,7 +17,9 @@ const shipped = [
   "logout-backchannel",
   "logout-frontchannel",
   "revocation",
+  "rpc",
   "session-management",
+  "store-sql",
   "ui-default",
 ]
 

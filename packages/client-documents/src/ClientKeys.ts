@@ -44,7 +44,7 @@ export class ClientKeys extends Context.Service<
         lookup: (url: WebUrl) =>
           documents.text(url).pipe(
             Effect.flatMap(decodeKeySet),
-            Effect.catchTag("SchemaError", () => Effect.fail(new NoClientKeys())),
+            Effect.mapError((error) => (error._tag === "SchemaError" ? new NoClientKeys() : error)),
           ),
       })
 

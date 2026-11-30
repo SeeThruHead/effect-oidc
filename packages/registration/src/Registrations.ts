@@ -3,11 +3,7 @@ import { Client, type Authentication } from "@effect-oidc/core/Client"
 import { ClientAuthentication } from "@effect-oidc/core/ClientAuthentication"
 import { ClientId, Scope, SecretHash } from "@effect-oidc/core/Ids"
 import { KeyStore } from "@effect-oidc/core/KeyStore"
-import {
-  InvalidClientMetadata,
-  InvalidRedirectUri,
-  type ServerError,
-} from "@effect-oidc/core/OAuthError"
+import { InvalidClientMetadata, InvalidRedirectUri } from "@effect-oidc/core/OAuthError"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
 import type { RecordsError } from "@effect-oidc/core/Records"
 import * as Registry from "@effect-oidc/core/Registry"
@@ -44,11 +40,7 @@ const Registered = Schema.Struct({
 })
 export type Registered = typeof Registered.Type
 
-export type RegistrationError =
-  | InvalidClientMetadata
-  | InvalidRedirectUri
-  | RecordsError
-  | ServerError
+export type RegistrationError = InvalidClientMetadata | InvalidRedirectUri | RecordsError
 
 export type RegistrationCheck = (
   registration: Registration,

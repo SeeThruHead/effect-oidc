@@ -188,17 +188,18 @@ layer(siteLayer())("logout", (it) => {
       }),
     )
 
-    it.effect("ignores a return address with no app behind it", () =>
+    it.effect("refuses a return address with no app behind it", () =>
       Effect.gen(function* () {
         const ada = yield* visitor
         yield* signIn(ada)
         const asked = yield* ada.get(
           endSession({ post_logout_redirect_uri: "https://evil.example" }),
         )
-        const reply = yield* ada.post(asked.location.pathname, {})
+        const still = yield* isSignedIn(ada)
 
-        assert.include(reply.body, "You are signed out")
-        assert.notInclude(reply.body, "evil")
+        assert.strictEqual(asked.status, 400)
+        assert.include(asked.body, "id_token_hint is required")
+        assert.isTrue(still)
       }),
     )
 

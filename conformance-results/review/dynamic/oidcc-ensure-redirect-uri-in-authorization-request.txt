@@ -1,0 +1,1 @@
+Show an error page saying the redirect uri is missing from the request.

@@ -13,8 +13,8 @@ const decodeSettings = Schema.decodeUnknownOption(
 export const mayUse = (client: Client, user: Pick<User, "groups">): boolean =>
   Option.match(decodeSettings(client.metadata), {
     onNone: () => false,
-    onSome: ({ allowed_groups = [] }) =>
-      allowed_groups.length === 0 || allowed_groups.some((group) => user.groups.includes(group)),
+    onSome: ({ allowed_groups }) =>
+      allowed_groups === undefined || allowed_groups.some((group) => user.groups.includes(group)),
   })
 
 const denied = new AccessDenied({ description: "you are not in a group that may use this app" })

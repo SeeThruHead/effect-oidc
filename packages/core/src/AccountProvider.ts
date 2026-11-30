@@ -1,13 +1,27 @@
 import { Context, Effect, HashMap, Layer, Option, Schema } from "effect"
-import type { ClaimSet } from "./Claims.ts"
-import type { AccountId } from "./Ids.ts"
+import { scopeClaims, type ClaimSet } from "./Claims.ts"
+import type { AccountId, Scope } from "./Ids.ts"
+import type { ScopeClaims } from "./ProviderConfig.ts"
 
 export class AccountProviderError extends Schema.TaggedError<
   AccountProviderError,
   { readonly brand: unique symbol }
 >()("AccountProviderError", { cause: Schema.Defect() }) {}
 
-export type Account = { readonly id: AccountId; readonly claims: ClaimSet }
+export type Account = {
+  readonly id: AccountId
+  readonly claims: ClaimSet
+  readonly scopes?: ScopeClaims
+}
+
+export const releasedClaims = (
+  account: Account,
+  granted: ReadonlyArray<Scope>,
+  known: ScopeClaims,
+): ReadonlyArray<string> => [
+  ...scopeClaims(granted, known),
+  ...scopeClaims(granted, account.scopes ?? {}),
+]
 
 export class AccountProvider extends Context.Service<
   AccountProvider,

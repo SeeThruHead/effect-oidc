@@ -278,7 +278,7 @@ describe("who may use an app", () => {
 
   it.each([
     ["anyone, when no groups are named", {}, [], true],
-    ["anyone, when the list is empty", { allowed_groups: [] }, [], true],
+    ["nobody, when the list is empty", { allowed_groups: [] }, [group], false],
     ["a member", { allowed_groups: [group] }, [group], true],
     ["not someone else", { allowed_groups: [group] }, [], false],
     ["nobody, when the list cannot be read", { allowed_groups: "admins" }, [group], false],

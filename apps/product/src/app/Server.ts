@@ -27,7 +27,7 @@ import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import * as ClientAccess from "../access/ClientAccess.ts"
 import * as Api from "../api/Api.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
-import { Clients } from "../clients/Clients.ts"
+import { Clients, layerBcrypt } from "../clients/Clients.ts"
 import { Groups } from "../groups/Groups.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
 import * as AccountRoutes from "../pages/AccountRoutes.ts"
@@ -74,7 +74,7 @@ const People = Layer.mergeAll(
   Clients.layer,
 )
 
-const Foundation = Layer.mergeAll(
+export const layerFoundation = Layer.mergeAll(
   ClientRegistry.layerRecords,
   Accounts.layer,
   PasskeyStore,
@@ -101,6 +101,7 @@ const Features = Layer.mergeAll(
   IntrospectionEndpoint.layer(),
   ClientAssertion.layer,
   ClientAccess.layer,
+  layerBcrypt,
   SingleLogout,
 ).pipe(
   Layer.provide(ClientKeys.layer),
@@ -110,7 +111,7 @@ const Features = Layer.mergeAll(
 
 export const layerCore = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer).pipe(
   Layer.provideMerge(Provider.layer),
-  Layer.provideMerge(Foundation),
+  Layer.provideMerge(layerFoundation),
 )
 
 const NoPasswords = Layer.succeed(

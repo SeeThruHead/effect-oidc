@@ -1,8 +1,8 @@
 import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { Digest, Signature } from "effect/crypto"
 import { Jws, Jwks } from "effect/jose"
-import { AccountProvider } from "./AccountProvider.ts"
-import { type ClaimSet, pick, requestedClaims, scopeClaims } from "./Claims.ts"
+import { AccountProvider, releasedClaims } from "./AccountProvider.ts"
+import { type ClaimSet, pick, requestedClaims } from "./Claims.ts"
 import type { Client } from "./Client.ts"
 import type { Grant } from "./Grant.ts"
 import { ClientId, SessionId, Subject, type AccessToken, type AuthorizationCode } from "./Ids.ts"
@@ -106,7 +106,7 @@ export class IdTokens extends Context.Service<
           const alone = options.accessToken === undefined && options.code === undefined
           const names = [
             ...requestedClaims(grant.claims, "id_token"),
-            ...(alone ? scopeClaims(grant.scopes, scopes) : []),
+            ...(alone ? releasedClaims(account.value, grant.scopes, scopes) : []),
           ]
           const claims = {
             ...pick(account.value.claims, names),

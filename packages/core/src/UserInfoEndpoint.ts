@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Option, Schema } from "effect"
-import { AccountProvider } from "./AccountProvider.ts"
-import { type ClaimSet, pick, requestedClaims, scopeClaims } from "./Claims.ts"
+import { AccountProvider, releasedClaims } from "./AccountProvider.ts"
+import { type ClaimSet, pick, requestedClaims } from "./Claims.ts"
 import type { Client } from "./Client.ts"
 import { ClientRegistry } from "./ClientRegistry.ts"
 import * as Endpoint from "./Endpoint.ts"
@@ -105,7 +105,7 @@ export class UserInfoEndpoint extends Context.Service<
           if (Option.isNone(account) || Option.isNone(client)) return yield* invalidToken
 
           const names = [
-            ...scopeClaims(access.scopes, config.scopes),
+            ...releasedClaims(account.value, access.scopes, config.scopes),
             ...requestedClaims(grant.claims, "userinfo"),
           ]
 

@@ -23,6 +23,10 @@ export type Method = {
   readonly claim: (presented: Presented) => Option.Option<Claim>
 }
 
+export type SecretCheck = (client: Client, secret: Redacted.Redacted) => Effect.Effect<boolean>
+
+export const EITHER_SECRET = "client_secret"
+
 type Credentials = { readonly id: string; readonly secret: Redacted.Redacted }
 
 const BASIC = /^basic ([A-Za-z0-9+/]+=*)$/i
@@ -50,12 +54,19 @@ const postedCredentials = (parameters: Parameters): Option.Option<Credentials> =
     secret: Option.map(Option.fromUndefinedOr(parameters["client_secret"]), Redacted.make),
   })
 
+const uses = (client: Client, method: string): boolean => {
+  if (client.authentication._tag === "Public") return false
+
+  return [method, EITHER_SECRET].includes(client.authentication.method)
+}
+
 const invalidClient = new InvalidClient({ description: "client authentication failed" })
 
 export class ClientAuthentication extends Context.Service<
   ClientAuthentication,
   {
     readonly methods: Registry.Registry<Method>
+    readonly secretChecks: Registry.Registry<SecretCheck>
     readonly authenticate: (
       presented: Presented,
     ) => Effect.Effect<Client, InvalidClient | InvalidRequest | ServerError>
@@ -68,6 +79,16 @@ export class ClientAuthentication extends Context.Service<
       const secrets = yield* Secrets
       const methods = yield* Registry.make<Method>("ClientAuthentication")
 
+      const secretChecks = yield* Registry.make<SecretCheck>("ClientAuthentication.secretChecks")
+
+      const isHashed: SecretCheck = Effect.fnUntraced(function* ({ authentication }, secret) {
+        const hash = yield* secrets.hash(Redacted.value(secret))
+
+        return authentication._tag === "Confidential" && authentication.secrets.includes(hash)
+      })
+
+      yield* secretChecks.add("hash", isHashed)
+
       const secretMethod = (
         name: string,
         credentials: (presented: Presented) => Option.Option<Credentials>,
@@ -76,12 +97,12 @@ export class ClientAuthentication extends Context.Service<
           Option.map(credentials(presented), ({ id, secret }) => ({
             client: id,
             verify: Effect.fnUntraced(function* (client) {
-              if (client.authentication._tag === "Public") return false
-              if (client.authentication.method !== name) return false
+              if (!uses(client, name)) return false
+              const checks = yield* secretChecks.all
 
-              const hash = yield* secrets.hash(Redacted.value(secret))
+              const passed = yield* Effect.findFirst(checks, (check) => check(client, secret))
 
-              return client.authentication.secrets.includes(hash)
+              return Option.isSome(passed)
             }),
           })),
       })
@@ -134,7 +155,7 @@ export class ClientAuthentication extends Context.Service<
         return client.value
       })
 
-      return ClientAuthentication.of({ methods, authenticate })
+      return ClientAuthentication.of({ methods, secretChecks, authenticate })
     }),
   )
 }

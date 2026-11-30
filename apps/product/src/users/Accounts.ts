@@ -16,9 +16,13 @@ const merged = (sets: ReadonlyArray<ClaimSet>): ClaimSet =>
     ...each,
   }))
 
-export const claimsOf = (user: User, groups: ReadonlyArray<Group>): ClaimSet => ({
+const customClaims = (user: User, groups: ReadonlyArray<Group>): ClaimSet => ({
   ...merged(groups.map((group) => group.claims)),
   ...user.claims,
+})
+
+export const claimsOf = (user: User, groups: ReadonlyArray<Group>): ClaimSet => ({
+  ...customClaims(user, groups),
   name: displayName(user),
   given_name: user.firstName,
   family_name: user.lastName,
@@ -35,7 +39,11 @@ export const layer = Layer.effect(
 
     const accountOf = Effect.fnUntraced(function* (user: User) {
       const own = yield* groups.among(user.groups)
-      const account: Account = { id: user.id, claims: claimsOf(user, own) }
+      const account: Account = {
+        id: user.id,
+        claims: claimsOf(user, own),
+        scopes: { profile: Record.keys(customClaims(user, own)) },
+      }
 
       return account
     })

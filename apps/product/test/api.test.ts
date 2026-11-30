@@ -18,6 +18,7 @@ import { Headers } from "effect/http"
 import { RpcTest } from "effect/rpc"
 import { AccountRpcs, AdminRpcs } from "../src/api/Contract.ts"
 import { Clients, type ClientSettings } from "../src/clients/Clients.ts"
+import { HeldSecret } from "../src/clients/HeldSecret.ts"
 import { GroupName } from "../src/groups/Groups.ts"
 import { GroupId } from "../src/users/User.ts"
 import { Users } from "../src/users/Users.ts"
@@ -36,7 +37,7 @@ const settings = (changes: Partial<ClientSettings> = {}): ClientSettings => ({
   isPublic: false,
   pkce: "Required",
   consent: "Implicit",
-  allowedGroups: [],
+  access: { _tag: "Everyone" },
   ...changes,
 })
 
@@ -325,7 +326,10 @@ layer(Product.layer)("the API", (it) => {
               backchannelLogoutUri: WebUrl.make("https://app.example/out"),
               logoUri: WebUrl.make("https://app.example/logo.png"),
               launchUri: WebUrl.make("https://app.example/"),
-              allowedGroups: [GroupId.make("01a22baa-1952-74b8-b6da-b73d7bbfada1")],
+              access: {
+                _tag: "Groups",
+                groups: [GroupId.make("01a22baa-1952-74b8-b6da-b73d7bbfada1")],
+              },
             }),
           },
           root.as,
@@ -378,7 +382,7 @@ layer(Product.layer)("the API", (it) => {
         const clients = yield* Clients
         const known = {
           id: ClientId.make("moved"),
-          secrets: [SecretHash.make("a".repeat(43))],
+          secrets: [HeldSecret.cases.Sha256.make({ hash: SecretHash.make("a".repeat(43)) })],
         }
         const made = yield* clients.create(settings(), known)
         const again = yield* Effect.flip(clients.create(settings(), known))

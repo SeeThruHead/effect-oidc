@@ -7,7 +7,8 @@
     "lint": "effect-tsgo --tsrs-lint oxlint -c ../../packages/lint/oxlintrc.json src test e2e",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "start": "bun src/main.ts",
+    "start": "bun src/main.ts serve",
+    "import-pocket-id": "bun src/main.ts import-pocket-id",
     "build": "bun build --compile --minify --sourcemap src/main.ts --outfile dist/effect-oidc-product",
     "test": "bun --bun vitest run",
     "test:e2e": "bun --bun vitest run --config vitest.e2e.config.ts"

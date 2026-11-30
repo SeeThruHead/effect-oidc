@@ -1,0 +1,156 @@
+import { AccountProvider } from "@effect-oidc/core/AccountProvider"
+import { ClientAuthentication } from "@effect-oidc/core/ClientAuthentication"
+import { ClientRegistry } from "@effect-oidc/core/ClientRegistry"
+import { AccountId, ClientId } from "@effect-oidc/core/Ids"
+import { Parameters } from "@effect-oidc/core/Parameters"
+import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
+import { BunCrypto, BunServices } from "@effect/platform-bun"
+import { assert, layer } from "@effect/vitest"
+import { Effect, Layer, Option } from "effect"
+import { mayUse } from "../src/access/ClientAccess.ts"
+import { Clients } from "../src/clients/Clients.ts"
+import { importPocketId } from "../src/pocketid/PocketIdImport.ts"
+import { Users } from "../src/users/Users.ts"
+import * as Pocket from "./PocketIdFixture.ts"
+import * as Product from "./Product.ts"
+
+const Moved = Pocket.layer.pipe(
+  Layer.provide(BunServices.layer),
+  Layer.provide(BunCrypto.layer),
+  Layer.provideMerge(Product.layer),
+)
+
+const isLetIn = Effect.fnUntraced(function* (
+  client: string,
+  secret: string,
+  how: "basic" | "post",
+) {
+  const authentication = yield* ClientAuthentication
+  const basic = Option.some(`Basic ${btoa(`${client}:${secret}`)}`)
+  const posted = Parameters.make({ client_id: client, client_secret: secret })
+  const presented =
+    how === "basic"
+      ? { authorization: basic, parameters: Parameters.make({}) }
+      : { authorization: Option.none(), parameters: posted }
+
+  return yield* Effect.isSuccess(authentication.authenticate({ ...presented, proofs: {} }))
+})
+
+layer(Moved)("moving from Pocket ID", (it) => {
+  it.effect("brings everything that fits, says what does not, and can run again", () =>
+    Effect.gen(function* () {
+      const first = yield* importPocketId()
+      const again = yield* importPocketId()
+
+      assert.deepInclude(first, { users: 2, groups: 1, passkeys: 2, clients: 5 })
+      assert.deepInclude(again, { users: 0, groups: 0, passkeys: 0, clients: 0 })
+      assert.includeMembers(
+        [...first.notes],
+        [
+          "group -odd- was not moved: its name cannot be used here",
+          "person Ada is now ada",
+          "person not a name was not moved: their details cannot be used here",
+          "passkey Broken was not moved: its key is not supported",
+          "passkey Orphan has no owner here",
+          "app mixed lost the address https://mixed.example/*: it must be exact and secure",
+          "app mixed lost the address http://lan/cb: it must be exact and secure",
+          "app mixed had a logo; set its address again",
+          "app expired has no usable secret; make it a new one",
+          "app disabled was not moved: it is disabled",
+          "app document was not moved: it describes itself in a document",
+          "app nowhere was not moved: its settings cannot be used here",
+        ],
+      )
+      assert.isTrue(again.notes.includes("person Ada was already here"))
+    }),
+  )
+
+  it.effect("keeps each person's id, groups, claims and passkeys", () =>
+    Effect.gen(function* () {
+      yield* importPocketId()
+      const accounts = yield* AccountProvider
+      const passkeys = yield* Passkeys
+      const ada = AccountId.make(Pocket.ids.ada)
+      const account = Option.getOrThrow(yield* accounts.find(ada))
+      const own = yield* passkeys.ofAccount(ada)
+      const nameless = yield* passkeys.ofAccount(AccountId.make(Pocket.ids.grace))
+
+      assert.deepInclude(account.claims, {
+        preferred_username: "ada",
+        email: "ada@example.com",
+        email_verified: true,
+        groups: ["crew"],
+        team: "engines",
+        level: 7,
+        roles: ["a"],
+      })
+      assert.sameMembers([...(account.scopes?.["profile"] ?? [])], ["team", "level", "roles"])
+      assert.deepStrictEqual(
+        own.map(({ id, name }) => [atob(id.replaceAll("-", "+").replaceAll("_", "/")), name]),
+        [["credential Laptop", "Laptop"]],
+      )
+      assert.deepStrictEqual(
+        nameless.map(({ name }) => name),
+        ["Passkey"],
+      )
+    }),
+  )
+
+  it.effect("keeps every app's secrets, presented either way", () =>
+    Effect.gen(function* () {
+      yield* importPocketId()
+      const answers = yield* Effect.all([
+        isLetIn("mixed", Pocket.bcryptSecret, "basic"),
+        isLetIn("mixed", Pocket.bcryptSecret, "post"),
+        isLetIn("mixed", "wrong", "basic"),
+        isLetIn("hashed", Pocket.shaSecret, "basic"),
+        isLetIn("hashed", Pocket.shaSecret, "post"),
+        isLetIn("hashed", Pocket.bcryptSecret, "basic"),
+        isLetIn("expired", Pocket.shaSecret, "basic"),
+        isLetIn("members", "anything", "basic"),
+      ])
+
+      assert.deepStrictEqual(answers, [true, true, false, true, true, false, false, false])
+    }),
+  )
+
+  it.effect("lets an old secret go once a new one takes over", () =>
+    Effect.gen(function* () {
+      yield* importPocketId()
+      const clients = yield* Clients
+      const mixed = ClientId.make("mixed")
+      const rotated = yield* clients.newSecret(mixed)
+      const during = yield* isLetIn("mixed", Pocket.bcryptSecret, "basic")
+      const trimmed = yield* clients.dropOldSecrets(mixed)
+      const after = yield* isLetIn("mixed", Pocket.bcryptSecret, "basic")
+
+      assert.deepStrictEqual([rotated.view.secrets, trimmed.secrets], [2, 1])
+      assert.deepStrictEqual([during, after], [true, false])
+    }),
+  )
+
+  it.effect("keeps who may use each app, so one closed to everybody stays closed", () =>
+    Effect.gen(function* () {
+      yield* importPocketId()
+      const registry = yield* ClientRegistry
+      const users = yield* Users
+      const people = yield* Effect.forEach([Pocket.ids.ada, Pocket.ids.grace], (id) =>
+        users.find(AccountId.make(id)),
+      )
+      const [ada, grace] = people.map(Option.getOrThrow)
+      const apps = yield* Effect.forEach(["hashed", "members", "nobody"], (id) =>
+        registry.find(ClientId.make(id)),
+      )
+      if (ada === undefined || grace === undefined) return assert.fail("both were moved")
+
+      assert.deepStrictEqual(
+        apps.map(Option.getOrThrow).map((app) => [mayUse(app, ada), mayUse(app, grace)]),
+        [
+          [true, true],
+          [true, false],
+          [false, false],
+        ],
+      )
+    }),
+  )
+})

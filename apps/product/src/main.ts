@@ -1,19 +1,24 @@
 import { BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
-import { Effect, Layer, Option } from "effect"
+import { Console, Effect, Layer, Option } from "effect"
+import { Argument, Command } from "effect/cli"
 import { FetchHttpClient, HttpRouter } from "effect/http"
 import { Otlp, OtlpSerialization } from "effect/observability"
 import * as Server from "./app/Server.ts"
 import { Settings } from "./app/Settings.ts"
+import { PocketIdDatabase } from "./pocketid/PocketIdDatabase.ts"
+import { importPocketId } from "./pocketid/PocketIdImport.ts"
+
+const VERSION = "0.0.0"
 
 const Telemetry = Layer.unwrap(
   Effect.map(Settings, ({ otlp }) =>
     Option.match(otlp, {
       onNone: () => Layer.empty,
       onSome: (baseUrl) =>
-        Otlp.layer({ baseUrl, resource: { serviceName: "effect-oidc-product" } }).pipe(
-          Layer.provide(OtlpSerialization.layerJson),
-          Layer.provide(FetchHttpClient.layer),
-        ),
+        Otlp.layer({
+          baseUrl,
+          resource: { serviceName: "effect-oidc-product", serviceVersion: VERSION },
+        }).pipe(Layer.provide(OtlpSerialization.layerJson), Layer.provide(FetchHttpClient.layer)),
     }),
   ),
 )
@@ -24,12 +29,38 @@ const Listening = Layer.unwrap(
   ),
 )
 
-BunRuntime.runMain(
-  Layer.launch(
-    Listening.pipe(
-      Layer.provide(Telemetry),
+const serve = Command.make("serve", {}, () =>
+  Layer.launch(Listening.pipe(Layer.provide(Telemetry), Layer.provide(Settings.layer))),
+).pipe(Command.withDescription("Run the server"))
+
+const importFrom = Command.make(
+  "import-pocket-id",
+  {
+    file: Argument.File("file", { mustExist: true }).pipe(
+      Argument.withDescription("A copy of Pocket ID's SQLite database"),
+    ),
+  },
+  Effect.fn(function* () {
+    const { clients, groups, notes, passkeys, users } = yield* importPocketId()
+
+    yield* Console.log(
+      `moved ${users} people, ${groups} groups, ${passkeys} passkeys and ${clients} apps`,
+    )
+    yield* Effect.forEach(notes, (note) => Console.log(`- ${note}`), { discard: true })
+  }),
+).pipe(
+  Command.withDescription("Move people, groups, passkeys and apps over from Pocket ID"),
+  Command.provide(({ file }) =>
+    Layer.merge(PocketIdDatabase.layer(file), Server.layerFoundation).pipe(
       Layer.provide(Settings.layer),
-      Layer.provide(BunServices.layer),
     ),
   ),
 )
+
+const program = Command.make("effect-oidc-product").pipe(
+  Command.withDescription("Sign-in for your apps"),
+  Command.withSubcommands([serve, importFrom]),
+  Command.run({ version: VERSION }),
+)
+
+BunRuntime.runMain(program.pipe(Effect.provide(BunServices.layer)))

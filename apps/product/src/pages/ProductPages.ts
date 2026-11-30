@@ -5,7 +5,7 @@ import type { Passkey } from "@effect-oidc/webauthn/Passkeys"
 import { DateTime, Effect, Layer, Option, Redacted } from "effect"
 import { auditRows } from "../admin/AdminPages.ts"
 import type { Fields } from "../admin/Forms.ts"
-import type { AppView, SessionView } from "../api/Contract.ts"
+import type { ApiKeyView, AppView, SessionView } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
 import type { AuditEntry } from "../audit/AuditLog.ts"
 import type { Enrolment, Status } from "../passwords/Passwords.ts"
@@ -95,7 +95,7 @@ const passkeyRow = (passkey: Passkey): ReadonlyArray<string> => [
   escape(passkey.name),
   day(passkey.createdAt),
   passkey.lastUsedAt === undefined ? "never" : day(passkey.lastUsedAt),
-  Layout.action(`/account/passkeys/${passkey.id}/remove`, "Remove", "danger"),
+  Layout.action(`/account/passkeys/${passkey.id}/remove`, "Remove passkey", "danger"),
 ]
 
 const passkeySection = (passkeys: ReadonlyArray<Passkey>, problem: string | undefined): string =>
@@ -153,6 +153,31 @@ const namesSection = (user: User): string => {
   )
 }
 
+const keyRow = ({
+  createdAt,
+  expiresAt,
+  id,
+  name,
+}: typeof ApiKeyView.Type): ReadonlyArray<string> => [
+  escape(name),
+  day(createdAt),
+  expiresAt === undefined ? "never" : day(expiresAt),
+  Layout.action(`/account/keys/${id}/remove`, "Remove key", "danger"),
+]
+
+const keysSection = (keys: ReadonlyArray<typeof ApiKeyView.Type>): string =>
+  Layout.section(
+    "API keys",
+    `${Layout.table(["Name", "Made", "Ends", ""], keys.map(keyRow), "None yet.")}<p></p>${Layout.form(
+      {
+        action: "/account/keys",
+        submit: "Make a key for a year",
+        problem: undefined,
+        body: `<label>Name of the new key<input name="name" required maxlength="64"></label>`,
+      },
+    )}`,
+  )
+
 const codeActions = (recoveryLeft: number): string =>
   `<p>Codes from your authenticator app are required with your password. ${recoveryLeft} recovery codes are left.</p>${Layout.action("/account/code/remove", "Turn codes off", "danger")}`
 
@@ -207,6 +232,7 @@ export const accountPage = (view: {
   readonly passkeys: ReadonlyArray<Passkey>
   readonly sessions: ReadonlyArray<OpenSession>
   readonly apps: ReadonlyArray<typeof AppView.Type>
+  readonly keys: ReadonlyArray<typeof ApiKeyView.Type>
   readonly audit: ReadonlyArray<AuditEntry>
   readonly password: Status | undefined
   readonly problem: string | undefined
@@ -226,6 +252,7 @@ export const accountPage = (view: {
         "Apps you have signed in to",
         Layout.table(["App", "Since", ""], view.apps.map(appRow), "None yet."),
       ),
+      keysSection(view.keys),
       Layout.section(
         "What happened on your account, newest first (UTC)",
         Layout.table(

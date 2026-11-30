@@ -19,6 +19,8 @@ export const AuditEvent = Schema.TaggedUnion({
   LinkUsed: { purpose: Schema.String },
   SignedOutEverywhere: {},
   AccountChanged: { by: AccountId },
+  ApiKeyMade: { name: Schema.String },
+  ApiKeyRemoved: { name: Schema.String },
   PasswordSet: {},
   PasswordRemoved: {},
   CodeSet: {},

@@ -5,15 +5,31 @@ import type { GrantId, SessionId } from "@effect-oidc/core/Ids"
 import { Sessions } from "@effect-oidc/core/Sessions"
 import type { CredentialId } from "@effect-oidc/webauthn/Ids"
 import { Passkeys, type Passkey } from "@effect-oidc/webauthn/Passkeys"
-import { Context, Effect, Layer, Option } from "effect"
+import { Context, Duration, Effect, Layer, Option, type Redacted } from "effect"
 import { answering } from "../api/Answering.ts"
-import { Refused, type AppView, type SessionView, type Unavailable } from "../api/Contract.ts"
+import {
+  Refused,
+  type ApiKeyView,
+  type AppView,
+  type SessionView,
+  type Unavailable,
+} from "../api/Contract.ts"
 import { SignOut } from "../access/SignOut.ts"
 import { AuditLog, type AuditEntry, type Seen } from "../audit/AuditLog.ts"
 import type { User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
+import { ApiKeys, type ApiKey, type ApiKeyId, type ApiKeyName } from "./ApiKeys.ts"
 
-export type Person = { readonly user: User; readonly session: SessionId }
+const apiKeyView = ({ createdAt, expiresAt, id, name }: ApiKey): typeof ApiKeyView.Type => ({
+  id,
+  name,
+  createdAt,
+  ...(expiresAt === undefined ? {} : { expiresAt }),
+})
+
+export type Person = { readonly user: User; readonly session: Option.Option<SessionId> }
+
+export type NewKey = { readonly name: ApiKeyName; readonly days?: number }
 
 type Done<A> = Effect.Effect<A, Refused | Unavailable>
 
@@ -31,12 +47,16 @@ export class SelfService extends Context.Service<
     readonly signOutEverywhere: (me: User, seen: Seen) => Done<void>
     readonly apps: (me: User) => Done<ReadonlyArray<typeof AppView.Type>>
     readonly revokeApp: (me: User, grant: GrantId) => Done<void>
+    readonly keys: (me: User) => Done<ReadonlyArray<typeof ApiKeyView.Type>>
+    readonly createKey: (me: User, key: NewKey, seen: Seen) => Done<Redacted.Redacted>
+    readonly removeKey: (me: User, id: ApiKeyId, seen: Seen) => Done<void>
     readonly audit: (me: User) => Done<ReadonlyArray<AuditEntry>>
   }
 >()("@effect-oidc/product/SelfService") {
   static readonly layer = Layer.effect(
     SelfService,
     Effect.gen(function* () {
+      const apiKeys = yield* ApiKeys
       const auditLog = yield* AuditLog
       const clients = yield* ClientRegistry
       const grants = yield* Grants
@@ -66,7 +86,7 @@ export class SelfService extends Context.Service<
           id,
           signedInAt: signIn.at,
           expiresAt,
-          isThisOne: id === session,
+          isThisOne: Option.contains(session, id),
         }))
       }, answering)
 
@@ -113,6 +133,31 @@ export class SelfService extends Context.Service<
         yield* grants.revoke(grant)
       }, answering)
 
+      const createKey = Effect.fn("SelfService.createKey")(function* (
+        me: User,
+        { days, name }: NewKey,
+        seen: Seen,
+      ) {
+        const lifetime = Option.map(Option.fromUndefinedOr(days), Duration.days)
+        const key = yield* apiKeys.make(me.id, name, lifetime)
+        yield* auditLog.append({ _tag: "ApiKeyMade", name }, me.id, seen)
+
+        return key
+      }, answering)
+
+      const removeKey = Effect.fn("SelfService.removeKey")(function* (
+        me: User,
+        id: ApiKeyId,
+        seen: Seen,
+      ) {
+        const own = yield* apiKeys.ofAccount(me.id)
+        const named = own.find((key) => key.id === id)
+        if (named === undefined) return yield* new Refused({ reason: "this is not yours" })
+
+        yield* apiKeys.remove(me.id, id)
+        yield* auditLog.append({ _tag: "ApiKeyRemoved", name: named.name }, me.id, seen)
+      }, answering)
+
       return SelfService.of({
         rename: (me, names) => answering(users.update(me.id, { ...me, ...names })),
         passkeys: (me) => answering(keys.ofAccount(me.id)),
@@ -123,6 +168,9 @@ export class SelfService extends Context.Service<
         signOutEverywhere,
         apps,
         revokeApp,
+        keys: (me) => answering(Effect.map(apiKeys.ofAccount(me.id), (own) => own.map(apiKeyView))),
+        createKey,
+        removeKey,
         audit: (me) => answering(auditLog.ofAccount(me.id)),
       })
     }),

@@ -2,6 +2,7 @@ import type { AccountId, ClientId } from "@effect-oidc/core/Ids"
 import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
 import { Context, Duration, Effect, Layer, Option, Redacted, type Schema } from "effect"
 import { SignOut } from "../access/SignOut.ts"
+import { ApiKeys } from "../account/ApiKeys.ts"
 import { answering } from "../api/Answering.ts"
 import { Refused, type Unavailable } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
@@ -54,6 +55,7 @@ export class Administration extends Context.Service<
     Administration,
     Effect.gen(function* () {
       const { issuer } = yield* Settings
+      const apiKeys = yield* ApiKeys
       const audit = yield* AuditLog
       const clients = yield* Clients
       const groups = yield* Groups
@@ -114,6 +116,7 @@ export class Administration extends Context.Service<
         yield* signOuts.everywhere(id)
         const own = yield* passkeys.ofAccount(id)
         yield* Effect.forEach(own, (passkey) => passkeys.remove(id, passkey.id), { discard: true })
+        yield* apiKeys.removeAll(id)
         yield* passwords.remove(id)
         yield* users.remove(id)
         yield* record({ _tag: "AccountChanged", by }, id)

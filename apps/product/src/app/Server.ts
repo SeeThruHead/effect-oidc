@@ -31,6 +31,7 @@ import { RateLimiter } from "effect/persistence"
 import * as ClientAccess from "../access/ClientAccess.ts"
 import { PasskeySignIn } from "../access/PasskeySignIn.ts"
 import { SignOut } from "../access/SignOut.ts"
+import { ApiKeys } from "../account/ApiKeys.ts"
 import { SelfService } from "../account/SelfService.ts"
 import { Administration } from "../admin/Administration.ts"
 import * as AdminRoutes from "../admin/AdminRoutes.ts"
@@ -87,6 +88,7 @@ const People = Layer.mergeAll(
   Groups.layer,
   OneTimeLinks.layer,
   AuditLog.layer,
+  ApiKeys.layer,
   Clients.layer,
 )
 

@@ -5,10 +5,13 @@ import { Pages } from "@effect-oidc/ui-default/Pages"
 import * as Problems from "@effect-oidc/ui-default/Problems"
 import { CredentialId } from "@effect-oidc/webauthn/Ids"
 import { Passkeys, RegistrationAnswer, RegistrationOptions } from "@effect-oidc/webauthn/Passkeys"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { ApiKeyId, ApiKeyName } from "../account/ApiKeys.ts"
 import { SelfService } from "../account/SelfService.ts"
+import { shownOncePage } from "../admin/AdminPages.ts"
 import { valueOf } from "../admin/Forms.ts"
+import { Refused } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { LinkToken, OneTimeLinks } from "../links/OneTimeLinks.ts"
@@ -26,6 +29,12 @@ const passkeyPath = HttpRouter.schemaPathParams(Schema.Struct({ id: CredentialId
 const sessionPath = HttpRouter.schemaPathParams(Schema.Struct({ id: SessionId }))
 
 const grantPath = HttpRouter.schemaPathParams(Schema.Struct({ grant: GrantId }))
+
+const keyPath = HttpRouter.schemaPathParams(Schema.Struct({ id: ApiKeyId }))
+
+const decodeKeyName = Schema.decodeEffect(ApiKeyName)
+
+const KEY_DAYS = 365
 
 const decodeAnswer = Schema.decodeUnknownEffect(Schema.fromJsonString(RegistrationAnswer))
 
@@ -97,7 +106,8 @@ export const layer = Layer.effectDiscard(
       const { session, user } = yield* signedIn
       const own = yield* Effect.all({
         passkeys: self.passkeys(user),
-        sessions: self.sessions({ user, session: session.id }),
+        sessions: self.sessions({ user, session: Option.some(session.id) }),
+        keys: self.keys(user),
         apps: self.apps(user),
         audit: self.audit(user),
         password: passwords.status(user.id),
@@ -188,6 +198,39 @@ export const layer = Layer.effectDiscard(
       return back
     })
 
+    const makeKey = Effect.gen(function* () {
+      const user = yield* recentMe
+      const fields = yield* posted
+      const from = yield* seen
+      const name = yield* Effect.mapError(
+        decodeKeyName(valueOf(fields, "name").trim()),
+        () => new Refused({ reason: "a key needs a name of up to 64 characters" }),
+      )
+      const key = yield* self.createKey(user, { name, days: KEY_DAYS }, from)
+
+      return Problems.html(
+        shownOncePage(
+          { appName, isAdmin: user.admin, current: "/account" },
+          {
+            title: `API key ${name}`,
+            explanation: "Copy it now. It is not shown again, and it can do whatever you can.",
+            value: Redacted.value(key),
+            back: "/account",
+          },
+        ),
+        200,
+      )
+    })
+
+    const removeKey = Effect.gen(function* () {
+      const user = yield* me
+      const { id } = yield* keyPath
+      const from = yield* seen
+      yield* self.removeKey(user, id, from)
+
+      return back
+    })
+
     const signOutEverywhere = Effect.gen(function* () {
       const user = yield* me
       const from = yield* seen
@@ -208,6 +251,8 @@ export const layer = Layer.effectDiscard(
     yield* change("/account/passkeys/:id/remove", removePasskey)
     yield* change("/account/sessions/:id/end", endSession)
     yield* change("/account/apps/:grant/revoke", revokeApp)
+    yield* change("/account/keys", makeKey)
+    yield* change("/account/keys/:id/remove", removeKey)
     yield* change("/account/sign-out-everywhere", signOutEverywhere)
   }),
 )

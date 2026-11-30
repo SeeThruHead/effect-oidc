@@ -1,7 +1,8 @@
 import { AccountId, ClientId, GrantId, SessionId } from "@effect-oidc/core/Ids"
 import { CredentialId } from "@effect-oidc/webauthn/Ids"
-import { Context, Schema } from "effect"
+import { Context, Schema, type Option } from "effect"
 import { Rpc, RpcGroup, RpcMiddleware } from "effect/rpc"
+import { ApiKeyId, ApiKeyName } from "../account/ApiKeys.ts"
 import { AuditEntry } from "../audit/AuditLog.ts"
 import { ClientSettings, ClientView } from "../clients/Clients.ts"
 import { Group, GroupName } from "../groups/Groups.ts"
@@ -45,7 +46,7 @@ export class Unavailable extends Schema.TaggedError<
 
 export class CurrentPerson extends Context.Service<
   CurrentPerson,
-  { readonly user: User; readonly session: SessionId }
+  { readonly user: User; readonly session: Option.Option<SessionId> }
 >()("@effect-oidc/product/CurrentPerson") {}
 
 export class SignedInOnly extends RpcMiddleware.Service<
@@ -86,6 +87,15 @@ export const AppView = Schema.Struct({
   since: Schema.DateTimeUtc,
 })
 
+export const ApiKeyView = Schema.Struct({
+  id: ApiKeyId,
+  name: ApiKeyName,
+  createdAt: Schema.DateTimeUtc,
+  expiresAt: Schema.optionalKey(Schema.DateTimeUtc),
+})
+
+export const KeyDays = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3650 }))
+
 export const NewClient = Schema.Struct({
   client: ClientView,
   secret: Schema.Option(Schema.Redacted(Schema.String)),
@@ -108,6 +118,13 @@ export class AccountRpcs extends RpcGroup.make(
   Rpc.make("me.endSession", { payload: { id: SessionId }, error }),
   Rpc.make("me.apps", { success: Schema.Array(AppView), error }),
   Rpc.make("me.revokeApp", { payload: { grant: GrantId }, error }),
+  Rpc.make("me.keys", { success: Schema.Array(ApiKeyView), error }),
+  Rpc.make("me.createKey", {
+    payload: { name: ApiKeyName, days: Schema.optionalKey(KeyDays) },
+    success: Schema.Redacted(Schema.String),
+    error,
+  }),
+  Rpc.make("me.removeKey", { payload: { id: ApiKeyId }, error }),
   Rpc.make("me.audit", { success: Schema.Array(AuditEntry), error }),
 ).middleware(SignedInOnly) {}
 

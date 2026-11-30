@@ -1,8 +1,10 @@
 import { SessionToken } from "@effect-oidc/core/Ids"
 import * as BrowserCookies from "@effect-oidc/http/BrowserCookies"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Cookies, type Headers } from "effect/http"
-import { Visitors, type SignedIn } from "../pages/Visitors.ts"
+import { ApiKeys } from "../account/ApiKeys.ts"
+import { Visitors } from "../pages/Visitors.ts"
+import { Users } from "../users/Users.ts"
 import {
   AdminsOnly,
   CurrentPerson,
@@ -12,26 +14,45 @@ import {
   Unavailable,
 } from "./Contract.ts"
 
+const BEARER = /^bearer (\S+)$/i
+
 const decodeSession = Schema.decodeUnknownOption(SessionToken)
 
-const makeGuard = Effect.map(Visitors, (visitors) =>
-  Effect.fn("Guards.personFrom")(function* (headers: Headers.Headers) {
+const asAnswer = Effect.mapError((error: { readonly _tag: string }) =>
+  error._tag === "SignedOut" ? new NotSignedIn() : new Unavailable(),
+)
+
+const makeGuard = Effect.gen(function* () {
+  const keys = yield* ApiKeys
+  const users = yield* Users
+  const visitors = yield* Visitors
+
+  const withKey = Effect.fnUntraced(function* (key: Redacted.Redacted) {
+    const account = yield* asAnswer(keys.holderOf(key))
+    const found = yield* asAnswer(Effect.transposeOption(Option.map(account, users.find)))
+    const user = Option.filter(Option.flatten(found), ({ disabled }) => !disabled)
+    if (Option.isNone(user)) return yield* new NotSignedIn()
+
+    return CurrentPerson.of({ user: user.value, session: Option.none() })
+  })
+
+  const withSession = Effect.fnUntraced(function* (headers: Headers.Headers) {
     yield* visitors.checkOrigin(headers)
     const cookies = Cookies.parseHeader(headers["cookie"] ?? "")
     const token = decodeSession(cookies[BrowserCookies.session])
     if (Option.isNone(token)) return yield* new NotSignedIn()
 
-    return yield* visitors
-      .holding(token.value)
-      .pipe(
-        Effect.mapError((error) =>
-          error._tag === "SignedOut" ? new NotSignedIn() : new Unavailable(),
-        ),
-      )
-  }),
-)
+    const { session, user } = yield* asAnswer(visitors.holding(token.value))
 
-const person = ({ session, user }: SignedIn) => CurrentPerson.of({ user, session: session.id })
+    return CurrentPerson.of({ user, session: Option.some(session.id) })
+  })
+
+  return Effect.fn("Guards.personFrom")(function* (headers: Headers.Headers) {
+    const key = BEARER.exec(headers["authorization"] ?? "")?.[1]
+
+    return yield* key === undefined ? withSession(headers) : withKey(Redacted.make(key))
+  })
+})
 
 export const layerSignedIn = Layer.effect(
   SignedInOnly,
@@ -39,8 +60,8 @@ export const layerSignedIn = Layer.effect(
     const personFrom = yield* makeGuard
 
     return SignedInOnly.of((effect, { headers }) =>
-      Effect.flatMap(personFrom(headers), (signedIn) =>
-        Effect.provideService(effect, CurrentPerson, person(signedIn)),
+      Effect.flatMap(personFrom(headers), (person) =>
+        Effect.provideService(effect, CurrentPerson, person),
       ),
     )
   }),
@@ -53,10 +74,10 @@ export const layerAdmins = Layer.effect(
 
     return AdminsOnly.of(
       Effect.fnUntraced(function* (effect, { headers }) {
-        const signedIn = yield* personFrom(headers)
-        if (!signedIn.user.admin) return yield* new NotAllowed()
+        const person = yield* personFrom(headers)
+        if (!person.user.admin) return yield* new NotAllowed()
 
-        return yield* Effect.provideService(effect, CurrentPerson, person(signedIn))
+        return yield* Effect.provideService(effect, CurrentPerson, person)
       }),
     )
   }),

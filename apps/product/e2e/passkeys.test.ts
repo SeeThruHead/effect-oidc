@@ -91,7 +91,7 @@ layer(Running.layer, { timeout: "60 seconds", excludeTestServices: true })(
           const link = yield* setupLink
           yield* setUp(page, link)
 
-          yield* press(page, "Remove")
+          yield* press(page, "Remove passkey")
           const lastPasskey = yield* act(() => page.getByText("add another passkey").count())
           yield* visit(page, "/account")
           yield* press(page, "Sign out everywhere")

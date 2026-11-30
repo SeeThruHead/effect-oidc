@@ -1,4 +1,4 @@
-import { AuthorizationChecks } from "@effect-oidc/core/Authorization"
+import { AuthorizationChecks, AuthorizationFields } from "@effect-oidc/core/Authorization"
 import type { Client } from "@effect-oidc/core/Client"
 import { AccessDenied, orServerError } from "@effect-oidc/core/OAuthError"
 import { Effect, Layer, Option, Schema } from "effect"
@@ -22,6 +22,7 @@ const denied = new AccessDenied({ description: "you are not in a group that may 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const checks = yield* AuthorizationChecks
+    const fields = yield* AuthorizationFields
     const users = yield* Users
     const audit = yield* AuditLog
 
@@ -38,6 +39,15 @@ export const layer = Layer.effectDiscard(
         const allowed = Option.filter(found, (user) => !user.disabled && mayUse(client, user))
         if (Option.isNone(allowed)) return yield* refuse(client, account)
       }).pipe(orServerError),
+    )
+
+    yield* fields.add("audit", ({ client, session }) =>
+      audit
+        .append({ _tag: "AppAuthorized", client: client.id }, session.signIn.account, fromInside)
+        .pipe(
+          Effect.catch((error) => Effect.logError(error)),
+          Effect.as({}),
+        ),
     )
   }),
 )

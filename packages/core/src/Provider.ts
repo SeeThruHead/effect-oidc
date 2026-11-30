@@ -8,6 +8,7 @@ import {
 } from "./Authorization.ts"
 import { AuthorizationEndpoint } from "./AuthorizationEndpoint.ts"
 import { ClientAuthentication } from "./ClientAuthentication.ts"
+import { Confirmations } from "./Confirmations.ts"
 import { Consents } from "./Consents.ts"
 import { Continuations } from "./Continuations.ts"
 import { Discovery } from "./Discovery.ts"
@@ -16,6 +17,7 @@ import { Grants } from "./Grants.ts"
 import { IdTokens } from "./IdTokens.ts"
 import { Interactions } from "./Interactions.ts"
 import { RequestExtensions } from "./RequestExtensions.ts"
+import { RequestProofs } from "./RequestProofs.ts"
 import { RequestResolution } from "./RequestResolution.ts"
 import { ResponseModes } from "./ResponseMode.ts"
 import { ResponseTypes } from "./ResponseType.ts"
@@ -40,7 +42,9 @@ const registries = Layer.mergeAll(
   Continuations.layer,
   RequestResolution.layer,
   RequestExtensions.layer,
+  RequestProofs.layer,
   TokenRules.layer,
+  Confirmations.layer,
   AccessTokenFormats.layer,
   Scopes.layer,
 )

@@ -18,8 +18,11 @@ export const Call = Schema.Struct({
 })
 export type Call = typeof Call.Type
 
-export const Scheme = Schema.Literals(["Basic", "Bearer"])
+export const Scheme = Schema.Literals(["Bearer", "DPoP"])
 export type Scheme = typeof Scheme.Type
+
+export const Challenge = Schema.Literals(["Basic", ...Scheme.literals])
+export type Challenge = typeof Challenge.Type
 
 export const Reply = Schema.TaggedUnion({
   Document: {
@@ -45,7 +48,7 @@ export const Reply = Schema.TaggedUnion({
       "Forbidden",
       "Unavailable",
     ]),
-    scheme: Scheme,
+    scheme: Challenge,
   },
   Refused: { code: Schema.String, description: Schema.String },
 })
@@ -82,7 +85,7 @@ export const published = (body: Schema.Json): Answer =>
   answer({ _tag: "Document", body, caching: "Public" })
 
 export const failed =
-  (scheme: Scheme) =>
+  (scheme: Challenge) =>
   (error: OAuthError.OAuthError): Answer =>
     answer({
       _tag: "Failed",

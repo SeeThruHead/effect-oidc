@@ -39,6 +39,11 @@ export class InvalidTarget extends Schema.TaggedError<InvalidTarget, Unique>()(
   fields,
 ) {}
 
+export class InvalidDpopProof extends Schema.TaggedError<InvalidDpopProof, Unique>()(
+  "InvalidDpopProof",
+  fields,
+) {}
+
 export class InvalidAuthorizationDetails extends Schema.TaggedError<
   InvalidAuthorizationDetails,
   Unique
@@ -148,6 +153,7 @@ export const OAuthError = Schema.Union([
   UnsupportedGrantType,
   InvalidScope,
   InvalidTarget,
+  InvalidDpopProof,
   InvalidAuthorizationDetails,
   AccessDenied,
   UnsupportedResponseType,
@@ -188,6 +194,7 @@ const registered: { readonly [Tag in OAuthError["_tag"]]: Registered } = {
   UnsupportedGrantType: { code: "unsupported_grant_type", standing: "BadRequest" },
   InvalidScope: { code: "invalid_scope", standing: "BadRequest" },
   InvalidTarget: { code: "invalid_target", standing: "BadRequest" },
+  InvalidDpopProof: { code: "invalid_dpop_proof", standing: "BadRequest" },
   InvalidAuthorizationDetails: { code: "invalid_authorization_details", standing: "BadRequest" },
   AccessDenied: { code: "access_denied", standing: "BadRequest" },
   UnsupportedResponseType: { code: "unsupported_response_type", standing: "BadRequest" },

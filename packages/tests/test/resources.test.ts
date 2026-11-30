@@ -525,7 +525,8 @@ layer(siteWith())("a JWT access token", (it) => {
         signIn: { account: Provider.account.id, at },
         scopes,
       })
-      const plan = { scopes, access: { scopes, claims: {}, response: {} } }
+      const access = { scopes, claims: {}, response: {}, bound: {} }
+      const plan = { scopes, scheme: "Bearer" as const, access }
       const token = yield* issuer.issueAccess({ client, grant, plan })
       const claims = yield* claimsOf(token)
 

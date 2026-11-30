@@ -13,6 +13,7 @@
     "@effect-oidc/client-assertion": "workspace:*",
     "@effect-oidc/client-documents": "workspace:*",
     "@effect-oidc/core": "workspace:*",
+    "@effect-oidc/dpop": "workspace:*",
     "@effect-oidc/federated-credentials": "workspace:*",
     "@effect-oidc/grant-authorization-code": "workspace:*",
     "@effect-oidc/grant-client-credentials": "workspace:*",

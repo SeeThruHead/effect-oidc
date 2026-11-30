@@ -2,16 +2,20 @@ import { Array, Context, DateTime, Duration, Effect, Layer, Option, Schema } fro
 import { AccessTokenFormats } from "./AccessTokenFormats.ts"
 import type { Client } from "./Client.ts"
 import { tokenLifetimes } from "./ClientLifetimes.ts"
+import { Confirmations } from "./Confirmations.ts"
+import { Scheme } from "./Endpoint.ts"
 import type { Grant } from "./Grant.ts"
 import { Grants, type GrantsUnavailable } from "./Grants.ts"
 import { IdTokens, type AccountGone, type IdTokenUnavailable } from "./IdTokens.ts"
 import { AccessToken, RefreshToken, Scope } from "./Ids.ts"
-import type { ServerError } from "./OAuthError.ts"
+import { InvalidGrant, type ServerError } from "./OAuthError.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import { spaceDelimited } from "./SpaceDelimited.ts"
 import {
   TokenRules,
+  claimsOf,
   contentWith,
+  keepsBinding,
   type AccessContent,
   type TokenRequest,
   type TokenRuleError,
@@ -20,7 +24,7 @@ import {
 export const TokenResponse = Schema.StructWithRest(
   Schema.Struct({
     access_token: AccessToken,
-    token_type: Schema.Literal("Bearer"),
+    token_type: Scheme,
     expires_in: Schema.Int,
     scope: spaceDelimited(Scope),
     id_token: Schema.optionalKey(Schema.String),
@@ -32,6 +36,7 @@ export type TokenResponse = typeof TokenResponse.Type
 
 export type TokenPlan = {
   readonly scopes: ReadonlyArray<Scope>
+  readonly scheme: Scheme
   readonly access: AccessContent
 }
 
@@ -39,6 +44,8 @@ type Issue = { readonly client: Client; readonly grant: Grant; readonly plan: To
 
 const includes = (scopes: ReadonlyArray<Scope>, name: string): boolean =>
   scopes.some((scope) => scope === name)
+
+const boundElsewhere = new InvalidGrant({ description: "the grant is bound to another key" })
 
 export class TokenIssuer extends Context.Service<
   TokenIssuer,
@@ -59,17 +66,21 @@ export class TokenIssuer extends Context.Service<
     TokenIssuer,
     Effect.gen(function* () {
       const { lifetimes } = yield* ProviderConfig
+      const confirmations = yield* Confirmations
       const formats = yield* AccessTokenFormats
       const grants = yield* Grants
       const idTokens = yield* IdTokens
       const rules = yield* TokenRules
 
       const plan = Effect.fn("TokenIssuer.plan")(function* (request: TokenRequest) {
+        const { bound = {}, scopes } = request
         const all = yield* rules.all
         const changes = yield* Effect.forEach(all, (rule) => rule(request))
-        const unchanged: AccessContent = { scopes: request.scopes, claims: {}, response: {} }
+        const unchanged: AccessContent = { scopes, claims: {}, response: {}, bound: {} }
+        const access = Array.reduce(changes, unchanged, contentWith)
+        if (!keepsBinding(bound, access.bound)) return yield* boundElsewhere
 
-        return { scopes: request.scopes, access: Array.reduce(changes, unchanged, contentWith) }
+        return { scopes, scheme: yield* confirmations.schemeOf(access.bound), access }
       })
 
       const formatted = Effect.fnUntraced(function* (
@@ -78,7 +89,7 @@ export class TokenIssuer extends Context.Service<
       ) {
         const all = yield* formats.all
         const made = yield* Effect.forEach(all, (format) =>
-          format({ client, grant, scopes: access.scopes, claims: access.claims, ...times }),
+          format({ client, grant, scopes: access.scopes, claims: claimsOf(access), ...times }),
         )
 
         return Option.firstSomeOf(made)
@@ -92,7 +103,7 @@ export class TokenIssuer extends Context.Service<
         const token = yield* formatted(options, { issuedAt, expiresAt })
 
         return yield* grants.issueAccessToken(grant, planned.access.scopes, {
-          claims: planned.access.claims,
+          claims: claimsOf(planned.access),
           lifetime,
           token,
         })
@@ -105,7 +116,7 @@ export class TokenIssuer extends Context.Service<
         const response: TokenResponse = {
           ...planned.access.response,
           access_token: accessToken,
-          token_type: "Bearer",
+          token_type: planned.scheme,
           expires_in: Duration.toSeconds(own.accessToken),
           scope: planned.access.scopes,
         }
@@ -114,7 +125,10 @@ export class TokenIssuer extends Context.Service<
           : response
         if (!includes(grant.scopes, "offline_access")) return identified
 
-        const refreshToken = yield* grants.issueRefreshToken(grant, own.refreshToken)
+        const refreshToken = yield* grants.issueRefreshToken(grant, {
+          lifetime: own.refreshToken,
+          bound: client.authentication._tag === "Public" ? planned.access.bound : {},
+        })
 
         return { ...identified, refresh_token: refreshToken }
       })

@@ -3,6 +3,7 @@ import { AccountProvider, releasedClaims } from "./AccountProvider.ts"
 import { type ClaimSet, pick, requestedClaims } from "./Claims.ts"
 import type { Client } from "./Client.ts"
 import { ClientRegistry } from "./ClientRegistry.ts"
+import { Confirmations, type Use } from "./Confirmations.ts"
 import * as Endpoint from "./Endpoint.ts"
 import { Grants } from "./Grants.ts"
 import { AccessToken } from "./Ids.ts"
@@ -31,30 +32,41 @@ export type UserInfo =
   | { readonly _tag: "Plain"; readonly claims: ClaimSet }
   | { readonly _tag: "Signed"; readonly token: string }
 
+type Presented = { readonly scheme: Endpoint.Scheme; readonly token: AccessToken }
+
 const decodeSettings = Schema.decodeUnknownOption(
   Schema.Struct({ userinfo_signed_response_alg: Schema.String }),
 )
 
 const PATH = "/userinfo"
 
-const BEARER = /^bearer ([A-Za-z0-9\-._~+/]+=*)$/i
+const IN_HEADER = /^(bearer|dpop) ([A-Za-z0-9\-._~+/]+=*)$/i
 
 const decodeToken = Schema.decodeEffect(AccessToken)
 
 const invalidToken = new InvalidToken({ description: "the access token is not valid" })
 
-export const bearerToken = Effect.fnUntraced(function* (call: Endpoint.Call) {
+const schemeNamed = (name: string | undefined): Endpoint.Scheme =>
+  name?.toLowerCase() === "dpop" ? "DPoP" : "Bearer"
+
+const schemeIn = ({ authorization = "" }: Endpoint.Call): Endpoint.Scheme =>
+  schemeNamed(authorization.split(" ")[0])
+
+export const presentedToken = Effect.fnUntraced(function* (call: Endpoint.Call) {
   const parameters = yield* Parameters.fromPairs(call.parameters)
-  const header = BEARER.exec(call.authorization ?? "")?.[1]
+  const header = IN_HEADER.exec(call.authorization ?? "")?.[2]
   const body = call.method === "POST" ? parameters["access_token"] : undefined
   if (header !== undefined && body !== undefined)
     return yield* new InvalidRequest({ description: "more than one access token" })
 
-  const presented = header ?? body
-  if (presented === undefined)
+  const text = header ?? body
+  if (text === undefined)
     return yield* new MissingToken({ description: "an access token is required" })
 
-  return yield* Effect.mapError(decodeToken(presented), () => invalidToken)
+  const token = yield* Effect.mapError(decodeToken(text), () => invalidToken)
+  const presented: Presented = { scheme: schemeIn(call), token }
+
+  return presented
 })
 
 const isForUs = (audience: Schema.Json | undefined, issuer: string): boolean =>
@@ -69,7 +81,7 @@ export class UserInfoEndpoint extends Context.Service<
   UserInfoEndpoint,
   {
     readonly userInfo: (
-      token: AccessToken,
+      use: Use,
     ) => Effect.Effect<UserInfo, InsufficientScope | InvalidToken | ServerError>
   }
 >()("@effect-oidc/core/UserInfoEndpoint") {
@@ -77,12 +89,14 @@ export class UserInfoEndpoint extends Context.Service<
     UserInfoEndpoint,
     Effect.gen(function* () {
       const config = yield* ProviderConfig
+      const confirmations = yield* Confirmations
       const grants = yield* Grants
       const accounts = yield* AccountProvider
       const clients = yield* ClientRegistry
       const subjects = yield* Subjects
       const keys = yield* KeyStore
       const signer = yield* TokenSigner
+      const url = `${config.issuer}${PATH}`
 
       const rendered = Effect.fnUntraced(function* (client: Client, claims: ClaimSet) {
         const settings = decodeSettings(client.metadata)
@@ -98,9 +112,11 @@ export class UserInfoEndpoint extends Context.Service<
       })
 
       const userInfo = Effect.fn("UserInfoEndpoint.userInfo")(
-        function* (token: AccessToken) {
-          const { access, grant } = yield* grants.access(token)
-          if (!isForUs(access.claims["aud"], config.issuer)) return yield* invalidToken
+        function* (use: Use) {
+          const { access, grant } = yield* grants.access(use.token)
+          const isAllowed = yield* confirmations.allow(access.claims, use)
+          if (!isAllowed || !isForUs(access.claims["aud"], config.issuer))
+            return yield* invalidToken
           if (!access.scopes.some((scope) => scope === "openid"))
             return yield* new InsufficientScope({ description: "the openid scope is required" })
 
@@ -134,14 +150,14 @@ export class UserInfoEndpoint extends Context.Service<
           methods: ["GET", "POST"],
           crossOrigin: true,
           handle: (call) =>
-            bearerToken(call).pipe(
-              Effect.flatMap(userInfo),
+            presentedToken(call).pipe(
+              Effect.flatMap((presented) => userInfo({ ...presented, call, url })),
               Effect.map(answerFor),
-              Effect.catch((error) => Effect.succeed(Endpoint.failed("Bearer")(error))),
+              Effect.catch((error) => Effect.succeed(Endpoint.failed(schemeIn(call))(error))),
             ),
         },
         Effect.map(keys.algorithms, (algorithms) => ({
-          userinfo_endpoint: `${config.issuer}${PATH}`,
+          userinfo_endpoint: url,
           userinfo_signing_alg_values_supported: [...algorithms],
         })),
       )

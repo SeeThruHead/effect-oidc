@@ -41,7 +41,8 @@ export const layer = Layer.effectDiscard(
         if (current.client !== client.id) return yield* invalidGrant
 
         const scopes = yield* narrowed(current.scopes, request.scope)
-        const plan = yield* issuer.plan({ client, grant: current, scopes, presented })
+        const bound = yield* grants.boundTo(token)
+        const plan = yield* issuer.plan({ client, grant: current, scopes, presented, bound })
         const grant = yield* grants.rotate({ token, client: client.id })
 
         return yield* issuer.issue({ client, grant, plan })

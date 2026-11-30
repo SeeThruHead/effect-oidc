@@ -44,7 +44,7 @@ export class GrantTypes extends Context.Service<GrantTypes, Registry.Registry<Gr
 
 export type TokenError = GrantTypeError | InvalidClient | UnsupportedGrantType
 
-const PATH = "/token"
+export const PATH = "/token"
 
 const encode = Schema.encodeEffect(Schema.toCodecJson(TokenResponse))
 

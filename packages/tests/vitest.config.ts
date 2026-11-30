@@ -4,6 +4,7 @@ const shipped = [
   "client-assertion",
   "client-documents",
   "core",
+  "dpop",
   "federated-credentials",
   "grant-authorization-code",
   "grant-client-credentials",

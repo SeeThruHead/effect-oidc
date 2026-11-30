@@ -1,8 +1,8 @@
 import { allowsGrant, type Client } from "@effect-oidc/core/Client"
-import { ClientAuthentication } from "@effect-oidc/core/ClientAuthentication"
+import { ClientAuthentication, type Presented } from "@effect-oidc/core/ClientAuthentication"
 import * as Endpoint from "@effect-oidc/core/Endpoint"
 import { Grants } from "@effect-oidc/core/Grants"
-import type { Scope } from "@effect-oidc/core/Ids"
+import type { GrantId, Scope } from "@effect-oidc/core/Ids"
 import {
   AccessDenied,
   AuthorizationPending,
@@ -78,11 +78,27 @@ const Endpoints = Layer.effectDiscard(
       })
     }, orServerError)
 
+    const planFor = Effect.fnUntraced(function* (options: {
+      readonly client: Client
+      readonly id: GrantId
+      readonly presented: Presented
+    }) {
+      const { client, presented } = options
+      const grant = yield* grants.active(options.id)
+      const plan = yield* tokens.plan({ client, grant, scopes: grant.scopes, presented })
+
+      return { grant, plan }
+    })
+
     const exchange: GrantType = Effect.fn("DeviceGrant.exchange")(
       function* ({ client, parameters, presented }) {
         const { device_code } = yield* decodePoll(parameters)
         const code = yield* Effect.mapError(decodeCode(device_code), () => invalidGrant)
-        const polled = yield* devices.poll(code, client.id)
+        const seen = yield* devices.approved(code, client.id)
+        const planned = yield* Effect.transposeOption(
+          Option.map(seen, (id) => planFor({ client, id, presented })),
+        )
+        const polled = yield* devices.poll(code, client.id, seen)
         switch (polled.outcome) {
           case "Pending":
             return yield* new AuthorizationPending({ description: "nobody has answered yet" })
@@ -95,10 +111,7 @@ const Endpoints = Layer.effectDiscard(
           case "Unknown":
             return yield* invalidGrant
           case "Redeemed": {
-            const id = yield* Effect.fromOption(Option.fromUndefinedOr(polled.device.grant))
-            const grant = yield* grants.active(id)
-
-            const plan = yield* tokens.plan({ client, grant, scopes: grant.scopes, presented })
+            const { grant, plan } = yield* Effect.fromOption(planned)
 
             return yield* tokens.issue({ client, grant, plan })
           }

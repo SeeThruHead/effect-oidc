@@ -6,6 +6,7 @@ import { ClientId } from "@effect-oidc/core/Ids"
 import { InvalidRequest, InvalidRequestUri, orServerError } from "@effect-oidc/core/OAuthError"
 import { Parameters } from "@effect-oidc/core/Parameters"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
+import { RequestProofs, proveWith } from "@effect-oidc/core/RequestProofs"
 import {
   PUSHED,
   RequestResolution,
@@ -51,9 +52,11 @@ export const layer = ({ required = false }: Options = {}) =>
       const { issuer } = yield* ProviderConfig
       const authentication = yield* ClientAuthentication
       const authorization = yield* AuthorizationEndpoint
+      const proofs = yield* RequestProofs
       const resolution = yield* RequestResolution
       const secrets = yield* Secrets
       const table = yield* Table.makeSecret("pushed-requests", Pushed)
+      const url = `${issuer}${PATH}`
 
       const isRequiredOf = (client: Client): boolean =>
         required || Option.isSome(decodeSettings(client.metadata))
@@ -95,7 +98,9 @@ export const layer = ({ required = false }: Options = {}) =>
         if (presented.parameters["request_uri"] !== undefined)
           return yield* new InvalidRequest({ description: "request_uri cannot be pushed" })
 
-        const parameters = yield* resolved(client, requestOf(client, presented.parameters))
+        const asked = yield* resolved(client, requestOf(client, presented.parameters))
+        const all = yield* proofs.all
+        const parameters = yield* proveWith(all, { call, url, parameters: asked })
         yield* authorization.validate(client, parameters)
         const now = yield* DateTime.now
         const expiresAt = DateTime.addDuration(now, LIFETIME)
@@ -119,7 +124,7 @@ export const layer = ({ required = false }: Options = {}) =>
             Effect.catch(push(call), (error) => Effect.succeed(Endpoint.failed("Basic")(error))),
         },
         Effect.succeed({
-          pushed_authorization_request_endpoint: `${issuer}${PATH}`,
+          pushed_authorization_request_endpoint: url,
           require_pushed_authorization_requests: required,
         }),
       )

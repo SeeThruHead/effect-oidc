@@ -33,6 +33,7 @@ discovery document, no rule. Some are also off for each client until its metadat
 | Is this token good?                     | `introspection/IntrospectionEndpoint`                     |                                                               |
 | A token for one API                     | `resource-indicators/ResourceIndicators` with `Resources` | the API's scopes in `scopes`                                  |
 | Access tokens an API can read itself    | `jwt-access-token/JwtAccessToken`                         | `access_token_format` of `jwt`                                |
+| Tokens bound to the app's key           | `dpop/Dpop`                                               | `dpop_bound_access_tokens` to accept nothing else             |
 | Asking for one exact thing, every time  | `rar/RichRequests`, with its types                        | `authorization_details_types`                                 |
 | Give a token up                         | `revocation/RevocationEndpoint`                           |                                                               |
 | Keys and documents fetched for a client | `client-documents`, which refuses private addresses       |                                                               |
@@ -68,6 +69,8 @@ A layer adds to the registry that fits. Each is a service in `core`.
 | -------------------------------------- | ------------------------------------------------------------------------------- |
 | `RequestExtensions`                    | a parameter of a request that stays with the grant, and what to tell the person |
 | `TokenRules`                           | what a token request changes about its token                                    |
+| `Confirmations`                        | how a token bound to something is presented                                     |
+| `RequestProofs`                        | a proof that comes with a pushed request                                        |
 | `AccessTokenFormats`                   | another form of access token                                                    |
 | `Scopes`                               | where more scopes come from                                                     |
 | `Endpoints`, `Metadata`                | an endpoint, and its part of the discovery document                             |

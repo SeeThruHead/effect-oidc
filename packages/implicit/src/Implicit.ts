@@ -49,7 +49,7 @@ export const layer = (flows: ReadonlyArray<ReadonlyArray<Part>>) =>
 
       const tokenFields = (accessToken: AccessToken, client: Client, plan: TokenPlan): Fields => ({
         access_token: accessToken,
-        token_type: "Bearer",
+        token_type: plan.scheme,
         expires_in: String(Duration.toSeconds(tokenLifetimes(client, lifetimes).accessToken)),
         scope: plan.access.scopes.join(" "),
       })

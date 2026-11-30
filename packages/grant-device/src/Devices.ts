@@ -150,7 +150,15 @@ export class Devices extends Context.Service<
   Devices,
   {
     readonly start: (client: Client, wanted: Wanted) => Effect.Effect<Started, DevicesUnavailable>
-    readonly poll: (code: DeviceCode, client: ClientId) => Effect.Effect<Polled, DevicesUnavailable>
+    readonly approved: (
+      code: DeviceCode,
+      client: ClientId,
+    ) => Effect.Effect<Option.Option<GrantId>, DevicesUnavailable>
+    readonly poll: (
+      code: DeviceCode,
+      client: ClientId,
+      seen: Option.Option<GrantId>,
+    ) => Effect.Effect<Polled, DevicesUnavailable>
     readonly verify: (visit: {
       readonly code: Option.Option<UserCode>
       readonly browser: Option.Option<BrowserToken>
@@ -212,12 +220,30 @@ export class Devices extends Context.Service<
         return started
       }, unavailable)
 
-      const poll = Effect.fn("Devices.poll")(function* (code: DeviceCode, client: ClientId) {
+      const approved = Effect.fn("Devices.approved")(function* (
+        code: DeviceCode,
+        client: ClientId,
+      ) {
+        const key = yield* secrets.hash(code)
+        const found = yield* devices.find(key)
+
+        return found.pipe(
+          Option.filter((device) => device.client === client && !device.redeemed),
+          Option.flatMap(({ grant }) => Option.fromUndefinedOr(grant)),
+        )
+      }, unavailable)
+
+      const poll = Effect.fn("Devices.poll")(function* (
+        code: DeviceCode,
+        client: ClientId,
+        seen: Option.Option<GrantId>,
+      ) {
         const now = yield* DateTime.now
         const key = yield* secrets.hash(code)
         const polled = yield* devices.change(key, (device) => {
           const verdict = Rule.decide(DeviceLifecycle.poll, {
             ...factsOf(device),
+            approved: Option.isSome(seen),
             now: secondsOf(now),
             nextIfPolled: secondsOf(now) + device.interval,
             client,
@@ -348,7 +374,7 @@ export class Devices extends Context.Service<
           ),
       })
 
-      return Devices.of({ start, poll, verify })
+      return Devices.of({ start, approved, poll, verify })
     }),
   )
 }

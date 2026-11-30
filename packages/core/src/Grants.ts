@@ -12,6 +12,7 @@ import {
   type SessionId,
 } from "./Ids.ts"
 import type { ClaimSet, ClaimsRequest } from "./Claims.ts"
+import { Bound } from "./Confirmations.ts"
 import type { Extensions } from "./RequestExtensions.ts"
 import * as Lifecycle from "./Lifecycle.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
@@ -33,6 +34,7 @@ const CodeEntry = Schema.Struct({ grant: GrantId, expiresAt: Schema.DateTimeUtc 
 
 const RefreshEntry = Schema.Struct({
   grant: GrantId,
+  bound: Bound.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   generation: Schema.Int,
   issuedAt: Schema.DateTimeUtc,
   expiresAt: Schema.DateTimeUtc,
@@ -64,6 +66,11 @@ export type NewAccess = {
   readonly claims?: ClaimSet
   readonly lifetime?: Duration.Duration
   readonly token?: Option.Option<AccessToken>
+}
+
+export type NewRefresh = {
+  readonly lifetime?: Duration.Duration
+  readonly bound?: Bound
 }
 
 export type AccessGrant = { readonly grant: Grant; readonly access: Access }
@@ -113,7 +120,7 @@ export class Grants extends Context.Service<
     }) => Effect.Effect<Grant, GrantRefused | GrantsUnavailable>
     readonly issueRefreshToken: (
       grant: Grant,
-      lifetime?: Duration.Duration,
+      options?: NewRefresh,
     ) => Effect.Effect<RefreshToken, GrantsUnavailable>
     readonly rotate: (request: {
       readonly token: RefreshToken
@@ -122,6 +129,9 @@ export class Grants extends Context.Service<
     readonly granted: (
       token: RefreshToken,
     ) => Effect.Effect<Grant, GrantRefused | GrantsUnavailable>
+    readonly boundTo: (
+      token: RefreshToken,
+    ) => Effect.Effect<Bound, GrantRefused | GrantsUnavailable>
     readonly coded: (
       code: AuthorizationCode,
     ) => Effect.Effect<Grant, GrantRefused | GrantsUnavailable>
@@ -243,7 +253,7 @@ export class Grants extends Context.Service<
 
       const issueRefreshToken = Effect.fn("Grants.issueRefreshToken")(function* (
         grant: Grant,
-        lifetime: Duration.Duration = lifetimes.refreshToken,
+        { bound = {}, lifetime = lifetimes.refreshToken }: NewRefresh = {},
       ) {
         const issuedAt = yield* DateTime.now
         const token = yield* secrets.mint((text) => RefreshToken.make(text))
@@ -251,7 +261,7 @@ export class Grants extends Context.Service<
 
         yield* refreshes.insert(
           token,
-          { grant: grant.id, generation: grant.generation, issuedAt, expiresAt },
+          { grant: grant.id, bound, generation: grant.generation, issuedAt, expiresAt },
           { expiresAt },
         )
 
@@ -268,6 +278,12 @@ export class Grants extends Context.Service<
         const entry = yield* findOr(refreshes.find(token))
 
         return yield* findOr(grants.find(entry.grant))
+      })
+
+      const boundTo = Effect.fn("Grants.boundTo")(function* (token: RefreshToken) {
+        const { bound } = yield* findOr(refreshes.find(token))
+
+        return bound
       })
 
       const rotate = Effect.fn("Grants.rotate")(function* (request: {
@@ -390,6 +406,7 @@ export class Grants extends Context.Service<
         redeem,
         issueRefreshToken,
         granted,
+        boundTo,
         rotate,
         issueAccessToken,
         access,

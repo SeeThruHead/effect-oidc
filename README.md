@@ -11,4 +11,5 @@ An OpenID Connect provider (the server) made of Effect layers. Take the parts yo
   every interleaving of racing requests in a Lean model is replayed against memory, SQLite and PostgreSQL.
 - The OpenID Foundation's conformance suite runs in CI. Results are in [conformance-results](conformance-results/README.md).
 
-Read [the guide](docs/guide.md) to use it and [the design](docs/design.md) to change it. Nothing is published yet.
+Read [the guide](docs/guide.md) to use it, [the product](docs/product.md) to run the sign-in server with its admin pages,
+and [the design](docs/design.md) to change it. Nothing is published yet.

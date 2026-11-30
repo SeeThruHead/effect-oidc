@@ -322,6 +322,8 @@ export const eventText = (event: AuditEvent): string => {
       return `was changed by ${event.by}`
     case "AccountSynced":
       return "was changed by the directory"
+    case "KeyRotated":
+      return `rotated the ${event.algorithm} signing key`
     case "ApiKeyMade":
       return `made the API key ${event.name}`
     case "ApiKeyRemoved":

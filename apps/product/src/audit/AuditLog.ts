@@ -28,6 +28,7 @@ export const AuditEvent = Schema.TaggedUnion({
   CodeRemoved: {},
   AppChanged: { client: ClientId },
   GroupChanged: { group: GroupId },
+  KeyRotated: { algorithm: Schema.String },
 })
 export type AuditEvent = typeof AuditEvent.Type
 

@@ -46,6 +46,8 @@ import { Clients, layerBcrypt } from "../clients/Clients.ts"
 import * as DirectoryRoutes from "../directory/DirectoryRoutes.ts"
 import { DirectorySync } from "../directory/DirectorySync.ts"
 import { Groups } from "../groups/Groups.ts"
+import * as KeyRoutes from "../keys/KeyRoutes.ts"
+import { SigningKeys } from "../keys/SigningKeys.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
 import * as AccountRoutes from "../pages/AccountRoutes.ts"
@@ -193,6 +195,7 @@ const Actions = Layer.mergeAll(
   Administration.layer,
   SelfService.layer,
   PasskeySignIn.layer,
+  SigningKeys.layer,
   Provisioned,
   Synced,
 ).pipe(Layer.provide(SignOut.layer), Layer.provideMerge(Mail), Layer.provideMerge(PasswordSignIn))
@@ -240,6 +243,7 @@ export const layer = Layer.mergeAll(
   DirectoryRoutes.layer,
   ProvisioningRoutes.layer,
   BrandingRoutes.layer,
+  KeyRoutes.layer,
   Api.layer,
   Health,
   Home,

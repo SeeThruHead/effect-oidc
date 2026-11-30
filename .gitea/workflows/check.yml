@@ -36,7 +36,11 @@ jobs:
       - name: The Docker image builds and runs
         run: |
           docker build -q -f apps/server/Dockerfile -t effect-oidc:ci .
-          docker run --rm effect-oidc:ci wrapping-key
+          docker run --rm effect-oidc:ci wrapping-key > /dev/null
+      - name: The product's image builds, starts and answers
+        run: |
+          docker build -q -f apps/product/Dockerfile -t effect-oidc-product:ci .
+          bash apps/product/smoke.sh effect-oidc-product:ci
   product:
     runs-on: sthdev
     needs: check

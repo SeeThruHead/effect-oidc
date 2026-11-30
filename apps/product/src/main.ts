@@ -1,6 +1,8 @@
-import { BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
+import { BunCrypto, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
 import { Console, Effect, Layer, Option } from "effect"
 import { Argument, Command } from "effect/cli"
+import { SecureRandom } from "effect/crypto"
+import { Base64Url } from "effect/encoding"
 import { FetchHttpClient, HttpRouter } from "effect/http"
 import { Otlp, OtlpSerialization } from "effect/observability"
 import * as Server from "./app/Server.ts"
@@ -57,9 +59,23 @@ const importFrom = Command.make(
   ),
 )
 
+const wrappingKey = Command.make(
+  "wrapping-key",
+  {},
+  Effect.fn(function* () {
+    const random = yield* SecureRandom.SecureRandom
+    const bytes = yield* random.randomBytes(32)
+
+    yield* Console.log(Base64Url.encode(bytes))
+  }),
+).pipe(
+  Command.withDescription("Print a new key for wrapping the signing keys at rest"),
+  Command.provide(BunCrypto.layer),
+)
+
 const program = Command.make("effect-oidc-product").pipe(
   Command.withDescription("Sign-in for your apps"),
-  Command.withSubcommands([serve, importFrom]),
+  Command.withSubcommands([serve, importFrom, wrappingKey]),
   Command.run({ version: VERSION }),
 )
 

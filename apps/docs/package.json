@@ -8,7 +8,8 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "bun --bun vitest run",
-    "build": "bun src/main.ts"
+    "build": "bun src/main.ts",
+    "build:server": "bun build --compile --minify src/serve/main.ts --outfile dist/effect-oidc-docs"
   },
   "dependencies": {
     "@effect/platform-bun": "4.1.7",

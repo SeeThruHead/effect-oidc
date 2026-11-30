@@ -4,4 +4,5 @@
 **/.data
 .moon/cache
 .git
-conformance-results
+conformance-results/*
+!conformance-results/README.md

@@ -23,6 +23,7 @@ const shipped = [
   "logout-frontchannel",
   "revocation",
   "rpc",
+  "scim",
   "session-management",
   "smtp",
   "store-sql",

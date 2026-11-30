@@ -289,6 +289,10 @@ export const appPage = (
         }),
       ) +
       secretsSection(path, view.app) +
+      Layout.section(
+        "Provisioning",
+        `<p>${Layout.link(`${path}/provisioning`, "Send people and groups to this app")}</p>`,
+      ) +
       Layout.section("Actions", Layout.action(`${path}/remove`, "Remove this app", "danger")),
   )
 }

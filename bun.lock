@@ -91,6 +91,7 @@
         "@effect-oidc/registration": "workspace:*",
         "@effect-oidc/request-object": "workspace:*",
         "@effect-oidc/revocation": "workspace:*",
+        "@effect-oidc/scim": "workspace:*",
         "@effect-oidc/smtp": "workspace:*",
         "@effect-oidc/store-sql": "workspace:*",
         "@effect-oidc/totp": "workspace:*",
@@ -545,6 +546,22 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/scim": {
+      "name": "@effect-oidc/scim",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/session-management": {
       "name": "@effect-oidc/session-management",
       "version": "0.0.0",
@@ -618,6 +635,7 @@
         "@effect-oidc/request-object": "workspace:*",
         "@effect-oidc/revocation": "workspace:*",
         "@effect-oidc/rpc": "workspace:*",
+        "@effect-oidc/scim": "workspace:*",
         "@effect-oidc/session-management": "workspace:*",
         "@effect-oidc/smtp": "workspace:*",
         "@effect-oidc/store-sql": "workspace:*",
@@ -763,6 +781,8 @@
     "@effect-oidc/revocation": ["@effect-oidc/revocation@workspace:packages/revocation"],
 
     "@effect-oidc/rpc": ["@effect-oidc/rpc@workspace:packages/rpc"],
+
+    "@effect-oidc/scim": ["@effect-oidc/scim@workspace:packages/scim"],
 
     "@effect-oidc/server": ["@effect-oidc/server@workspace:apps/server"],
 

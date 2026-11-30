@@ -32,6 +32,7 @@
     "@effect-oidc/registration": "workspace:*",
     "@effect-oidc/request-object": "workspace:*",
     "@effect-oidc/revocation": "workspace:*",
+    "@effect-oidc/scim": "workspace:*",
     "@effect-oidc/smtp": "workspace:*",
     "@effect-oidc/store-sql": "workspace:*",
     "@effect-oidc/totp": "workspace:*",

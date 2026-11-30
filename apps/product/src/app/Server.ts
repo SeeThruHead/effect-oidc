@@ -20,6 +20,7 @@ import { EndSessionEndpoint } from "@effect-oidc/logout/EndSessionEndpoint"
 import { Logout } from "@effect-oidc/logout/Logout"
 import * as PushedRequests from "@effect-oidc/par/PushedRequests"
 import * as RevocationEndpoint from "@effect-oidc/revocation/RevocationEndpoint"
+import { Scim } from "@effect-oidc/scim/Scim"
 import { Mailer } from "@effect-oidc/smtp/Mailer"
 import { Authenticator } from "@effect-oidc/ui-default/Authenticator"
 import * as DeviceRoutes from "@effect-oidc/ui-default/DeviceRoutes"
@@ -53,6 +54,8 @@ import * as SignInRoutes from "../pages/SignInRoutes.ts"
 import { Visitors } from "../pages/Visitors.ts"
 import { Passwords } from "../passwords/Passwords.ts"
 import { Sealed } from "../passwords/Sealed.ts"
+import { AppProvisioning } from "../provisioning/AppProvisioning.ts"
+import * as ProvisioningRoutes from "../provisioning/ProvisioningRoutes.ts"
 import * as Accounts from "../users/Accounts.ts"
 import { Users } from "../users/Users.ts"
 import * as Bootstrap from "./Bootstrap.ts"
@@ -177,10 +180,17 @@ const Synced = Layer.unwrap(
   ),
 ).pipe(Layer.provide(Bootstrap.layer))
 
+const Provisioned = AppProvisioning.layer.pipe(
+  Layer.provide(Sealed.layer),
+  Layer.provide(Scim.layer),
+  Layer.provide(FetchHttpClient.layer),
+)
+
 const Actions = Layer.mergeAll(
   Administration.layer,
   SelfService.layer,
   PasskeySignIn.layer,
+  Provisioned,
   Synced,
 ).pipe(Layer.provide(SignOut.layer), Layer.provideMerge(Mail), Layer.provideMerge(PasswordSignIn))
 
@@ -225,6 +235,7 @@ export const layer = Layer.mergeAll(
   PasswordRoutes.layer,
   AdminRoutes.layer,
   DirectoryRoutes.layer,
+  ProvisioningRoutes.layer,
   Api.layer,
   Health,
   Home,

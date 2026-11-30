@@ -5,7 +5,7 @@ import * as Endpoint from "@effect-oidc/core/Endpoint"
 import { InvalidRequestObject, InvalidRequestUri } from "@effect-oidc/core/OAuthError"
 import { Parameters } from "@effect-oidc/core/Parameters"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
-import { RequestResolution, type ResolutionStep } from "@effect-oidc/core/RequestResolution"
+import { PUSHED, RequestResolution, type ResolutionStep } from "@effect-oidc/core/RequestResolution"
 import { WebUrl } from "@effect-oidc/core/Uris"
 import { Array, DateTime, Effect, Layer, Option, Predicate, Record, Schema } from "effect"
 import { Jwk } from "effect/jose"
@@ -116,6 +116,7 @@ export const layer = Layer.effectDiscard(
 
     const step: ResolutionStep = Effect.fn("RequestObject.resolve")(function* (client, parameters) {
       const { request, request_uri } = parameters
+      if (request_uri?.startsWith(PUSHED)) return parameters
       if (request !== undefined && request_uri !== undefined) return yield* invalidObject
       if (request !== undefined) return yield* opened(client, parameters, request)
       if (request_uri === undefined) return parameters

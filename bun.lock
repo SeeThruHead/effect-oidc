@@ -85,6 +85,7 @@
         "@effect-oidc/logout-backchannel": "workspace:*",
         "@effect-oidc/logout-frontchannel": "workspace:*",
         "@effect-oidc/pairwise": "workspace:*",
+        "@effect-oidc/par": "workspace:*",
         "@effect-oidc/registration": "workspace:*",
         "@effect-oidc/request-object": "workspace:*",
         "@effect-oidc/revocation": "workspace:*",
@@ -389,6 +390,22 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/par": {
+      "name": "@effect-oidc/par",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/proofs": {
       "name": "@effect-oidc/proofs",
       "version": "0.0.0",
@@ -543,6 +560,7 @@
         "@effect-oidc/logout-backchannel": "workspace:*",
         "@effect-oidc/logout-frontchannel": "workspace:*",
         "@effect-oidc/pairwise": "workspace:*",
+        "@effect-oidc/par": "workspace:*",
         "@effect-oidc/registration": "workspace:*",
         "@effect-oidc/request-object": "workspace:*",
         "@effect-oidc/revocation": "workspace:*",
@@ -671,6 +689,8 @@
     "@effect-oidc/logout-frontchannel": ["@effect-oidc/logout-frontchannel@workspace:packages/logout-frontchannel"],
 
     "@effect-oidc/pairwise": ["@effect-oidc/pairwise@workspace:packages/pairwise"],
+
+    "@effect-oidc/par": ["@effect-oidc/par@workspace:packages/par"],
 
     "@effect-oidc/product": ["@effect-oidc/product@workspace:apps/product"],
 

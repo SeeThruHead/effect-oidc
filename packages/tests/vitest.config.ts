@@ -10,6 +10,7 @@ const shipped = [
   "http-api",
   "keys-rotating",
   "pairwise",
+  "par",
   "registration",
   "request-object",
   "implicit",

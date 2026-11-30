@@ -24,6 +24,7 @@
     "@effect-oidc/logout-backchannel": "workspace:*",
     "@effect-oidc/logout-frontchannel": "workspace:*",
     "@effect-oidc/pairwise": "workspace:*",
+    "@effect-oidc/par": "workspace:*",
     "@effect-oidc/registration": "workspace:*",
     "@effect-oidc/request-object": "workspace:*",
     "@effect-oidc/revocation": "workspace:*",

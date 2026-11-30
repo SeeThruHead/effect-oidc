@@ -16,6 +16,7 @@ import * as BackChannelLogout from "@effect-oidc/logout-backchannel/BackChannelL
 import * as FrontChannelLogout from "@effect-oidc/logout-frontchannel/FrontChannelLogout"
 import { EndSessionEndpoint } from "@effect-oidc/logout/EndSessionEndpoint"
 import { Logout } from "@effect-oidc/logout/Logout"
+import * as PushedRequests from "@effect-oidc/par/PushedRequests"
 import * as RevocationEndpoint from "@effect-oidc/revocation/RevocationEndpoint"
 import { Mailer } from "@effect-oidc/smtp/Mailer"
 import { Authenticator } from "@effect-oidc/ui-default/Authenticator"
@@ -115,6 +116,7 @@ const Features = Layer.mergeAll(
   RevocationEndpoint.layer,
   IntrospectionEndpoint.layer(),
   ClientAssertion.layer,
+  PushedRequests.layer(),
   ClientAccess.layer,
   layerBcrypt,
   SingleLogout,

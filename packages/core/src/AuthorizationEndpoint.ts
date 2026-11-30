@@ -10,7 +10,7 @@ import { nothingPerformed } from "./Interaction.ts"
 import { InvalidRequest, orServerError, type OAuthError } from "./OAuthError.ts"
 import * as Parameters from "./Parameters.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
-import { RequestResolution } from "./RequestResolution.ts"
+import { RequestResolution, resolveWith } from "./RequestResolution.ts"
 import { ResponseModes, defaultMode, type Target } from "./ResponseMode.ts"
 import { ResponseTypes, normalized } from "./ResponseType.ts"
 import { Secrets } from "./Secrets.ts"
@@ -24,6 +24,10 @@ export class AuthorizationEndpoint extends Context.Service<
   AuthorizationEndpoint,
   {
     readonly authorize: (call: Endpoint.Call) => Effect.Effect<Endpoint.Answer>
+    readonly validate: (
+      client: Client,
+      parameters: Parameters.Parameters,
+    ) => Effect.Effect<void, OAuthError>
   }
 >()("@effect-oidc/core/AuthorizationEndpoint") {
   static readonly layer = Layer.effect(
@@ -61,24 +65,10 @@ export class AuthorizationEndpoint extends Context.Service<
         return Option.isSome(known) ? name : usual
       })
 
-      const resolve = Effect.fnUntraced(function* (
+      const targetOf = Effect.fnUntraced(function* (
         client: Client,
         parameters: Parameters.Parameters,
       ) {
-        const steps = yield* resolution.all
-
-        return yield* Effect.reduce(
-          steps,
-          () => parameters,
-          (resolved, step) => step(client, resolved),
-        )
-      })
-
-      const identify = Effect.fnUntraced(function* (call: Endpoint.Call) {
-        const given = yield* Parameters.fromPairs(call.parameters)
-        const client = yield* clientOf(given)
-        const resolved = yield* Effect.result(resolve(client, given))
-        const parameters = Result.getOrElse(resolved, () => given)
         const redirectUri = yield* AuthorizationRequest.redirectUriOf(client, parameters, (uri) =>
           acceptsRedirect(client, uri),
         )
@@ -88,6 +78,17 @@ export class AuthorizationEndpoint extends Context.Service<
           mode: yield* modeOf(parameters),
           ...(state === undefined ? {} : { state }),
         }
+
+        return target
+      })
+
+      const identify = Effect.fnUntraced(function* (call: Endpoint.Call) {
+        const given = yield* Parameters.fromPairs(call.parameters)
+        const client = yield* clientOf(given)
+        const steps = yield* resolution.all
+        const resolved = yield* Effect.result(resolveWith(steps, client, given))
+        const parameters = Result.getOrElse(resolved, () => given)
+        const target = yield* targetOf(client, parameters)
 
         return { client, parameters, target, problem: Result.getFailure(resolved) }
       })
@@ -117,6 +118,14 @@ export class AuthorizationEndpoint extends Context.Service<
           types,
           subjectOf: (hint) => Effect.map(idTokens.verifyHint(hint), ({ subject }) => subject),
         })
+      })
+
+      const validate = Effect.fn("AuthorizationEndpoint.validate")(function* (
+        client: Client,
+        parameters: Parameters.Parameters,
+      ) {
+        const target = yield* targetOf(client, parameters)
+        yield* requestFor({ client, parameters, target, problem: Option.none() })
       })
 
       const browserOf = (call: Endpoint.Call) =>
@@ -168,7 +177,7 @@ export class AuthorizationEndpoint extends Context.Service<
         })),
       )
 
-      return AuthorizationEndpoint.of({ authorize })
+      return AuthorizationEndpoint.of({ authorize, validate })
     }),
   )
 }

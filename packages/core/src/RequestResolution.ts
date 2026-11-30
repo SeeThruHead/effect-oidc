@@ -1,13 +1,23 @@
 import { Context, Effect, Layer } from "effect"
 import type { Client } from "./Client.ts"
-import type { InvalidRequestObject, InvalidRequestUri, ServerError } from "./OAuthError.ts"
+import type {
+  InvalidRequest,
+  InvalidRequestObject,
+  InvalidRequestUri,
+  ServerError,
+} from "./OAuthError.ts"
 import type { Parameters } from "./Parameters.ts"
 import * as Registry from "./Registry.ts"
+
+export const PUSHED = "urn:ietf:params:oauth:request_uri:"
 
 export type ResolutionStep = (
   client: Client,
   parameters: Parameters,
-) => Effect.Effect<Parameters, InvalidRequestObject | InvalidRequestUri | ServerError>
+) => Effect.Effect<
+  Parameters,
+  InvalidRequest | InvalidRequestObject | InvalidRequestUri | ServerError
+>
 
 export class RequestResolution extends Context.Service<
   RequestResolution,
@@ -18,3 +28,14 @@ export class RequestResolution extends Context.Service<
     Registry.make<ResolutionStep>("RequestResolution"),
   )
 }
+
+export const resolveWith = (
+  steps: ReadonlyArray<ResolutionStep>,
+  client: Client,
+  parameters: Parameters,
+) =>
+  Effect.reduce(
+    steps,
+    () => parameters,
+    (resolved, step) => step(client, resolved),
+  )

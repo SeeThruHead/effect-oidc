@@ -1,0 +1,8 @@
+entryPoints:
+  any:
+    address: ":8443"
+  verified:
+    address: ":8444"
+providers:
+  file:
+    filename: /etc/traefik/routes.yml

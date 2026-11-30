@@ -1,0 +1,27 @@
+name: effect-oidc-interop
+x-op: &op
+  image: oven/bun:1.4.4
+  working_dir: /repo/apps/interop
+  command: ["bun", "src/main.ts"]
+  volumes: ["../../..:/repo:ro"]
+services:
+  op-any:
+    <<: *op
+    environment: { PORT: "3000", TRUST: AnyCertificate, WORKER_CERTIFICATE: .data/worker.crt }
+    ports: ["127.0.0.1:${DIRECT:-18743}:3000"]
+  op-verified:
+    <<: *op
+    environment: { PORT: "3000", TRUST: VerifiedByProxy, WORKER_CERTIFICATE: .data/worker.crt }
+  caddy:
+    image: caddy:2.10.2
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "../.data:/certificates:ro"]
+    ports: ["127.0.0.1:${CADDY_ANY:-18543}:8443", "127.0.0.1:${CADDY_VERIFIED:-18544}:8444"]
+    depends_on: [op-any, op-verified]
+  traefik:
+    image: traefik:v3
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./routes.yml:/etc/traefik/routes.yml:ro
+      - ../.data:/certificates:ro
+    ports: ["127.0.0.1:${TRAEFIK_ANY:-18643}:8443", "127.0.0.1:${TRAEFIK_VERIFIED:-18644}:8444"]
+    depends_on: [op-any, op-verified]

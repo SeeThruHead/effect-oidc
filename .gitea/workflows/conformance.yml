@@ -5,6 +5,7 @@ on:
     paths:
       - "packages/**"
       - "apps/conformance/**"
+      - "apps/interop/**"
       - "bun.lock"
       - ".gitea/workflows/conformance.yml"
       - "!packages/tests/**"
@@ -17,6 +18,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  proxies:
+    runs-on: sthdev
+    timeout-minutes: 10
+    env:
+      COMPOSE_PROJECT_NAME: effect-oidc-interop-ci
+      CADDY_ANY: "18553"
+      CADDY_VERIFIED: "18554"
+      TRAEFIK_ANY: "18653"
+      TRAEFIK_VERIFIED: "18654"
+      DIRECT: "18753"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: https://github.com/oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Client certificates behind Caddy and Traefik
+        run: bun run proxies
+        working-directory: apps/interop
   suite:
     runs-on: sthdev
     timeout-minutes: 60

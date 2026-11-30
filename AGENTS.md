@@ -34,6 +34,7 @@ An OpenID Connect provider for Effect. Read `docs/design.md` first.
 | `apps/product`                                                                                                                     | the Pocket ID replacement: users, groups, passkeys, audit; uses the packages through their exports only |
 | `apps/docs`                                                                                                                        | builds the documentation site from `docs` and the examples                                              |
 | `apps/examples`                                                                                                                    | one provider served five ways, run by its tests                                                         |
+| `apps/interop`                                                                                                                     | `openid-client`, and client certificates behind Caddy and Traefik                                       |
 | `apps/conformance`                                                                                                                 | the deployment under test and the OpenID Foundation suite runner                                        |
 | `packages/lint`                                                                                                                    | house lint rules and the attribution guard                                                              |
 

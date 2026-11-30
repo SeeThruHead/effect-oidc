@@ -1,0 +1,39 @@
+tls:
+  certificates:
+    - certFile: /certificates/op.crt
+      keyFile: /certificates/op.key
+  options:
+    any:
+      clientAuth:
+        clientAuthType: RequestClientCert
+    verified:
+      clientAuth:
+        clientAuthType: VerifyClientCertIfGiven
+        caFiles: [/certificates/ours.crt]
+http:
+  middlewares:
+    certificate:
+      passTLSClientCert:
+        pem: true
+  routers:
+    any:
+      rule: Host(`op.test`)
+      entryPoints: [any]
+      service: any
+      middlewares: [certificate]
+      tls:
+        options: any@file
+    verified:
+      rule: Host(`verified.test`)
+      entryPoints: [verified]
+      service: verified
+      middlewares: [certificate]
+      tls:
+        options: verified@file
+  services:
+    any:
+      loadBalancer:
+        servers: [{ url: "http://op-any:3000" }]
+    verified:
+      loadBalancer:
+        servers: [{ url: "http://op-verified:3000" }]

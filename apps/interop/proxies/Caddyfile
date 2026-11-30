@@ -1,0 +1,27 @@
+{
+	auto_https off
+	admin off
+}
+
+https://op.test:8443 {
+	tls /certificates/op.crt /certificates/op.key {
+		client_auth {
+			mode request
+		}
+	}
+	reverse_proxy op-any:3000 {
+		header_up X-Forwarded-Tls-Client-Cert {http.request.tls.client.certificate_der_base64}
+	}
+}
+
+https://op.test:8444 {
+	tls /certificates/op.crt /certificates/op.key {
+		client_auth {
+			mode verify_if_given
+			trust_pool file /certificates/ours.crt
+		}
+	}
+	reverse_proxy op-verified:3000 {
+		header_up X-Forwarded-Tls-Client-Cert {http.request.tls.client.certificate_der_base64}
+	}
+}

@@ -81,7 +81,10 @@ runtime provide a `Connector` of your own; with `layerBun` there, calls over TLS
 For client certificates the proxy in front must set its own header on every request, replacing whatever the caller sent,
 and `certificateHeader` in the HTTP options must name it. With `trust: "VerifiedByProxy"` the proxy checks certificates
 against your authority and an app is known by a name in its certificate. With `"AnyCertificate"` the proxy only passes
-them on and an app is known by the certificate itself. One provider offers one of the two.
+them on and an app is known by the certificate itself. One provider offers one of the two. `apps/interop/proxies` has
+Caddy and Traefik set up for both, and tests that a forged header is not believed. Nothing but the proxy may reach the
+provider's own port: there a forged header works. Traefik picks its client certificate options by the TLS host name, so
+each mode needs its own.
 
 ## Adding your own
 

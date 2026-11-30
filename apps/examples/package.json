@@ -1,0 +1,36 @@
+{
+  "name": "@effect-oidc/examples",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs -p tsconfig.json",
+    "lint": "effect-tsgo --tsrs-lint oxlint -c ../../packages/lint/oxlintrc.json src test",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "bun --bun vitest run",
+    "router": "bun src/router/main.ts",
+    "http-api": "bun src/http-api/main.ts",
+    "web": "bun src/web/main.ts"
+  },
+  "dependencies": {
+    "@effect-oidc/core": "workspace:*",
+    "@effect-oidc/grant-authorization-code": "workspace:*",
+    "@effect-oidc/grant-refresh-token": "workspace:*",
+    "@effect-oidc/http": "workspace:*",
+    "@effect-oidc/http-api": "workspace:*",
+    "@effect-oidc/rpc": "workspace:*",
+    "@effect-oidc/ui-default": "workspace:*",
+    "@effect/platform-bun": "4.1.7",
+    "effect": "4.1.7"
+  },
+  "devDependencies": {
+    "@effect-oidc/lint": "workspace:*",
+    "@effect/tsgo": "0.74.1",
+    "@effect/vitest": "4.1.7",
+    "@types/bun": "1.4.3",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

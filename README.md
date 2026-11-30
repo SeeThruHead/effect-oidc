@@ -1,0 +1,14 @@
+# effect-oidc
+
+An OpenID Connect provider (the server) made of Effect layers. Take the parts you need, or run the Docker image.
+
+- The core is protocol rules with no HTTP, no storage and no UI in it. `HttpRouter`, `HttpApi`, RPC and plain
+  `Request` to `Response` are thin packages over it.
+- Runtime dependencies are `effect` and `@effect/*`, and nothing else.
+- Every extension (refresh tokens, revocation, logout, registration, request objects and more) is a layer. Leave the
+  layer out and the feature is absent.
+- The rules about codes and tokens are data the server evaluates; the same data is proved with Z3 for every input, and
+  every interleaving of racing requests in a Lean model is replayed against memory, SQLite and PostgreSQL.
+- The OpenID Foundation's conformance suite runs in CI. Results are in [conformance-results](conformance-results/README.md).
+
+Read [the guide](docs/guide.md) to use it and [the design](docs/design.md) to change it. Nothing is published yet.

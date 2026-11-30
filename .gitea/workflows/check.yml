@@ -27,3 +27,13 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Typecheck, lint, format and tests
         run: bun run check
+  image:
+    runs-on: sthdev
+    needs: check
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Docker image builds and runs
+        run: |
+          docker build -q -f apps/server/Dockerfile -t effect-oidc:ci .
+          docker run --rm effect-oidc:ci wrapping-key

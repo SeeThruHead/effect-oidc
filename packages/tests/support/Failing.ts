@@ -39,7 +39,7 @@ export const records = Layer.effect(
             ? Effect.succeed(false)
             : guard(`remove ${address.table}`, real.remove(address)),
         ),
-      purge: real.purge,
+      purge: (now) => guard("purge", real.purge(now)),
     })
   }),
 ).pipe(Layer.provide(Records.layerMemory))

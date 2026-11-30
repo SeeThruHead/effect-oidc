@@ -69,6 +69,7 @@ export type Endpoint = {
   readonly name: string
   readonly path: string
   readonly methods: ReadonlyArray<Method>
+  readonly crossOrigin?: true
   readonly handle: (call: Call) => Effect.Effect<Answer>
 }
 

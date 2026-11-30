@@ -1,4 +1,15 @@
-import { Context, DateTime, Effect, HashMap, Layer, Option, Ref, Schema } from "effect"
+import {
+  Context,
+  DateTime,
+  Effect,
+  HashMap,
+  Layer,
+  Option,
+  Ref,
+  Schedule,
+  Schema,
+  type Duration,
+} from "effect"
 
 export class RecordsError extends Schema.TaggedError<
   RecordsError,
@@ -27,6 +38,8 @@ const hasExpired = ({ expiresAt }: Row, now: DateTime.Utc): boolean =>
   expiresAt !== undefined && !DateTime.isGreaterThan(expiresAt, now)
 
 const stored = (row: Row): Stored => ({ key: row.key, value: row.value, version: row.version })
+
+const reportPurge = (removed: number) => Effect.annotateCurrentSpan({ "records.removed": removed })
 
 export class Records extends Context.Service<
   Records,
@@ -113,4 +126,19 @@ export class Records extends Context.Service<
       return Records.of({ insert, put, find, tagged, replace, remove, purge })
     }),
   )
+
+  static readonly layerPurge = (every: Duration.Duration) =>
+    Layer.effectDiscard(
+      Effect.gen(function* () {
+        const records = yield* Records
+        const round = DateTime.now.pipe(
+          Effect.flatMap(records.purge),
+          Effect.tap(reportPurge),
+          Effect.withSpan("Records.purge"),
+          Effect.catch((error) => Effect.logError(error)),
+        )
+
+        yield* round.pipe(Effect.repeat(Schedule.spaced(every)), Effect.forkScoped)
+      }),
+    )
 }

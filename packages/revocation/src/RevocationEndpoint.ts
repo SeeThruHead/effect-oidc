@@ -57,6 +57,7 @@ export const layer = Layer.effectDiscard(
         name: "revocation",
         path: PATH,
         methods: ["POST"],
+        crossOrigin: true,
         handle: (call) =>
           Effect.catch(revoke(call), (error) => Effect.succeed(Endpoint.failed("Basic")(error))),
       },

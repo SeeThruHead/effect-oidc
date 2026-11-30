@@ -10,6 +10,7 @@ import { Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, type HttpServerResponse } from "effect/http"
 import * as BrowserCookies from "./BrowserCookies.ts"
 import { HttpOptions } from "./HttpOptions.ts"
+import * as CrossOrigin from "./CrossOrigin.ts"
 import * as Replies from "./Replies.ts"
 
 const PROOF_HEADERS = ["dpop", "client-certificate"] as const
@@ -96,8 +97,9 @@ export const handle = (endpoint: Endpoint, method: Method, options: HttpOptions[
     if (Option.isNone(call)) return Replies.unreadable
 
     const answer = yield* endpoint.handle(call.value)
+    const response = respond(answer, options)
 
-    return respond(answer, options)
+    return endpoint.crossOrigin === true ? CrossOrigin.open(response) : response
   }).pipe(Effect.withSpan(`Endpoint.${endpoint.name}`))
 
 export const layerExcept = (names: ReadonlyArray<string>) =>
@@ -113,6 +115,11 @@ export const layerExcept = (names: ReadonlyArray<string>) =>
         Effect.forEach(endpoint.methods, (method) =>
           router.add(method, Replies.pathOf(endpoint.path), handle(endpoint, method, options)),
         ),
+      )
+      yield* Effect.forEach(
+        installed.filter(({ crossOrigin }) => crossOrigin === true),
+        ({ methods, path }) =>
+          router.add("OPTIONS", Replies.pathOf(path), CrossOrigin.preflight(methods)),
       )
     }),
   )

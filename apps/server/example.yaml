@@ -1,0 +1,27 @@
+issuer: https://id.example.com
+database: sqlite:/data/effect-oidc.db
+
+users:
+  - username: ada
+    password: "run: effect-oidc hash-password"
+    claims:
+      name: Ada Lovelace
+      email: ada@example.com
+      email_verified: true
+
+clients:
+  - client_id: my-app
+    client_secret_file: /config/my-app-secret
+    metadata:
+      client_name: My app
+      redirect_uris:
+        - https://app.example.com/callback
+      grant_types: [authorization_code, refresh_token]
+      post_logout_redirect_uris:
+        - https://app.example.com/
+      backchannel_logout_uri: https://app.example.com/backchannel-logout
+
+features:
+  logout_backchannel: true
+  logout_frontchannel: false
+  registration: false

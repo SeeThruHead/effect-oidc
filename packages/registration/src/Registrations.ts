@@ -1,7 +1,7 @@
 import { ClientDocuments } from "@effect-oidc/client-documents/ClientDocuments"
-import { Client, type Authentication } from "@effect-oidc/core/Client"
+import { Client } from "@effect-oidc/core/Client"
 import { ClientAuthentication } from "@effect-oidc/core/ClientAuthentication"
-import { ClientId, Scope, SecretHash } from "@effect-oidc/core/Ids"
+import { ClientId, SecretHash } from "@effect-oidc/core/Ids"
 import { KeyStore } from "@effect-oidc/core/KeyStore"
 import { InvalidClientMetadata, InvalidRedirectUri } from "@effect-oidc/core/OAuthError"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
@@ -9,7 +9,6 @@ import type { RecordsError } from "@effect-oidc/core/Records"
 import * as Registry from "@effect-oidc/core/Registry"
 import { ResponseTypes, normalized } from "@effect-oidc/core/ResponseType"
 import { Secrets } from "@effect-oidc/core/Secrets"
-import { words } from "@effect-oidc/core/SpaceDelimited"
 import * as Table from "@effect-oidc/core/Table"
 import { GrantTypes } from "@effect-oidc/core/TokenEndpoint"
 import { RedirectUri } from "@effect-oidc/core/Uris"
@@ -25,8 +24,7 @@ import {
   Schema,
 } from "effect"
 import { ClientMetadata, type Registration } from "./ClientMetadata.ts"
-
-const DEFAULT_METHOD = "client_secret_basic"
+import { clientFrom, methodOf, usesSecret } from "./RegisteredClient.ts"
 
 const decodeMetadata = Schema.decodeUnknownEffect(ClientMetadata)
 
@@ -59,19 +57,8 @@ const FETCHED = ["backchannel_logout_uri", "jwks_uri", "request_uris", "sector_i
 const isFetchable = (address: unknown, mayFetch: (url: URL) => boolean): boolean =>
   Predicate.isString(address) && URL.canParse(address) && mayFetch(new URL(address))
 
-const addressName = (redirectUris: ReadonlyArray<RedirectUri>, id: ClientId): string => {
-  const hosts = redirectUris.map((uri) => new URL(uri).host).filter((host) => host !== "")
-
-  return hosts[0] ?? id
-}
-
-const usesSecret = (method: string): boolean => method.startsWith("client_secret_")
-
 const isWithin = (asked: ReadonlyArray<string>, offered: ReadonlyArray<string>): boolean =>
   asked.every((name) => offered.includes(name))
-
-const methodOf = (metadata: ClientMetadata): string =>
-  metadata.token_endpoint_auth_method ?? DEFAULT_METHOD
 
 const keysAreClear = (metadata: ClientMetadata): boolean => {
   const given = [metadata.jwks, metadata.jwks_uri].filter((each) => each !== undefined).length
@@ -167,43 +154,6 @@ export class Registrations extends Context.Service<
           return registration
         })
 
-        const scopesFor = (metadata: ClientMetadata): ReadonlyArray<Scope> => {
-          const asked = words(metadata.scope ?? "")
-
-          return asked.length === 0
-            ? config.scopeNames
-            : config.scopeNames.filter((scope) => asked.includes(scope))
-        }
-
-        const clientFor = (
-          id: ClientId,
-          { given, known, redirectUris }: Registration,
-          secretHashes: ReadonlyArray<SecretHash>,
-        ): Client => {
-          const method = methodOf(known)
-          const application = known.application_type === "native" ? "Native" : "Web"
-          const authenticated: Authentication =
-            method === "none"
-              ? { _tag: "Public" }
-              : { _tag: "Confidential", method, secrets: secretHashes }
-          const mayWaive = authenticated._tag === "Confidential" && application === "Web"
-
-          return Client.make({
-            id,
-            name: known.client_name ?? addressName(redirectUris, id),
-            application,
-            authentication: authenticated,
-            redirectUris,
-            grantTypes: known.grant_types ?? ["authorization_code"],
-            responseTypes: known.response_types ?? ["code"],
-            scopes: scopesFor(known),
-            consent: "Required",
-            pkce: mayWaive ? options.pkce : "Required",
-            idTokenAlgorithm: known.id_token_signed_response_alg ?? "RS256",
-            metadata: given,
-          })
-        }
-
         const issue = Effect.fnUntraced(function* (
           id: ClientId,
           issuedAt: DateTime.Utc,
@@ -220,7 +170,17 @@ export class Registrations extends Context.Service<
             metadata: wanted.given,
           }
 
-          yield* clients.put(id, clientFor(id, wanted, usesSecret(method) ? [secretHash] : []), {})
+          yield* clients.put(
+            id,
+            clientFrom({
+              id,
+              registration: wanted,
+              secrets: usesSecret(method) ? [secretHash] : [],
+              scopes: config.scopeNames,
+              pkce: options.pkce,
+            }),
+            {},
+          )
           yield* registrations.put(id, registered, {})
 
           return {

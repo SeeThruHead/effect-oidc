@@ -66,12 +66,14 @@ export class Discovery extends Context.Service<
         name: "discovery",
         path: PATH,
         methods: ["GET"],
+        crossOrigin: true,
         handle: () => Effect.map(document, Endpoint.published),
       })
       yield* Endpoint.install({
         name: "jwks",
         path: JWKS_PATH,
         methods: ["GET"],
+        crossOrigin: true,
         handle: () => Effect.map(keySet, Endpoint.published),
       })
 

@@ -2,22 +2,25 @@
 
 An OpenID Connect provider for Effect. Read `docs/design.md` first.
 
-| Path                                                                                                      | What                                                             |
-| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `packages/core`                                                                                           | protocol rules, transport and storage free                       |
-| `packages/grant-*`                                                                                        | one grant type each                                              |
-| `packages/introspection`, `packages/revocation`                                                           | RFC 7662 and RFC 7009                                            |
-| `packages/logout*`, `packages/session-management`                                                         | single logout, each channel opt-in                               |
-| `packages/registration`, `client-documents`, `client-assertion`, `request-object`, `pairwise`, `implicit` | dynamic clients and what they may ask for, each opt-in           |
-| `packages/keys-rotating`                                                                                  | signing keys that rotate, wrapped at rest                        |
-| `packages/store-sql`                                                                                      | the record store on any `effect/sql` client                      |
-| `packages/rpc`                                                                                            | RPC groups for endpoints, sessions, clients and keys             |
-| `packages/http`                                                                                           | `HttpRouter` routes for whatever endpoints are installed         |
-| `packages/ui-default`                                                                                     | sign-in and consent pages                                        |
-| `packages/tests`                                                                                          | the tests of every shipped package, at 100%                      |
-| `packages/proofs`                                                                                         | the Z3 proofs of the lifecycle rules                             |
-| `apps/conformance`                                                                                        | the deployment under test and the OpenID Foundation suite runner |
-| `packages/lint`                                                                                           | house lint rules and the attribution guard                       |
+| Path                                                                                                      | What                                                                |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `packages/core`                                                                                           | protocol rules, transport and storage free                          |
+| `packages/grant-*`                                                                                        | one grant type each                                                 |
+| `packages/introspection`, `packages/revocation`                                                           | RFC 7662 and RFC 7009                                               |
+| `packages/logout*`, `packages/session-management`                                                         | single logout, each channel opt-in                                  |
+| `packages/registration`, `client-documents`, `client-assertion`, `request-object`, `pairwise`, `implicit` | dynamic clients and what they may ask for, each opt-in              |
+| `packages/keys-rotating`                                                                                  | signing keys that rotate, wrapped at rest                           |
+| `packages/store-sql`                                                                                      | the record store on any `effect/sql` client                         |
+| `packages/rpc`                                                                                            | RPC groups for endpoints, sessions, clients and keys                |
+| `packages/http-api`                                                                                       | the core endpoints as an `HttpApi`                                  |
+| `packages/http`                                                                                           | `HttpRouter` routes for whatever endpoints are installed            |
+| `packages/ui-default`                                                                                     | sign-in and consent pages                                           |
+| `packages/tests`                                                                                          | the tests of every shipped package, at 100%                         |
+| `packages/proofs`                                                                                         | the Z3 proofs of the lifecycle rules                                |
+| `apps/server`                                                                                             | the plain Docker image: a YAML file, SQL storage, the default pages |
+| `apps/examples`                                                                                           | one provider served five ways, run by its tests                     |
+| `apps/conformance`                                                                                        | the deployment under test and the OpenID Foundation suite runner    |
+| `packages/lint`                                                                                           | house lint rules and the attribution guard                          |
 
 ## Commands
 
@@ -35,4 +38,5 @@ at a time.
 - `packages/core/src` imports nothing from `effect/http`, `effect/http-api`, `effect/rpc` or `effect/sql` (lint).
 - No comments, loops, mutation, casts, `interface`, nested `if` (lint).
 - A lifecycle rule is a clause in `core/Rule` form, never an `if` in a handler, so the proofs cover it.
+- `specs/races` is the Lean model of racing requests; change it, run `check.sh`, commit the exports.
 - Coverage is 100% and every test asserts behaviour.

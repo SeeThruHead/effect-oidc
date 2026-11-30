@@ -88,6 +88,7 @@ export class TokenEndpoint extends Context.Service<
           name: "token",
           path: PATH,
           methods: ["POST"],
+          crossOrigin: true,
           handle: (call) =>
             presentedBy(call).pipe(
               Effect.flatMap(token),

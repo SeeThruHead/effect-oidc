@@ -1,7 +1,9 @@
 import { ClientRegistry } from "@effect-oidc/core/ClientRegistry"
 import { ClientId } from "@effect-oidc/core/Ids"
+import { Records } from "@effect-oidc/core/Records"
 import { assert, describe, layer } from "@effect/vitest"
-import { Effect, Layer, Ref } from "effect"
+import { DateTime, Duration, Effect, Layer, Option, Ref } from "effect"
+import { TestClock } from "effect/testing"
 import { layer as siteLayer, visitor } from "../support/Browser.ts"
 import * as Failing from "../support/Failing.ts"
 import {
@@ -33,6 +35,29 @@ const Site = Layer.unwrap(
     })
   }),
 ).pipe(Layer.provideMerge(Failing.Faults.layer))
+
+const Purged = Records.layerPurge(Duration.hours(1)).pipe(
+  Layer.provideMerge(Failing.records),
+  Layer.provideMerge(Failing.Faults.layer),
+)
+
+layer(Purged)("purging", (it) => {
+  it.effect("removes what ran out every hour, and goes on after a failure", () =>
+    Effect.gen(function* () {
+      const records = yield* Records
+      const address = { table: "things", key: "a" }
+      const expiresAt = DateTime.add(yield* DateTime.now, { minutes: 30 })
+      yield* records.insert({ ...address, value: 1, tags: [], expiresAt })
+      yield* during("purge", TestClock.adjust("1 hour"))
+      const afterFailure = yield* records.find(address)
+      yield* TestClock.adjust("1 hour")
+      const afterward = yield* records.find(address)
+
+      assert.isTrue(Option.isSome(afterFailure))
+      assert.isTrue(Option.isNone(afterward))
+    }),
+  )
+})
 
 layer(Site)("when something behind the provider is down", (it) => {
   describe("authorization", () => {

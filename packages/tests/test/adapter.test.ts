@@ -55,6 +55,23 @@ layer(Installed)("an endpoint installed by an extension", (it) => {
     }),
   )
 
+  it.effect("is closed to other origins unless it says so", () =>
+    Effect.gen(function* () {
+      const ada = yield* visitor
+      const token = yield* ada.post("/token", {})
+      const preflight = yield* ada.send("/userinfo", { method: "OPTIONS" })
+      const quiet = yield* ada.post("/quiet", {})
+      const authorize = yield* ada.get("/authorize")
+
+      assert.strictEqual(token.headers.get("access-control-allow-origin"), "*")
+      assert.strictEqual(preflight.status, 204)
+      assert.strictEqual(preflight.headers.get("access-control-allow-methods"), "GET, POST")
+      assert.isNull(quiet.headers.get("access-control-allow-origin"))
+      assert.isNull(authorize.headers.get("access-control-allow-origin"))
+      assert.isNull(preflight.headers.get("access-control-allow-credentials"))
+    }),
+  )
+
   it.effect("can end the browser's session", () =>
     Effect.gen(function* () {
       const ada = yield* visitor

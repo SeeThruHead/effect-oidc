@@ -125,6 +125,7 @@ export class UserInfoEndpoint extends Context.Service<
           name: "userinfo",
           path: PATH,
           methods: ["GET", "POST"],
+          crossOrigin: true,
           handle: (call) =>
             bearerToken(call).pipe(
               Effect.flatMap(userInfo),

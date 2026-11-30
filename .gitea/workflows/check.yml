@@ -56,3 +56,14 @@ jobs:
         run: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 bun install --frozen-lockfile
       - name: The product in a real browser with a virtual authenticator
         run: cd apps/product && bun run test:e2e
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: sthdev
+    needs: [image, product]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the product's image, tagged by commit
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: bash apps/product/publish.sh

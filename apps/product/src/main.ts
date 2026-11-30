@@ -54,7 +54,7 @@ const importFrom = Command.make(
   Command.withDescription("Move people, groups, passkeys and apps over from Pocket ID"),
   Command.provide(({ file }) =>
     Layer.merge(PocketIdDatabase.layer(file), Server.layerFoundation).pipe(
-      Layer.provide(Settings.layer),
+      Layer.provideMerge(Settings.layer),
     ),
   ),
 )

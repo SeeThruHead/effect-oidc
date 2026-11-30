@@ -8,8 +8,11 @@ import { BunCrypto, BunServices } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
 import { mayUse } from "../src/access/ClientAccess.ts"
+import { ApiKeys } from "../src/account/ApiKeys.ts"
+import { AuditLog, fromInside } from "../src/audit/AuditLog.ts"
 import { Clients } from "../src/clients/Clients.ts"
 import { importPocketId } from "../src/pocketid/PocketIdImport.ts"
+import { Username } from "../src/users/User.ts"
 import { Users } from "../src/users/Users.ts"
 import * as Pocket from "./PocketIdFixture.ts"
 import * as Product from "./Product.ts"
@@ -34,6 +37,69 @@ const isLetIn = Effect.fnUntraced(function* (
       : { authorization: Option.none(), parameters: posted }
 
   return yield* Effect.isSuccess(authentication.authenticate({ ...presented, proofs: {} }))
+})
+
+const onto = (adminName: string) =>
+  Pocket.layer.pipe(
+    Layer.provide(BunServices.layer),
+    Layer.provide(BunCrypto.layer),
+    Layer.provideMerge(Product.layerWith({ OIDC_ADMIN: adminName })),
+  )
+
+const adaByName = Effect.gen(function* () {
+  const users = yield* Users
+  const found = yield* users.named(Username.make("ada"))
+
+  return Option.getOrThrow(found)
+})
+
+layer(onto("ada"))("an admin from the first start, with a moved admin's name,", (it) => {
+  it.effect("makes room while nobody has used it, and its token stops", () =>
+    Effect.gen(function* () {
+      const keys = yield* ApiKeys
+      const before = yield* adaByName
+      const imported = yield* importPocketId()
+      const after = yield* adaByName
+      const left = yield* keys.ofAccount(before.id)
+
+      assert.notStrictEqual(before.id, Pocket.ids.ada)
+      assert.strictEqual(after.id, Pocket.ids.ada)
+      assert.deepInclude(imported, { users: 2, passkeys: 2 })
+      assert.deepStrictEqual(left, [])
+    }),
+  )
+})
+
+layer(onto("ada"))("an admin from the first start that was used", (it) => {
+  it.effect("stays", () =>
+    Effect.gen(function* () {
+      const audit = yield* AuditLog
+      const before = yield* adaByName
+      yield* audit.append({ _tag: "LinkUsed", purpose: "setup" }, before.id, fromInside)
+      const imported = yield* importPocketId()
+      const after = yield* adaByName
+
+      assert.strictEqual(after.id, before.id)
+      assert.strictEqual(imported.users, 1)
+      assert.include(
+        imported.notes,
+        "person Ada was not moved: this username belongs to someone else",
+      )
+    }),
+  )
+})
+
+layer(onto("grace"))("an admin from the first start, with another person's name,", (it) => {
+  it.effect("stays, so someone who is no admin cannot take it over", () =>
+    Effect.gen(function* () {
+      const imported = yield* importPocketId()
+
+      assert.include(
+        imported.notes,
+        "person grace was not moved: this username belongs to someone else",
+      )
+    }),
+  )
 })
 
 layer(Moved)("moving from Pocket ID", (it) => {

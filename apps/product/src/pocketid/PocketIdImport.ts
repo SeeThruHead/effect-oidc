@@ -5,9 +5,12 @@ import { CredentialId } from "@effect-oidc/webauthn/Ids"
 import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
 import { Array, DateTime, Effect, HashMap, Option, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
+import { ApiKeys } from "../account/ApiKeys.ts"
+import { Settings } from "../app/Settings.ts"
+import { AuditLog } from "../audit/AuditLog.ts"
 import { Clients } from "../clients/Clients.ts"
 import { GroupName, Groups, type Group } from "../groups/Groups.ts"
-import type { GroupId } from "../users/User.ts"
+import type { GroupId, Profile, User, Username } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
 import {
   PocketIdDatabase,
@@ -55,10 +58,15 @@ const refusedGroup = ({ name }: PocketGroup): GroupStep => ({
   pair: Option.none(),
 })
 
+const isWorkingAdmin = ({ admin, disabled }: Profile): boolean => admin && !disabled
+
 const namedClient = ({ id, name }: PocketClient): string => `app ${name ?? id}`
 
 export const importPocketId = Effect.fn("PocketId.import")(function* () {
+  const { adminName } = yield* Settings
   const database = yield* PocketIdDatabase
+  const apiKeys = yield* ApiKeys
+  const audit = yield* AuditLog
   const clients = yield* Clients
   const groups = yield* Groups
   const passkeys = yield* Passkeys
@@ -80,6 +88,23 @@ export const importPocketId = Effect.fn("PocketId.import")(function* () {
     return groupStep(from, made, moved())
   })
 
+  const isUntouched = Effect.fnUntraced(function* (holder: User) {
+    const entries = yield* audit.ofAccount(holder.id)
+    const own = yield* passkeys.ofAccount(holder.id)
+
+    return entries.length === 0 && own.length === 0
+  })
+
+  const makeRoomFor = Effect.fnUntraced(function* (username: Username) {
+    if (username !== adminName) return
+    const holder = yield* users.named(username)
+    if (Option.isNone(holder)) return
+    if (!(yield* isUntouched(holder.value))) return
+
+    yield* apiKeys.removeAll(holder.value.id)
+    yield* users.remove(holder.value.id)
+  })
+
   const moveUser = Effect.fnUntraced(
     function* (user: PocketUser, known: Mapping.KnownGroups) {
       const id = yield* decodeAccount(user.id)
@@ -87,6 +112,7 @@ export const importPocketId = Effect.fn("PocketId.import")(function* () {
       if (Option.isSome(present)) return left(`person ${user.username} was already here`)
 
       const profile = yield* Mapping.profileFor(contents, user, known)
+      if (isWorkingAdmin(profile)) yield* makeRoomFor(profile.username)
       yield* users.create(profile, id)
 
       return moved(

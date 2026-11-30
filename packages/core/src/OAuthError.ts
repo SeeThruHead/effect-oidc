@@ -91,7 +91,31 @@ export class InsufficientScope extends Schema.TaggedError<InsufficientScope, Uni
   fields,
 ) {}
 
+export class InvalidRequestObject extends Schema.TaggedError<InvalidRequestObject, Unique>()(
+  "InvalidRequestObject",
+  fields,
+) {}
+
+export class InvalidRequestUri extends Schema.TaggedError<InvalidRequestUri, Unique>()(
+  "InvalidRequestUri",
+  fields,
+) {}
+
+export class InvalidRedirectUri extends Schema.TaggedError<InvalidRedirectUri, Unique>()(
+  "InvalidRedirectUri",
+  fields,
+) {}
+
+export class InvalidClientMetadata extends Schema.TaggedError<InvalidClientMetadata, Unique>()(
+  "InvalidClientMetadata",
+  fields,
+) {}
+
 export const OAuthError = Schema.Union([
+  InvalidRequestObject,
+  InvalidRequestUri,
+  InvalidRedirectUri,
+  InvalidClientMetadata,
   InvalidRequest,
   InvalidClient,
   InvalidGrant,
@@ -124,6 +148,10 @@ type Registered = { readonly code: string; readonly standing: Standing }
 
 const registered: { readonly [Tag in OAuthError["_tag"]]: Registered } = {
   InvalidRequest: { code: "invalid_request", standing: "BadRequest" },
+  InvalidRequestObject: { code: "invalid_request_object", standing: "BadRequest" },
+  InvalidRequestUri: { code: "invalid_request_uri", standing: "BadRequest" },
+  InvalidRedirectUri: { code: "invalid_redirect_uri", standing: "BadRequest" },
+  InvalidClientMetadata: { code: "invalid_client_metadata", standing: "BadRequest" },
   InvalidClient: { code: "invalid_client", standing: "Unauthenticated" },
   InvalidGrant: { code: "invalid_grant", standing: "BadRequest" },
   UnauthorizedClient: { code: "unauthorized_client", standing: "BadRequest" },

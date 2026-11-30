@@ -1,10 +1,17 @@
 import { defineConfig } from "vitest/config"
 
 const shipped = [
+  "client-assertion",
+  "client-documents",
   "core",
   "grant-authorization-code",
   "grant-refresh-token",
   "http",
+  "keys-rotating",
+  "pairwise",
+  "registration",
+  "request-object",
+  "implicit",
   "introspection",
   "logout",
   "logout-backchannel",

@@ -25,6 +25,23 @@ export class ClientRegistry extends Context.Service<
     )
   }
 
+  static readonly layerStaticAndRecords = (clients: ReadonlyArray<Client>) =>
+    Layer.effect(
+      ClientRegistry,
+      Effect.gen(function* () {
+        const table = yield* Table.make("clients", Client)
+        const known = HashMap.fromIterable(clients.map((client) => [client.id, client] as const))
+
+        const find = Effect.fn("ClientRegistry.find")(function* (id: ClientId) {
+          const fixed = HashMap.get(known, id)
+
+          return Option.isSome(fixed) ? fixed : yield* asRegistryError(table.find(id))
+        })
+
+        return ClientRegistry.of({ find })
+      }),
+    )
+
   static readonly layerRecords = Layer.effect(
     ClientRegistry,
     Effect.gen(function* () {

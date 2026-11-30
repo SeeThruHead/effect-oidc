@@ -1,0 +1,121 @@
+{
+  "plan": "oidcc-dynamic-certification-test-plan",
+  "suite": "release-v5.3.5",
+  "modules": [
+    {
+      "module": "oidcc-idtoken-rs256",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-idtoken-unsigned",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-userinfo-rs256",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-redirect-uri-in-authorization-request",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-redirect-uri-query-OK",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-redirect-uri-query-mismatch",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-redirect-uri-query-added",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-redirect-uri-regfrag",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-discovery-endpoint-verification",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-server",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-registration-logo-uri",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-registration-policy-uri",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-registration-tos-uri",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-registration-jwks-uri",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-registration-sector-uri",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-registration-sector-bad",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-server-rotate-keys",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-refresh-token-rp-key-rotation",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-request-uri-unsigned",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-request-uri-signed-rs256",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-object-with-redirect-uri",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-refresh-token",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-client-assertion-with-iss-aud-succeeds",
+      "result": "PASSED",
+      "findings": []
+    }
+  ]
+}

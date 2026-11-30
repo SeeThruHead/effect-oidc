@@ -23,6 +23,7 @@ jobs:
     env:
       COMPOSE_PROJECT_NAME: effect-oidc-conformance-ci
       SUITE_PORT: "18444"
+      OP_PORT: "19444"
     defaults:
       run:
         working-directory: apps/conformance
@@ -42,11 +43,13 @@ jobs:
       - name: RP-initiated logout
         run: bun run suite rp-initiated-logout
       - name: Back-channel logout
-        run: LOGOUT_CHANNELS=backchannel bun run suite:up && bun run suite backchannel-rp-initiated-logout
+        run: FEATURES=backchannel bun run suite:up && bun run suite backchannel-rp-initiated-logout
       - name: Front-channel logout
-        run: LOGOUT_CHANNELS=frontchannel bun run suite:up && bun run suite frontchannel-rp-initiated-logout
+        run: FEATURES=frontchannel bun run suite:up && bun run suite frontchannel-rp-initiated-logout
       - name: Session management
-        run: LOGOUT_CHANNELS=session bun run suite:up && bun run suite session-management
+        run: FEATURES=session bun run suite:up && bun run suite session-management
+      - name: Dynamic OP
+        run: FEATURES=dynamic bun run suite:up && bun run suite dynamic
       - name: Stop
         if: always()
         run: bun run suite:down

@@ -133,11 +133,11 @@ layer(siteLayer())("authorization", (it) => {
   describe("a request that is wrong", () => {
     it.effect.each([
       ["no response type", { response_type: undefined }, "invalid_request"],
-      ["an implicit response type", { response_type: "id_token" }, "unsupported_response_type"],
+      ["an unknown response type", { response_type: "magic" }, "unsupported_response_type"],
       ["a client without the response type", { client_id: "limited" }, "unauthorized_client"],
       ["an unknown response mode", { response_mode: "smoke" }, "invalid_request"],
-      ["a request object", { request: "a.b.c" }, "request_not_supported"],
-      ["a request URI", { request_uri: "urn:x" }, "request_uri_not_supported"],
+      ["a request object", { request: "a.b.c" }, "invalid_request_object"],
+      ["a request URI", { request_uri: "urn:x" }, "invalid_request_uri"],
       ["a registration", { registration: "{}" }, "registration_not_supported"],
       ["an unknown prompt", { prompt: "dance" }, "invalid_request"],
       ["prompt=none with another prompt", { prompt: "none login" }, "invalid_request"],

@@ -2,10 +2,10 @@ import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effe
 import { Digest, Signature } from "effect/crypto"
 import { Jws, Jwks } from "effect/jose"
 import { AccountProvider } from "./AccountProvider.ts"
-import { type ClaimSet, pick, requestedClaims } from "./Claims.ts"
+import { type ClaimSet, pick, requestedClaims, scopeClaims } from "./Claims.ts"
 import type { Client } from "./Client.ts"
 import type { Grant } from "./Grant.ts"
-import { ClientId, SessionId, Subject, type AccessToken } from "./Ids.ts"
+import { ClientId, SessionId, Subject, type AccessToken, type AuthorizationCode } from "./Ids.ts"
 import { KeyStore } from "./KeyStore.ts"
 import { InvalidRequest } from "./OAuthError.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
@@ -64,7 +64,8 @@ export class IdTokens extends Context.Service<
     readonly sign: (options: {
       readonly client: Client
       readonly grant: Grant
-      readonly accessToken: AccessToken
+      readonly accessToken?: AccessToken
+      readonly code?: AuthorizationCode
     }) => Effect.Effect<string, AccountGone | IdTokenUnavailable>
     readonly verifyHint: (hint: string) => Effect.Effect<VerifiedHint, InvalidRequest>
   }
@@ -72,7 +73,7 @@ export class IdTokens extends Context.Service<
   static readonly layer = Layer.effect(
     IdTokens,
     Effect.gen(function* () {
-      const { issuer, lifetimes } = yield* ProviderConfig
+      const { issuer, lifetimes, scopes } = yield* ProviderConfig
       const keys = yield* KeyStore
       const secrets = yield* Secrets
       const accounts = yield* AccountProvider
@@ -80,11 +81,15 @@ export class IdTokens extends Context.Service<
       const signer = yield* TokenSigner
       const signature = yield* Signature.Signature
 
+      const hashOf = (digest: Digest.Algorithm, text: string | undefined) =>
+        text === undefined ? Effect.undefined : secrets.halfHash(digest, text)
+
       const sign = Effect.fn("IdTokens.sign")(
         function* (options: {
           readonly client: Client
           readonly grant: Grant
-          readonly accessToken: AccessToken
+          readonly accessToken?: AccessToken
+          readonly code?: AuthorizationCode
         }) {
           const { client, grant } = options
           const account = yield* accounts.find(grant.signIn.account)
@@ -93,17 +98,24 @@ export class IdTokens extends Context.Service<
           const now = yield* DateTime.now
           const issuedAt = seconds(now)
           const subject = yield* subjects.of(client, grant.signIn.account)
-          const accessTokenHash = yield* secrets.halfHash(
-            digestOf(client.idTokenAlgorithm),
-            options.accessToken,
-          )
+          const digest = digestOf(client.idTokenAlgorithm)
+          const hashes = {
+            at_hash: yield* hashOf(digest, options.accessToken),
+            c_hash: yield* hashOf(digest, options.code),
+          }
+          const alone = options.accessToken === undefined && options.code === undefined
+          const names = [
+            ...requestedClaims(grant.claims, "id_token"),
+            ...(alone ? scopeClaims(grant.scopes, scopes) : []),
+          ]
           const claims = {
-            ...pick(account.value.claims, requestedClaims(grant.claims, "id_token")),
+            ...pick(account.value.claims, names),
             ...defined({
               nonce: grant.generation === 0 ? grant.nonce : undefined,
               acr: grant.signIn.acr,
               amr: grant.signIn.amr,
               sid: grant.session,
+              ...hashes,
             }),
             iss: issuer,
             sub: subject,
@@ -111,7 +123,6 @@ export class IdTokens extends Context.Service<
             iat: issuedAt,
             exp: issuedAt + Duration.toSeconds(lifetimes.idToken),
             auth_time: seconds(grant.signIn.at),
-            at_hash: accessTokenHash,
           }
 
           return yield* signer.sign({

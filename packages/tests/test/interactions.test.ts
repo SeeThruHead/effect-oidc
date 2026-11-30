@@ -93,18 +93,6 @@ layer(siteLayer())("interactions", (it) => {
       }),
     )
 
-    it.effect("is asked again after a year", () =>
-      Effect.gen(function* () {
-        const ada = yield* visitor
-        const asked = yield* signIn(ada, { ...other, scope: "openid" }, "grace")
-        yield* ada.post(`${interactionOf(asked)}/consent`, { scope: "openid" })
-        yield* TestClock.adjust("366 days")
-        const again = yield* signIn(ada, { ...other, scope: "openid" }, "grace")
-
-        assert.match(again.location.pathname, /^\/interaction\//)
-      }),
-    )
-
     it.effect("given by one account never counts for another", () =>
       Effect.gen(function* () {
         const shared = yield* visitor

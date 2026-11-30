@@ -69,26 +69,19 @@ const kept = (
     return isExpired(cookie) ? Record.remove(all, name) : { ...all, [name]: value }
   })
 
+type Routes = Layer.Layer<never, never, HttpRouter.HttpRouter>
+
+type AllFeatures = Layer.Success<ReturnType<typeof Provider.layer>>
+
+type BareFeatures = Layer.Success<ReturnType<typeof Provider.layerBare>>
+
 export class Site extends Context.Service<Site, { readonly visitor: Effect.Effect<Visitor> }>()(
   "@effect-oidc/tests/Site",
 ) {
-  static readonly layerWith = (settings: { readonly stateCookie: boolean }) =>
+  static readonly serving = (routes: Routes) =>
     Layer.effect(
       Site,
       Effect.gen(function* () {
-        const context = yield* Effect.context<
-          Layer.Success<ReturnType<typeof Provider.layer>> | Pages
-        >()
-        const routes = Layer.mergeAll(
-          HttpEndpoints.layer,
-          InteractionRoutes.layer,
-          LogoutRoutes.layer,
-          SessionManagement.layer,
-        ).pipe(
-          Layer.provide(InteractionRoutes.layerOptions(settings)),
-          Layer.provide(TestAuthenticator),
-          Layer.provide(Layer.succeedContext(context)),
-        )
         const app = yield* HttpRouter.toHttpEffect(routes)
 
         const visitor = Effect.gen(function* () {
@@ -141,9 +134,39 @@ export class Site extends Context.Service<Site, { readonly visitor: Effect.Effec
 
         return Site.of({ visitor })
       }),
+    )
+
+  static readonly layerWith = (settings: { readonly stateCookie: boolean }) =>
+    Layer.unwrap(
+      Effect.map(Effect.context<AllFeatures | Pages>(), (context) =>
+        Site.serving(
+          Layer.mergeAll(
+            HttpEndpoints.layer,
+            InteractionRoutes.layer,
+            LogoutRoutes.layer,
+            SessionManagement.layer,
+          ).pipe(
+            Layer.provide(InteractionRoutes.layerOptions(settings)),
+            Layer.provide(TestAuthenticator),
+            Layer.provide(Layer.succeedContext(context)),
+          ),
+        ),
+      ),
     ).pipe(Layer.provide(Pages.layer))
 
   static readonly layer = Site.layerWith({ stateCookie: true })
+
+  static readonly layerBare = Layer.unwrap(
+    Effect.map(Effect.context<BareFeatures | Pages>(), (context) =>
+      Site.serving(
+        Layer.mergeAll(HttpEndpoints.layer, InteractionRoutes.layer).pipe(
+          Layer.provide(InteractionRoutes.layerOptions({ stateCookie: false })),
+          Layer.provide(TestAuthenticator),
+          Layer.provide(Layer.succeedContext(context)),
+        ),
+      ),
+    ),
+  ).pipe(Layer.provide(Pages.layer))
 }
 
 export const visitor = Effect.flatMap(Site, (site) => site.visitor)

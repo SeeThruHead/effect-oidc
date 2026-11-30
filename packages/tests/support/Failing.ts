@@ -24,6 +24,7 @@ export const records = Layer.effect(
 
     return Records.of({
       insert: (record) => guard(`insert ${record.table}`, real.insert(record)),
+      put: (record) => guard(`insert ${record.table}`, real.put(record)),
       find: (address) => guard(`find ${address.table}`, real.find(address)),
       tagged: (table, tag) => guard(`tagged ${table}`, real.tagged(table, tag)),
       replace: (address, expected, value) =>
@@ -43,7 +44,7 @@ export const records = Layer.effect(
   }),
 ).pipe(Layer.provide(Records.layerMemory))
 
-export const clients = (real: Layer.Layer<ClientRegistry>) =>
+export const clients = (real: Layer.Layer<ClientRegistry, never, Records>) =>
   Layer.effect(
     ClientRegistry,
     Effect.gen(function* () {

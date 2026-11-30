@@ -1,0 +1,78 @@
+import type { Client } from "@effect-oidc/core/Client"
+import { WebUrl } from "@effect-oidc/core/Uris"
+import { Cache, Context, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Jwks } from "effect/jose"
+import { ClientDocuments, type DocumentUnavailable } from "./ClientDocuments.ts"
+
+const FRESH = Duration.minutes(5)
+
+const CAPACITY = 1000
+
+export class NoClientKeys extends Schema.TaggedError<
+  NoClientKeys,
+  { readonly brand: unique symbol }
+>()("NoClientKeys", {}) {}
+
+const Settings = Schema.Struct({
+  jwks: Schema.optionalKey(Jwks.KeySet),
+  jwks_uri: Schema.optionalKey(WebUrl),
+})
+
+const decodeSettings = Schema.decodeUnknownOption(Settings)
+
+const decodeKeySet = Schema.decodeEffect(Schema.fromJsonString(Jwks.KeySet))
+
+const holds = (keySet: Jwks.KeySet, kid: string | undefined): boolean =>
+  kid === undefined || keySet.keys.some((key) => key.kid === kid)
+
+export class ClientKeys extends Context.Service<
+  ClientKeys,
+  {
+    readonly of: (
+      client: Client,
+      kid: string | undefined,
+    ) => Effect.Effect<Jwks.Jwks["Service"], DocumentUnavailable | NoClientKeys>
+  }
+>()("@effect-oidc/client-documents/ClientKeys") {
+  static readonly layer = Layer.effect(
+    ClientKeys,
+    Effect.gen(function* () {
+      const documents = yield* ClientDocuments
+      const cache = yield* Cache.make({
+        capacity: CAPACITY,
+        timeToLive: FRESH,
+        lookup: (url: WebUrl) =>
+          documents.text(url).pipe(
+            Effect.flatMap(decodeKeySet),
+            Effect.catchTag("SchemaError", () => Effect.fail(new NoClientKeys())),
+          ),
+      })
+
+      const remote = Effect.fnUntraced(function* (url: WebUrl, kid: string | undefined) {
+        const known = yield* Cache.get(cache, url)
+        if (holds(known, kid)) return known
+
+        return yield* Cache.refresh(cache, url)
+      })
+
+      const keySetOf = Effect.fnUntraced(function* (client: Client, kid: string | undefined) {
+        const settings = decodeSettings(client.metadata)
+        if (Option.isNone(settings)) return yield* new NoClientKeys()
+
+        const { jwks, jwks_uri } = settings.value
+        if (jwks !== undefined) return jwks
+        if (jwks_uri !== undefined) return yield* remote(jwks_uri, kid)
+
+        return yield* new NoClientKeys()
+      })
+
+      const of = Effect.fn("ClientKeys.of")(function* (client: Client, kid: string | undefined) {
+        const keySet = yield* keySetOf(client, kid)
+
+        return yield* Jwks.makeLocal(keySet)
+      })
+
+      return ClientKeys.of({ of })
+    }),
+  )
+}

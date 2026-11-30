@@ -1,6 +1,14 @@
+import * as ClientAssertion from "@effect-oidc/client-assertion/ClientAssertion"
+import { ClientDocuments } from "@effect-oidc/client-documents/ClientDocuments"
+import { ClientKeys } from "@effect-oidc/client-documents/ClientKeys"
+import * as Implicit from "@effect-oidc/implicit/Implicit"
+import { RotatingKeys } from "@effect-oidc/keys-rotating/RotatingKeys"
+import * as Pairwise from "@effect-oidc/pairwise/Pairwise"
+import * as RegistrationEndpoint from "@effect-oidc/registration/RegistrationEndpoint"
+import { Registrations } from "@effect-oidc/registration/Registrations"
+import * as RequestObject from "@effect-oidc/request-object/RequestObject"
 import { AccountProvider } from "@effect-oidc/core/AccountProvider"
 import { ClientRegistry } from "@effect-oidc/core/ClientRegistry"
-import { KeyStore } from "@effect-oidc/core/KeyStore"
 import * as Provider from "@effect-oidc/core/Provider"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
 import { Records } from "@effect-oidc/core/Records"
@@ -22,8 +30,9 @@ import * as InteractionRoutes from "@effect-oidc/ui-default/InteractionRoutes"
 import * as LogoutRoutes from "@effect-oidc/ui-default/LogoutRoutes"
 import { Pages } from "@effect-oidc/ui-default/Pages"
 import { BunCrypto, BunHttpServer, BunRuntime } from "@effect/platform-bun"
-import { Config, Effect, Layer, Option } from "effect"
-import { FetchHttpClient, HttpRouter } from "effect/http"
+import { Config, Duration, Effect, Layer, Option, Redacted } from "effect"
+import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
+import { Jwk } from "effect/jose"
 import { account, clientsFor, username } from "./Fixtures.ts"
 
 const settings = Config.all({
@@ -33,7 +42,7 @@ const settings = Config.all({
   port: Config.Int("PORT"),
   certificate: Config.String("TLS_CERTIFICATE"),
   key: Config.String("TLS_KEY"),
-  channels: Config.String("LOGOUT_CHANNELS").pipe(Config.withDefault("")),
+  enabled: Config.String("FEATURES").pipe(Config.withDefault("")),
 })
 
 const selfSigned: BunFetchRequestInit = { tls: { rejectUnauthorized: false } }
@@ -52,32 +61,76 @@ const AnyPassword = Layer.succeed(
   }),
 )
 
+const Keys = Layer.unwrap(
+  Effect.map(Jwk.generateSecret("dir"), (wrappingKey) =>
+    RotatingKeys.layer({
+      algorithms: ["RS256", "ES256"],
+      wrappingKey,
+      announceFor: Duration.hours(1),
+      rotateEvery: Duration.days(30),
+      keepFor: Duration.days(1),
+    }),
+  ),
+)
+
+const RotateRoute = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const router = yield* HttpRouter.HttpRouter
+    const keys = yield* RotatingKeys
+
+    yield* router.add(
+      "POST",
+      "/conformance/rotate-keys",
+      Effect.as(keys.rotate("RS256"), HttpServerResponse.empty()),
+    )
+  }),
+)
+
 const server = Effect.gen(function* () {
-  const { alias, certificate, channels, issuer, key, port, suite } = yield* settings
+  const { alias, certificate, enabled, issuer, key, port, suite } = yield* settings
 
-  const logoutChannels = channels.split(",")
+  const features = enabled.split(",")
 
-  const managed = logoutChannels.includes("session")
+  const managed = features.includes("session")
 
-  const Clients = Layer.unwrap(Effect.map(clientsFor(suite, alias), ClientRegistry.layerStatic))
+  const dynamic = features.includes("dynamic")
+
+  const Clients = Layer.unwrap(
+    Effect.map(clientsFor(suite, alias), ClientRegistry.layerStaticAndRecords),
+  )
 
   const Foundation = Layer.mergeAll(
     Clients,
     ProviderConfig.layer({ issuer, acrValues: ["1"] }),
     AccountProvider.layerStatic([account]),
-    KeyStore.layerGenerated(["RS256", "ES256"]),
-    Records.layerMemory,
-    Subjects.layerPublic,
-  ).pipe(Layer.provide(Secrets.layer), Layer.provideMerge(BunCrypto.layer))
+    Keys,
+    dynamic ? Pairwise.layer({ salt: Redacted.make(issuer) }) : Subjects.layerPublic,
+  ).pipe(
+    Layer.provide(Secrets.layer),
+    Layer.provideMerge(Records.layerMemory),
+    Layer.provideMerge(BunCrypto.layer),
+  )
 
   const LogoutChannels = Layer.mergeAll(
-    logoutChannels.includes("backchannel") ? BackChannelLogout.layer : Layer.empty,
-    logoutChannels.includes("frontchannel") ? FrontChannelLogout.layer : Layer.empty,
+    features.includes("backchannel") ? BackChannelLogout.layer : Layer.empty,
+    features.includes("frontchannel") ? FrontChannelLogout.layer : Layer.empty,
   )
 
   const SingleLogout = LogoutChannels.pipe(
     Layer.provideMerge(EndSessionEndpoint.layer),
     Layer.provideMerge(Logout.layer),
+  )
+
+  const Dynamic = Layer.mergeAll(
+    ClientAssertion.layer,
+    RequestObject.layer,
+    Implicit.layer([...Implicit.implicit, ...Implicit.hybrid]),
+    Pairwise.layerRegistration,
+    RegistrationEndpoint.layer({ access: { _tag: "Open" } }),
+  ).pipe(
+    Layer.provide(Registrations.layer({ pkce: "Optional" })),
+    Layer.provide(ClientKeys.layer),
+    Layer.provide(ClientDocuments.layer({ mayFetch: () => true })),
   )
 
   const Features = Layer.mergeAll(
@@ -86,6 +139,7 @@ const server = Effect.gen(function* () {
     RevocationEndpoint.layer,
     IntrospectionEndpoint.layer(),
     SingleLogout,
+    dynamic ? Dynamic : Layer.empty,
   ).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(SelfSigned))
 
   const Core = Features.pipe(Layer.provideMerge(Provider.layer), Layer.provideMerge(Foundation))
@@ -95,6 +149,7 @@ const server = Effect.gen(function* () {
     InteractionRoutes.layer,
     LogoutRoutes.layer,
     managed ? SessionManagement.layer : Layer.empty,
+    RotateRoute,
   ).pipe(
     Layer.provide(InteractionRoutes.layerOptions({ stateCookie: managed })),
     Layer.provide([Core, Pages.layer, AnyPassword]),

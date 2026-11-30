@@ -1,0 +1,521 @@
+{
+  "plan": "oidcc-hybrid-certification-test-plan",
+  "suite": "release-v5.3.5",
+  "modules": [
+    {
+      "module": "oidcc-server",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-response-type-missing",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-idtoken-signature",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-userinfo-get",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-userinfo-post-header",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-userinfo-post-body",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-without-nonce-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-profile",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-email",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-address",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-phone",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-all",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-alternate-happy-flow",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-display-page",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-display-popup",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-prompt-login",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-prompt-none-not-logged-in",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-prompt-none-logged-in",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-max-age-1",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-max-age-10000",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-with-unknown-parameter-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-id-token-hint",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-login-hint",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ui-locales",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-claims-locales",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-with-acr-values-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-codereuse",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-codereuse-30seconds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-registered-redirect-uri",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-server-client-secret-post",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-request-uri-unsigned-supported-correctly-or-rejected-as-unsupported",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-unsigned-request-object-supported-correctly-or-rejected-as-unsupported",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-claims-essential",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-object-with-redirect-uri",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-refresh-token",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-with-valid-pkce-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-server",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-idtoken-signature",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-userinfo-get",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-userinfo-post-header",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-userinfo-post-body",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-without-nonce-succeeds-for-code-flow",
+      "result": "INTERRUPTED",
+      "findings": [
+        {
+          "condition": "CheckIfAuthorizationEndpointError",
+          "message": "The authorization was expected to succeed, but the server returned an error from the authorization endpoint"
+        }
+      ]
+    },
+    {
+      "module": "oidcc-scope-profile",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-email",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-address",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-phone",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-all",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-display-page",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-display-popup",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-prompt-login",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-prompt-none-not-logged-in",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-prompt-none-logged-in",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-max-age-1",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-max-age-10000",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-with-unknown-parameter-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-id-token-hint",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-login-hint",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ui-locales",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-claims-locales",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-with-acr-values-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-codereuse",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-codereuse-30seconds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-registered-redirect-uri",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-server-client-secret-post",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-request-uri-unsigned-supported-correctly-or-rejected-as-unsupported",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-unsigned-request-object-supported-correctly-or-rejected-as-unsupported",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-claims-essential",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-object-with-redirect-uri",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-refresh-token",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-server",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-idtoken-signature",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-userinfo-get",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-userinfo-post-header",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-userinfo-post-body",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-without-nonce-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-profile",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-email",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-address",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-phone",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-scope-all",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-display-page",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-display-popup",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-prompt-login",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-prompt-none-not-logged-in",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-prompt-none-logged-in",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-max-age-1",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-max-age-10000",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-with-unknown-parameter-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-id-token-hint",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-login-hint",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ui-locales",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-claims-locales",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-with-acr-values-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-codereuse",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-codereuse-30seconds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-registered-redirect-uri",
+      "result": "REVIEW",
+      "findings": []
+    },
+    {
+      "module": "oidcc-server-client-secret-post",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-request-uri-unsigned-supported-correctly-or-rejected-as-unsupported",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-unsigned-request-object-supported-correctly-or-rejected-as-unsupported",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-claims-essential",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-ensure-request-object-with-redirect-uri",
+      "result": "SKIPPED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-refresh-token",
+      "result": "PASSED",
+      "findings": []
+    }
+  ]
+}

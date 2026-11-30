@@ -1,8 +1,9 @@
 import type { Client } from "@effect-oidc/core/Client"
 import type { Scope } from "@effect-oidc/core/Ids"
 import { escape } from "@effect-oidc/http/Html"
+import { WebUrl } from "@effect-oidc/core/Uris"
 import { leaveOnceLoaded } from "@effect-oidc/http/Scripts"
-import { Context, Layer } from "effect"
+import { Context, Layer, Option, Schema } from "effect"
 
 export type SignInView = {
   readonly client: Client
@@ -30,6 +31,36 @@ export type LoggedOutView = {
 
 export type ErrorView = { readonly code: string; readonly description: string }
 
+const decodeBranding = Schema.decodeUnknownOption(
+  Schema.Struct({
+    logo_uri: Schema.optionalKey(WebUrl),
+    policy_uri: Schema.optionalKey(WebUrl),
+    tos_uri: Schema.optionalKey(WebUrl),
+  }),
+)
+
+const link = (url: string | undefined, text: string): ReadonlyArray<string> =>
+  url === undefined ? [] : [`<a href="${escape(url)}" rel="noopener">${escape(text)}</a>`]
+
+const logo = (client: Client): string =>
+  Option.match(decodeBranding(client.metadata), {
+    onNone: () => "",
+    onSome: ({ logo_uri }) =>
+      logo_uri === undefined
+        ? ""
+        : `<img class="logo" src="${escape(logo_uri)}" alt="${escape(client.name)}">`,
+  })
+
+const terms = (client: Client): string =>
+  Option.match(decodeBranding(client.metadata), {
+    onNone: () => "",
+    onSome: ({ policy_uri, tos_uri }) => {
+      const links = [...link(policy_uri, "Privacy policy"), ...link(tos_uri, "Terms of service")]
+
+      return links.length === 0 ? "" : `<p class="terms">${links.join(" · ")}</p>`
+    },
+  })
+
 const style = `
 :root { color-scheme: light dark; --accent: #3056d3; --back: #f4f5f7; --panel: #fff; --text: #16181d; --soft: #5b6270; --line: #d5d9e0 }
 @media (prefers-color-scheme: dark) { :root { --accent: #8aa5ff; --back: #14161a; --panel: #1d2026; --text: #eceef2; --soft: #a3aab8; --line: #363b45 } }
@@ -44,6 +75,9 @@ button { width: 100%; padding: .625rem; margin-bottom: .5rem; font: inherit; cur
 button.main { background: var(--accent); border-color: var(--accent); color: var(--panel) }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 [role=alert] { color: light-dark(#b3261e, #ff9a92) }
+.logo { display: block; max-width: 6rem; max-height: 4rem; margin-bottom: 1rem }
+.terms { margin: 1rem 0 0; font-size: .875rem }
+.terms a { color: inherit }
 ul { list-style: none; margin: 0 0 1.25rem; padding: 0 }
 `
 
@@ -56,11 +90,11 @@ const button = (action: string, text: string): string =>
 const signIn = ({ action, cancel, client, keep, loginHint, problem }: SignInView): string =>
   page(
     "Sign in",
-    `<h1>Sign in</h1><p>to continue to ${escape(client.name)}</p>${
+    `${logo(client)}<h1>Sign in</h1><p>to continue to ${escape(client.name)}</p>${
       problem === undefined ? "" : `<p role="alert">${escape(problem)}</p>`
     }${
       keep === undefined ? "" : button(keep.action, `Continue as ${keep.account}`)
-    }<form method="post" action="${escape(action)}"><label>Username<input name="username" autocomplete="username" required autofocus value="${escape(loginHint)}"></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="main" id="sign-in">Sign in</button></form>${button(cancel, "Cancel")}`,
+    }<form method="post" action="${escape(action)}"><label>Username<input name="username" autocomplete="username" required autofocus value="${escape(loginHint)}"></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="main" id="sign-in">Sign in</button></form>${button(cancel, "Cancel")}${terms(client)}`,
   )
 
 const scopeItem = (scope: Scope): string =>
@@ -69,7 +103,7 @@ const scopeItem = (scope: Scope): string =>
 const consent = ({ account, action, cancel, client, scopes }: ConsentView): string =>
   page(
     "Allow access",
-    `<h1>Allow ${escape(client.name)}?</h1><p>It asks to use this from ${escape(account)}.</p><form method="post" action="${escape(action)}"><ul>${scopes.map(scopeItem).join("")}</ul><button class="main" id="allow">Allow</button></form>${button(cancel, "Deny")}`,
+    `${logo(client)}<h1>Allow ${escape(client.name)}?</h1><p>It asks to use this from ${escape(account)}.</p><form method="post" action="${escape(action)}"><ul>${scopes.map(scopeItem).join("")}</ul><button class="main" id="allow">Allow</button></form>${button(cancel, "Deny")}${terms(client)}`,
   )
 
 const logout = ({ action }: LogoutView): string =>

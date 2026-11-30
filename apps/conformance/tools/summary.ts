@@ -6,6 +6,7 @@ const RESULTS = "../../conformance-results"
 const plans = [
   "basic",
   "config",
+  "dynamic",
   "rp-initiated-logout",
   "backchannel-rp-initiated-logout",
   "frontchannel-rp-initiated-logout",

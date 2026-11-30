@@ -54,6 +54,14 @@ const seesError = authorize([
   },
 ])
 
+const seesSignIn = authorize([
+  {
+    task: "Expect the sign-in page",
+    match: `${OP}/interaction*`,
+    commands: [["wait", "xpath", "//*", 10, "Sign in", "update-image-placeholder"]],
+  },
+])
+
 const endSession = (tasks: ReadonlyArray<Task>) => [{ match: `${OP}/end-session*`, tasks }]
 
 const returns: Task = { task: "Return to the app", match: "*/test/*/post_logout_redirect*" }
@@ -134,6 +142,12 @@ export const override = {
     ]),
   ),
   "oidcc-rp-initiated-logout-no-post-logout-redirect-uri": { browser: signsOutInPlace },
+  ...Object.fromEntries(
+    ["logo", "policy", "tos"].map((name) => [
+      `oidcc-registration-${name}-uri`,
+      { browser: seesSignIn },
+    ]),
+  ),
   "oidcc-prompt-login": { browser: signsInAgain },
   "oidcc-max-age-1": { browser: signsInAgain },
   "oidcc-ensure-registered-redirect-uri": { browser: seesError },

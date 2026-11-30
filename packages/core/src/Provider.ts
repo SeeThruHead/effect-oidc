@@ -8,7 +8,9 @@ import { Endpoints, Metadata } from "./Endpoint.ts"
 import { Grants } from "./Grants.ts"
 import { IdTokens } from "./IdTokens.ts"
 import { Interactions } from "./Interactions.ts"
+import { RequestResolution } from "./RequestResolution.ts"
 import { ResponseModes } from "./ResponseMode.ts"
+import { ResponseTypes } from "./ResponseType.ts"
 import { Secrets } from "./Secrets.ts"
 import { Sessions } from "./Sessions.ts"
 import { GrantTypes, TokenEndpoint } from "./TokenEndpoint.ts"
@@ -21,8 +23,12 @@ const registries = Layer.mergeAll(
   Metadata.layer,
   GrantTypes.layer,
   ResponseModes.layer,
+  ResponseTypes.layer,
   AuthorizationFields.layer,
+  RequestResolution.layer,
 )
+
+const codeFlow = ResponseTypes.layerCode
 
 const state = Layer.mergeAll(Grants.layer, Sessions.layer, Consents.layer)
 
@@ -37,6 +43,7 @@ const flow = Layer.mergeAll(Interactions.layer, AuthorizationEndpoint.layer).pip
 
 const endpoints = Layer.mergeAll(
   flow,
+  codeFlow,
   TokenEndpoint.layer,
   UserInfoEndpoint.layer,
   Discovery.layer,

@@ -1,3 +1,11 @@
+import * as ClientAssertion from "@effect-oidc/client-assertion/ClientAssertion"
+import { ClientDocuments } from "@effect-oidc/client-documents/ClientDocuments"
+import { ClientKeys } from "@effect-oidc/client-documents/ClientKeys"
+import * as Implicit from "@effect-oidc/implicit/Implicit"
+import * as Pairwise from "@effect-oidc/pairwise/Pairwise"
+import * as RegistrationEndpoint from "@effect-oidc/registration/RegistrationEndpoint"
+import { Registrations } from "@effect-oidc/registration/Registrations"
+import * as RequestObject from "@effect-oidc/request-object/RequestObject"
 import { AccountProvider, type Account } from "@effect-oidc/core/AccountProvider"
 import { Client } from "@effect-oidc/core/Client"
 import { ClientRegistry } from "@effect-oidc/core/ClientRegistry"
@@ -18,12 +26,14 @@ import { EndSessionEndpoint } from "@effect-oidc/logout/EndSessionEndpoint"
 import { Logout } from "@effect-oidc/logout/Logout"
 import * as RevocationEndpoint from "@effect-oidc/revocation/RevocationEndpoint"
 import { BunCrypto } from "@effect/platform-bun"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Redacted } from "effect"
 import * as Receiver from "./Receiver.ts"
 
 export const issuer = Issuer.make("https://op.example")
 
 export const callback = "https://app.example/callback"
+
+export const registrationToken = "let-me-register"
 
 export const signedOut = "https://app.example/signed-out"
 
@@ -130,29 +140,70 @@ const clients = Effect.gen(function* () {
   const online = yield* webClient("online", secret, { grantTypes: ["authorization_code"] })
 
   const muddled = yield* webClient("muddled", secret, {
-    metadata: { post_logout_redirect_uris: 1 },
+    metadata: {
+      post_logout_redirect_uris: 1,
+      jwks: 1,
+      logo_uri: 1,
+      request_uris: 1,
+      subject_type: 1,
+    },
   })
 
-  return [muddled, web, other, posted, strict, unsigned, limited, online, nativeClient]
+  const inside = yield* webClient("inside", secret, {
+    metadata: { request_uris: ["https://192.168.0.1/r"] },
+  })
+  const front = yield* webClient("front", secret, {
+    authentication: { _tag: "Public" },
+    pkce: "Required",
+    grantTypes: ["authorization_code", "implicit"],
+    responseTypes: ["code", "id_token", "id_token token", "code id_token token"],
+  })
+
+  return [
+    inside,
+    front,
+    muddled,
+    web,
+    other,
+    posted,
+    strict,
+    unsigned,
+    limited,
+    online,
+    nativeClient,
+  ]
 })
 
 export type Options = Partial<Parameters<typeof ProviderConfig.layer>[0]> & {
   readonly records?: Layer.Layer<Records>
   readonly accounts?: Layer.Layer<AccountProvider>
-  readonly registry?: Layer.Layer<ClientRegistry>
+  readonly access?: RegistrationEndpoint.Access
+  readonly subjects?: typeof PairwiseSubjects | typeof Subjects.layerPublic
+  readonly registry?: Layer.Layer<ClientRegistry, never, Records>
 }
 
 export const AllAccounts = AccountProvider.layerStatic([account, secondAccount])
 
-export const AllClients = Layer.unwrap(Effect.map(clients, ClientRegistry.layerStatic)).pipe(
+const FixedClients = Layer.unwrap(Effect.map(clients, ClientRegistry.layerStatic)).pipe(
   Layer.provide(Secrets.layer),
   Layer.provide(BunCrypto.layer),
 )
+
+export const AllClients = Layer.unwrap(
+  Effect.map(clients, ClientRegistry.layerStaticAndRecords),
+).pipe(Layer.provide(Secrets.layer), Layer.provide(BunCrypto.layer))
+
+const PairwiseSubjects = Pairwise.layer({ salt: Redacted.make("pepper") }).pipe(
+  Layer.provide(Secrets.layer),
+)
+
+const bareOptions: Options = { registry: FixedClients, subjects: Subjects.layerPublic }
 
 export const Foundation = ({
   accounts = AllAccounts,
   records = Records.layerMemory,
   registry = AllClients,
+  subjects = PairwiseSubjects,
   ...config
 }: Options = {}) =>
   Layer.mergeAll(
@@ -160,22 +211,50 @@ export const Foundation = ({
     ProviderConfig.layer({ issuer, ...config }),
     accounts,
     KeyStore.layerGenerated(["RS256", "ES384", "EdDSA"]),
-    records,
-    Subjects.layerPublic,
-  ).pipe(Layer.provideMerge(BunCrypto.layer))
+    subjects,
+  ).pipe(Layer.provideMerge(records), Layer.provideMerge(BunCrypto.layer))
 
 const SingleLogout = Layer.mergeAll(BackChannelLogout.layer, FrontChannelLogout.layer).pipe(
   Layer.provideMerge(EndSessionEndpoint.layer),
   Layer.provideMerge(Logout.layer),
 )
 
-export const Features = Layer.mergeAll(
-  AuthorizationCodeGrant.layer,
-  RefreshTokenGrant.layer,
-  RevocationEndpoint.layer,
-  IntrospectionEndpoint.layer(),
-  SingleLogout,
-).pipe(Layer.provideMerge(Receiver.layer))
+const Dynamic = (access: RegistrationEndpoint.Access) =>
+  Layer.mergeAll(
+    ClientAssertion.layer,
+    RequestObject.layer,
+    Pairwise.layerRegistration,
+    Implicit.layer([...Implicit.implicit, ...Implicit.hybrid]),
+    RegistrationEndpoint.layer({ access }),
+  ).pipe(
+    Layer.provideMerge(Registrations.layer({ pkce: "Optional" })),
+    Layer.provide(ClientKeys.layer),
+    Layer.provide(ClientDocuments.layer()),
+  )
+
+const tokenAccess: RegistrationEndpoint.Access = {
+  _tag: "Token",
+  token: Redacted.make(registrationToken),
+}
+
+export const Features = (access: RegistrationEndpoint.Access) =>
+  Layer.mergeAll(
+    AuthorizationCodeGrant.layer,
+    RefreshTokenGrant.layer,
+    RevocationEndpoint.layer,
+    IntrospectionEndpoint.layer(),
+    SingleLogout,
+    Dynamic(access),
+  ).pipe(Layer.provideMerge(Receiver.layer))
+
+export const layerBare = (options: Options = {}) =>
+  Layer.mergeAll(AuthorizationCodeGrant.layer, RefreshTokenGrant.layer).pipe(
+    Layer.provideMerge(CoreProvider.layer),
+    Layer.provideMerge(Foundation({ ...bareOptions, ...options })),
+  )
 
 export const layer = (options: Options = {}) =>
-  Features.pipe(Layer.provideMerge(CoreProvider.layer), Layer.provideMerge(Foundation(options)))
+  Features(options.access ?? tokenAccess).pipe(
+    Layer.provideMerge(CoreProvider.layer),
+    Layer.provideMerge(Foundation(options)),
+  )

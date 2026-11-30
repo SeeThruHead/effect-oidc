@@ -1,10 +1,12 @@
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { AccountProvider } from "./AccountProvider.ts"
 import { type ClaimSet, pick, requestedClaims, scopeClaims } from "./Claims.ts"
+import type { Client } from "./Client.ts"
 import { ClientRegistry } from "./ClientRegistry.ts"
 import * as Endpoint from "./Endpoint.ts"
 import { Grants } from "./Grants.ts"
 import { AccessToken } from "./Ids.ts"
+import { KeyStore } from "./KeyStore.ts"
 import {
   InsufficientScope,
   InvalidToken,
@@ -16,6 +18,7 @@ import {
 import * as Parameters from "./Parameters.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import { Subjects } from "./Subjects.ts"
+import { TokenSigner } from "./TokenSigner.ts"
 
 export type UserInfoError =
   | InsufficientScope
@@ -23,6 +26,14 @@ export type UserInfoError =
   | InvalidToken
   | MissingToken
   | ServerError
+
+export type UserInfo =
+  | { readonly _tag: "Plain"; readonly claims: ClaimSet }
+  | { readonly _tag: "Signed"; readonly token: string }
+
+const decodeSettings = Schema.decodeUnknownOption(
+  Schema.Struct({ userinfo_signed_response_alg: Schema.String }),
+)
 
 const PATH = "/userinfo"
 
@@ -35,7 +46,7 @@ const invalidToken = new InvalidToken({ description: "the access token is not va
 export const bearerToken = Effect.fnUntraced(function* (call: Endpoint.Call) {
   const parameters = yield* Parameters.fromPairs(call.parameters)
   const header = BEARER.exec(call.authorization ?? "")?.[1]
-  const body = call.carrier === "Body" ? parameters["access_token"] : undefined
+  const body = call.method === "POST" ? parameters["access_token"] : undefined
   if (header !== undefined && body !== undefined)
     return yield* new InvalidRequest({ description: "more than one access token" })
 
@@ -46,12 +57,17 @@ export const bearerToken = Effect.fnUntraced(function* (call: Endpoint.Call) {
   return yield* Effect.mapError(decodeToken(presented), () => invalidToken)
 })
 
+const answerFor = (info: UserInfo): Endpoint.Answer =>
+  info._tag === "Plain"
+    ? Endpoint.document(info.claims)
+    : Endpoint.answer({ _tag: "Signed", token: info.token })
+
 export class UserInfoEndpoint extends Context.Service<
   UserInfoEndpoint,
   {
     readonly userInfo: (
       token: AccessToken,
-    ) => Effect.Effect<ClaimSet, InsufficientScope | InvalidToken | ServerError>
+    ) => Effect.Effect<UserInfo, InsufficientScope | InvalidToken | ServerError>
   }
 >()("@effect-oidc/core/UserInfoEndpoint") {
   static readonly layer = Layer.effect(
@@ -62,6 +78,21 @@ export class UserInfoEndpoint extends Context.Service<
       const accounts = yield* AccountProvider
       const clients = yield* ClientRegistry
       const subjects = yield* Subjects
+      const keys = yield* KeyStore
+      const signer = yield* TokenSigner
+
+      const rendered = Effect.fnUntraced(function* (client: Client, claims: ClaimSet) {
+        const settings = decodeSettings(client.metadata)
+        if (Option.isNone(settings)) return { _tag: "Plain" as const, claims }
+
+        const token = yield* signer.sign({
+          algorithm: settings.value.userinfo_signed_response_alg,
+          type: "JWT",
+          claims: { ...claims, iss: config.issuer, aud: client.id },
+        })
+
+        return { _tag: "Signed" as const, token }
+      })
 
       const userInfo = Effect.fn("UserInfoEndpoint.userInfo")(
         function* (token: AccessToken) {
@@ -78,10 +109,12 @@ export class UserInfoEndpoint extends Context.Service<
             ...requestedClaims(grant.claims, "userinfo"),
           ]
 
-          return {
+          const claims = {
             ...pick(account.value.claims, names),
             sub: yield* subjects.of(client.value, grant.signIn.account),
           }
+
+          return yield* rendered(client.value, claims)
         },
         Effect.catchTag("GrantRefused", () => Effect.fail(invalidToken)),
         orServerError,
@@ -95,11 +128,14 @@ export class UserInfoEndpoint extends Context.Service<
           handle: (call) =>
             bearerToken(call).pipe(
               Effect.flatMap(userInfo),
-              Effect.map(Endpoint.document),
+              Effect.map(answerFor),
               Effect.catch((error) => Effect.succeed(Endpoint.failed("Bearer")(error))),
             ),
         },
-        Effect.succeed({ userinfo_endpoint: `${config.issuer}${PATH}` }),
+        Effect.map(keys.algorithms, (algorithms) => ({
+          userinfo_endpoint: `${config.issuer}${PATH}`,
+          userinfo_signing_alg_values_supported: [...algorithms],
+        })),
       )
 
       return UserInfoEndpoint.of({ userInfo })

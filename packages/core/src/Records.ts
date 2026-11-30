@@ -16,19 +16,23 @@ export type Stored = {
 export type NewRecord = Address & {
   readonly value: Schema.Json
   readonly tags: ReadonlyArray<string>
-  readonly expiresAt: DateTime.Utc
+  readonly expiresAt?: DateTime.Utc
 }
 
 type Row = NewRecord & { readonly version: number }
 
 const addressOf = ({ table, key }: Address): string => `${table}/${key}`
 
+const hasExpired = ({ expiresAt }: Row, now: DateTime.Utc): boolean =>
+  expiresAt !== undefined && !DateTime.isGreaterThan(expiresAt, now)
+
 const stored = (row: Row): Stored => ({ key: row.key, value: row.value, version: row.version })
 
 export class Records extends Context.Service<
   Records,
   {
-    readonly insert: (record: NewRecord) => Effect.Effect<void, RecordsError>
+    readonly insert: (record: NewRecord) => Effect.Effect<boolean, RecordsError>
+    readonly put: (record: NewRecord) => Effect.Effect<void, RecordsError>
     readonly find: (address: Address) => Effect.Effect<Option.Option<Stored>, RecordsError>
     readonly tagged: (
       table: string,
@@ -49,7 +53,21 @@ export class Records extends Context.Service<
       const rows = yield* Ref.make(HashMap.empty<string, Row>())
 
       const insert = (record: NewRecord) =>
-        Ref.update(rows, HashMap.set(addressOf(record), { ...record, version: 0 }))
+        Ref.modify(rows, (all) =>
+          HashMap.has(all, addressOf(record))
+            ? [false, all]
+            : [true, HashMap.set(all, addressOf(record), { ...record, version: 0 })],
+        )
+
+      const put = (record: NewRecord) =>
+        Ref.update(rows, (all) => {
+          const version = Option.match(HashMap.get(all, addressOf(record)), {
+            onNone: () => 0,
+            onSome: (row) => row.version + 1,
+          })
+
+          return HashMap.set(all, addressOf(record), { ...record, version })
+        })
 
       const find = (address: Address) =>
         Effect.map(Ref.get(rows), (all) => Option.map(HashMap.get(all, addressOf(address)), stored))
@@ -87,12 +105,12 @@ export class Records extends Context.Service<
 
       const purge = (now: DateTime.Utc) =>
         Ref.modify(rows, (all) => {
-          const kept = HashMap.filter(all, (row) => DateTime.isGreaterThan(row.expiresAt, now))
+          const kept = HashMap.filter(all, (row) => !hasExpired(row, now))
 
           return [HashMap.size(all) - HashMap.size(kept), kept]
         })
 
-      return Records.of({ insert, find, tagged, replace, remove, purge })
+      return Records.of({ insert, put, find, tagged, replace, remove, purge })
     }),
   )
 }

@@ -77,10 +77,17 @@ export const responseTo = (reply: Reply, pages: Pages): Response => {
       return HttpServerResponse.jsonUnsafe(reply.body, {
         headers: reply.caching === "Public" ? published : neverStored,
       })
+    case "Signed":
+      return HttpServerResponse.text(reply.token, {
+        contentType: "application/jwt",
+        headers: neverStored,
+      })
     case "Created":
       return HttpServerResponse.jsonUnsafe(reply.body, { status: 201, headers: neverStored })
     case "Empty":
       return HttpServerResponse.empty({ status: 200, headers: neverStored })
+    case "Deleted":
+      return HttpServerResponse.empty({ status: 204, headers: neverStored })
     case "Redirect":
       return HttpServerResponse.redirect(reply.location, { status: 303, headers: neverStored })
     case "AutoSubmit":

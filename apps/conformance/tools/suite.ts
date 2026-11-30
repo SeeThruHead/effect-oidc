@@ -64,12 +64,12 @@ const program = Effect.gen(function* () {
   const base = yield* Config.String("SUITE_API")
   const version = yield* Config.String("SUITE_VERSION")
   const only = yield* Config.String("ONLY").pipe(Config.withDefault(""))
+  const op = yield* Config.String("OP_URL")
   const output = yield* Config.String("OUTPUT")
   const files = yield* FileSystem.FileSystem
-  const client = (yield* HttpClient.HttpClient).pipe(
-    HttpClient.mapRequest(HttpClientRequest.prependUrl(base)),
-    HttpClient.filterStatusOk,
-  )
+  const http = yield* HttpClient.HttpClient
+  const plain = HttpClient.filterStatusOk(http)
+  const client = plain.pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl(base)))
 
   const get = <A>(path: string, schema: Schema.ConstraintCodec<A, unknown>) =>
     client.get(path).pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)))
@@ -103,6 +103,20 @@ const program = Effect.gen(function* () {
       .map(({ msg, src }) => ({ condition: src ?? "", message: msg ?? "" }))
   })
 
+  const waitForConfigured = Effect.fnUntraced(function* (id: string) {
+    const info = yield* get(`/api/info/${id}`, Info)
+    if (info.status !== "CONFIGURED") return yield* new StillRunning({ test: id })
+  })
+
+  const rotateThenStart = Effect.fnUntraced(function* (id: string) {
+    yield* waitForConfigured(id).pipe(
+      Effect.retry({ schedule: Schedule.spaced("1 second"), times: 30 }),
+    )
+    yield* plain.execute(HttpClientRequest.post(`${op}/conformance/rotate-keys`))
+    yield* Effect.sleep("6 seconds")
+    yield* client.execute(HttpClientRequest.post(`/api/runner/${id}`))
+  })
+
   const run = Effect.fnUntraced(function* (module: (typeof Plan.Type)["modules"][number]) {
     const chosen = yield* encodeVariant(module.variant ?? {})
     const started = yield* HttpClientRequest.post("/api/runner").pipe(
@@ -114,6 +128,8 @@ const program = Effect.gen(function* () {
       client.execute,
       Effect.flatMap(HttpClientResponse.schemaBodyJson(Started)),
     )
+    if (module.testModule === "oidcc-server-rotate-keys") yield* rotateThenStart(started.id)
+
     const result = yield* settled(started.id).pipe(
       Effect.retry({
         while: (error) => error._tag === "StillRunning",

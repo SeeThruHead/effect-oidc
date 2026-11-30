@@ -17,6 +17,7 @@ import {
 import { ProviderConfig } from "./ProviderConfig.ts"
 import * as Registry from "./Registry.ts"
 import { ResponseModes, type Fields, type Target } from "./ResponseMode.ts"
+import { ResponseTypes } from "./ResponseType.ts"
 import * as Rule from "./Rule.ts"
 import { Secrets } from "./Secrets.ts"
 import type { Session } from "./Sessions.ts"
@@ -48,8 +49,6 @@ export class AuthorizationFields extends Context.Service<
   )
 }
 
-const withCode = (code: string): Fields => ({ code })
-
 const merged = (all: Fields, each: Fields): Fields => ({ ...all, ...each })
 
 const isTooOld = (session: Session, maxAge: number | undefined, now: DateTime.Utc): boolean => {
@@ -73,6 +72,7 @@ export class Authorization extends Context.Service<
     Effect.gen(function* () {
       const { issuer, lifetimes, sharedSession } = yield* ProviderConfig
       const modes = yield* ResponseModes
+      const types = yield* ResponseTypes
       const extraFields = yield* AuthorizationFields
       const grants = yield* Grants
       const consents = yield* Consents
@@ -134,14 +134,17 @@ export class Authorization extends Context.Service<
           ...(claims === undefined ? {} : { claims }),
         })
 
-        const code = yield* grants.issueCode(grant)
+        const type = yield* types
+          .find(request.responseType)
+          .pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+        const issued = yield* type.respond({ client, grant, request })
 
         const contributions = yield* extraFields.all
         const extra = yield* Effect.forEach(contributions, (field) =>
           field({ client, request, session }),
         )
 
-        return yield* respond(request.target, Array.reduce(extra, withCode(code), merged))
+        return yield* respond(request.target, Array.reduce(extra, issued, merged))
       })
 
       const usableSession = ({ performed, session }: Attempt): Option.Option<Session> =>

@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Schema } from "effect"
+import { Context, Effect, Layer, Option, Result, Schema } from "effect"
 import { Authorization } from "./Authorization.ts"
 import * as AuthorizationRequest from "./AuthorizationRequest.ts"
 import { acceptsRedirect, type Client } from "./Client.ts"
@@ -7,10 +7,12 @@ import * as Endpoint from "./Endpoint.ts"
 import { IdTokens } from "./IdTokens.ts"
 import { BrowserToken, ClientId } from "./Ids.ts"
 import { nothingPerformed } from "./Interaction.ts"
-import { InvalidRequest, orServerError } from "./OAuthError.ts"
+import { InvalidRequest, orServerError, type OAuthError } from "./OAuthError.ts"
 import * as Parameters from "./Parameters.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
+import { RequestResolution } from "./RequestResolution.ts"
 import { ResponseModes, defaultMode, type Target } from "./ResponseMode.ts"
+import { ResponseTypes, normalized } from "./ResponseType.ts"
 import { Secrets } from "./Secrets.ts"
 import { Sessions } from "./Sessions.ts"
 
@@ -30,6 +32,8 @@ export class AuthorizationEndpoint extends Context.Service<
       const config = yield* ProviderConfig
       const clients = yield* ClientRegistry
       const modes = yield* ResponseModes
+      const types = yield* ResponseTypes
+      const resolution = yield* RequestResolution
       const sessions = yield* Sessions
       const secrets = yield* Secrets
       const idTokens = yield* IdTokens
@@ -46,15 +50,35 @@ export class AuthorizationEndpoint extends Context.Service<
       })
 
       const modeOf = Effect.fnUntraced(function* (parameters: Parameters.Parameters) {
-        const name = parameters["response_mode"] ?? defaultMode
+        const type = yield* types.find(normalized(parameters["response_type"] ?? ""))
+        const usual = Option.match(type, {
+          onNone: () => defaultMode,
+          onSome: (found) => found.defaultMode,
+        })
+        const name = parameters["response_mode"] ?? usual
         const known = yield* modes.find(name)
 
-        return Option.isSome(known) ? name : defaultMode
+        return Option.isSome(known) ? name : usual
+      })
+
+      const resolve = Effect.fnUntraced(function* (
+        client: Client,
+        parameters: Parameters.Parameters,
+      ) {
+        const steps = yield* resolution.all
+
+        return yield* Effect.reduce(
+          steps,
+          () => parameters,
+          (resolved, step) => step(client, resolved),
+        )
       })
 
       const identify = Effect.fnUntraced(function* (call: Endpoint.Call) {
-        const parameters = yield* Parameters.fromPairs(call.parameters)
-        const client = yield* clientOf(parameters)
+        const given = yield* Parameters.fromPairs(call.parameters)
+        const client = yield* clientOf(given)
+        const resolved = yield* Effect.result(resolve(client, given))
+        const parameters = Result.getOrElse(resolved, () => given)
         const redirectUri = yield* AuthorizationRequest.redirectUriOf(client, parameters, (uri) =>
           acceptsRedirect(client, uri),
         )
@@ -65,7 +89,7 @@ export class AuthorizationEndpoint extends Context.Service<
           ...(state === undefined ? {} : { state }),
         }
 
-        return { client, parameters, target }
+        return { client, parameters, target, problem: Result.getFailure(resolved) }
       })
 
       const checkMode = Effect.fnUntraced(function* (
@@ -82,12 +106,15 @@ export class AuthorizationEndpoint extends Context.Service<
         readonly client: Client
         readonly parameters: Parameters.Parameters
         readonly target: Target
+        readonly problem: Option.Option<OAuthError>
       }) {
+        if (Option.isSome(identified.problem)) return yield* identified.problem.value
         yield* checkMode(identified.parameters, identified.target)
 
         return yield* AuthorizationRequest.parse({
           ...identified,
           scopes: config.scopeNames,
+          types,
           subjectOf: (hint) => Effect.map(idTokens.verifyHint(hint), ({ subject }) => subject),
         })
       })
@@ -134,11 +161,11 @@ export class AuthorizationEndpoint extends Context.Service<
 
       yield* Endpoint.install(
         { name: "authorization", path: PATH, methods: ["GET", "POST"], handle: authorize },
-        Effect.succeed({
+        Effect.map(types.names, (names) => ({
           authorization_endpoint: `${config.issuer}${PATH}`,
-          response_types_supported: ["code"],
+          response_types_supported: [...names],
           code_challenge_methods_supported: ["S256"],
-        }),
+        })),
       )
 
       return AuthorizationEndpoint.of({ authorize })

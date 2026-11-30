@@ -11,7 +11,9 @@ import {
   UnsupportedResponseType,
 } from "./OAuthError.ts"
 import * as Parameters from "./Parameters.ts"
+import type { Registry } from "./Registry.ts"
 import { Target } from "./ResponseMode.ts"
+import { normalized, type ResponseType } from "./ResponseType.ts"
 import { spaceDelimited, words } from "./SpaceDelimited.ts"
 import { RedirectUri } from "./Uris.ts"
 
@@ -57,6 +59,7 @@ const decodeWire = Parameters.decode(Wire)
 
 export const AuthorizationRequest = Schema.Struct({
   client: ClientId,
+  responseType: Schema.String,
   target: Target,
   scopes: Schema.Array(Scope),
   prompts: Schema.Array(Prompt),
@@ -101,21 +104,43 @@ const checkUnsupported = Effect.fnUntraced(function* (parameters: Parameters.Par
     return yield* new RegistrationNotSupported({ description: "registration is not supported" })
 })
 
-const checkResponseType = Effect.fnUntraced(function* (
+const responseTypeOf = Effect.fnUntraced(function* (
   client: Client,
   parameters: Parameters.Parameters,
+  types: Registry<ResponseType>,
 ) {
-  const responseType = parameters["response_type"]
-  if (responseType === undefined)
+  const asked = parameters["response_type"]
+  if (asked === undefined)
     return yield* new InvalidRequest({ description: "response_type is required" })
-  if (responseType !== "code")
-    return yield* new UnsupportedResponseType({ description: "response_type must be code" })
-  if (!client.responseTypes.includes(responseType))
+
+  const name = normalized(asked)
+  const found = yield* types.find(name)
+  if (Option.isNone(found))
+    return yield* new UnsupportedResponseType({ description: "response_type is not supported" })
+  if (!client.responseTypes.map(normalized).includes(name))
     return yield* new UnauthorizedClient({ description: "the client may not use this response" })
+
+  return { name, type: found.value }
 })
 
-const checkChallenge = Effect.fnUntraced(function* (client: Client, wire: typeof Wire.Type) {
-  if (wire.challenge === undefined && client.pkce === "Required")
+const checkFrontChannel = Effect.fnUntraced(function* (
+  type: ResponseType,
+  target: Target,
+  wire: typeof Wire.Type,
+) {
+  if (type.carriesTokens && target.mode === "query")
+    return yield* new InvalidRequest({ description: "tokens are never sent in a query" })
+  if (type.needsNonce && wire.nonce === undefined)
+    return yield* new InvalidRequest({ description: "nonce is required" })
+})
+
+const checkChallenge = Effect.fnUntraced(function* (
+  client: Client,
+  type: ResponseType,
+  wire: typeof Wire.Type,
+) {
+  const isRequired = client.pkce === "Required" && type.issuesCode
+  if (wire.challenge === undefined && isRequired)
     return yield* new InvalidRequest({ description: "code_challenge is required" })
   if (wire.challenge === undefined && wire.challengeMethod !== undefined)
     return yield* new InvalidRequest({ description: "code_challenge is missing" })
@@ -146,19 +171,22 @@ export const parse = Effect.fn("AuthorizationRequest.parse")(function* (options:
   readonly target: Target
   readonly parameters: Parameters.Parameters
   readonly scopes: ReadonlyArray<Scope>
+  readonly types: Registry<ResponseType>
   readonly subjectOf: (hint: string) => Effect.Effect<Subject, InvalidRequest>
 }) {
   const { client, parameters, target } = options
   yield* checkUnsupported(parameters)
-  yield* checkResponseType(client, parameters)
+  const { name, type } = yield* responseTypeOf(client, parameters, options.types)
 
   const wire = yield* decodeWire(parameters)
-  yield* checkChallenge(client, wire)
+  yield* checkChallenge(client, type, wire)
+  yield* checkFrontChannel(type, target, wire)
 
   const details = Struct.omit(wire, ["scope", "idTokenHint", "challengeMethod"])
   const request: AuthorizationRequest = {
     ...details,
     client: client.id,
+    responseType: name,
     target,
     scopes: grantableScopes(client, wire, options.scopes),
   }

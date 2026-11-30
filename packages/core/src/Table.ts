@@ -11,12 +11,18 @@ export class Contended extends Schema.TaggedError<Contended, { readonly brand: u
 
 export type Change<A, B> = { readonly value: A; readonly result: B }
 
+export type Retention = {
+  readonly expiresAt?: DateTime.Utc
+  readonly tags?: ReadonlyArray<string>
+}
+
 export type Table<A> = {
   readonly insert: (
     key: string,
     value: A,
-    options: { readonly expiresAt: DateTime.Utc; readonly tags?: ReadonlyArray<string> },
-  ) => Effect.Effect<void, RecordsError>
+    options: Retention,
+  ) => Effect.Effect<boolean, RecordsError>
+  readonly put: (key: string, value: A, options: Retention) => Effect.Effect<void, RecordsError>
   readonly find: (key: string) => Effect.Effect<Option.Option<A>, RecordsError>
   readonly tagged: (tag: string) => Effect.Effect<ReadonlyArray<A>, RecordsError>
   readonly change: <B>(
@@ -35,6 +41,13 @@ export const make = Effect.fnUntraced(function* <A>(
   const encode = Schema.encodeEffect(codec)
   const decode = Schema.decodeUnknownEffect(codec)
   const read = (value: unknown) => Effect.orDie(decode(value))
+
+  const recordOf = Effect.fnUntraced(function* (key: string, value: A, retention: Retention) {
+    const written = yield* Effect.orDie(encode(value))
+    const { tags = [], ...expiry } = retention
+
+    return { table, key, value: written, tags, ...expiry }
+  })
 
   const change = Effect.fnUntraced(function* <B>(
     key: string,
@@ -55,10 +68,15 @@ export const make = Effect.fnUntraced(function* <A>(
   })
 
   const made: Table<A> = {
-    insert: Effect.fnUntraced(function* (key, value, { expiresAt, tags = [] }) {
-      const written = yield* Effect.orDie(encode(value))
+    insert: Effect.fnUntraced(function* (key, value, retention) {
+      const record = yield* recordOf(key, value, retention)
 
-      yield* records.insert({ table, key, value: written, tags, expiresAt })
+      return yield* records.insert(record)
+    }),
+    put: Effect.fnUntraced(function* (key, value, retention) {
+      const record = yield* recordOf(key, value, retention)
+
+      yield* records.put(record)
     }),
     find: Effect.fnUntraced(function* (key) {
       const found = yield* records.find({ table, key })

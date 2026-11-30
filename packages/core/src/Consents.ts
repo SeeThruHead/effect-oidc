@@ -56,7 +56,7 @@ export class Consents extends Context.Service<
         const known = yield* granted(pair)
         const expiresAt = DateTime.addDuration(now, lifetimes.consent)
 
-        yield* table.insert(
+        yield* table.put(
           keyOf(pair),
           { ...pair, scopes: Array.union(known, scopes), expiresAt },
           { expiresAt, tags: [`account:${pair.account}`] },

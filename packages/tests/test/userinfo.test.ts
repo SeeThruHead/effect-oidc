@@ -137,8 +137,15 @@ layer(siteLayer({ acrValues: ["1"], scopes: { openid: ["sub"], email: ["email"] 
           token_endpoint: `${issuer}/token`,
           userinfo_endpoint: `${issuer}/userinfo`,
           jwks_uri: `${issuer}/jwks`,
-          grant_types_supported: ["authorization_code", "refresh_token"],
-          response_types_supported: ["code"],
+          grant_types_supported: ["authorization_code", "refresh_token", "implicit"],
+          response_types_supported: [
+            "code",
+            "id_token",
+            "id_token token",
+            "code id_token",
+            "code token",
+            "code id_token token",
+          ],
           response_modes_supported: ["query", "fragment", "form_post"],
           code_challenge_methods_supported: ["S256"],
           scopes_supported: ["openid", "email"],
@@ -148,6 +155,7 @@ layer(siteLayer({ acrValues: ["1"], scopes: { openid: ["sub"], email: ["email"] 
           token_endpoint_auth_methods_supported: [
             "client_secret_basic",
             "client_secret_post",
+            "private_key_jwt",
             "none",
           ],
         })

@@ -15,18 +15,58 @@
     "apps/conformance": {
       "name": "@effect-oidc/conformance",
       "dependencies": {
+        "@effect-oidc/client-assertion": "workspace:*",
+        "@effect-oidc/client-documents": "workspace:*",
         "@effect-oidc/core": "workspace:*",
         "@effect-oidc/grant-authorization-code": "workspace:*",
         "@effect-oidc/grant-refresh-token": "workspace:*",
         "@effect-oidc/http": "workspace:*",
+        "@effect-oidc/implicit": "workspace:*",
         "@effect-oidc/introspection": "workspace:*",
+        "@effect-oidc/keys-rotating": "workspace:*",
         "@effect-oidc/logout": "workspace:*",
         "@effect-oidc/logout-backchannel": "workspace:*",
         "@effect-oidc/logout-frontchannel": "workspace:*",
+        "@effect-oidc/pairwise": "workspace:*",
+        "@effect-oidc/registration": "workspace:*",
+        "@effect-oidc/request-object": "workspace:*",
         "@effect-oidc/revocation": "workspace:*",
         "@effect-oidc/session-management": "workspace:*",
         "@effect-oidc/ui-default": "workspace:*",
         "@effect/platform-bun": "4.1.7",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
+    "packages/client-assertion": {
+      "name": "@effect-oidc/client-assertion",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/client-documents": "workspace:*",
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
+    "packages/client-documents": {
+      "name": "@effect-oidc/client-documents",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -101,8 +141,40 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/implicit": {
+      "name": "@effect-oidc/implicit",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/introspection": {
       "name": "@effect-oidc/introspection",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
+    "packages/keys-rotating": {
+      "name": "@effect-oidc/keys-rotating",
       "version": "0.0.0",
       "dependencies": {
         "@effect-oidc/core": "workspace:*",
@@ -182,6 +254,24 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/pairwise": {
+      "name": "@effect-oidc/pairwise",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/client-documents": "workspace:*",
+        "@effect-oidc/core": "workspace:*",
+        "@effect-oidc/registration": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/proofs": {
       "name": "@effect-oidc/proofs",
       "version": "0.0.0",
@@ -201,6 +291,40 @@
         "oxlint": "1.95.0",
         "typescript": "7.0.2",
         "vitest": "5.1.2",
+      },
+    },
+    "packages/registration": {
+      "name": "@effect-oidc/registration",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/client-documents": "workspace:*",
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
+    "packages/request-object": {
+      "name": "@effect-oidc/request-object",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/client-documents": "workspace:*",
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
       },
     },
     "packages/revocation": {
@@ -239,14 +363,21 @@
     "packages/tests": {
       "name": "@effect-oidc/tests",
       "dependencies": {
+        "@effect-oidc/client-assertion": "workspace:*",
+        "@effect-oidc/client-documents": "workspace:*",
         "@effect-oidc/core": "workspace:*",
         "@effect-oidc/grant-authorization-code": "workspace:*",
         "@effect-oidc/grant-refresh-token": "workspace:*",
         "@effect-oidc/http": "workspace:*",
+        "@effect-oidc/implicit": "workspace:*",
         "@effect-oidc/introspection": "workspace:*",
+        "@effect-oidc/keys-rotating": "workspace:*",
         "@effect-oidc/logout": "workspace:*",
         "@effect-oidc/logout-backchannel": "workspace:*",
         "@effect-oidc/logout-frontchannel": "workspace:*",
+        "@effect-oidc/pairwise": "workspace:*",
+        "@effect-oidc/registration": "workspace:*",
+        "@effect-oidc/request-object": "workspace:*",
         "@effect-oidc/revocation": "workspace:*",
         "@effect-oidc/session-management": "workspace:*",
         "@effect-oidc/ui-default": "workspace:*",
@@ -299,6 +430,10 @@
 
     "@babel/types": ["@babel/types@7.29.15", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.15", "@babel/helper-validator-identifier": "^7.29.7" } }, "sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ=="],
 
+    "@effect-oidc/client-assertion": ["@effect-oidc/client-assertion@workspace:packages/client-assertion"],
+
+    "@effect-oidc/client-documents": ["@effect-oidc/client-documents@workspace:packages/client-documents"],
+
     "@effect-oidc/conformance": ["@effect-oidc/conformance@workspace:apps/conformance"],
 
     "@effect-oidc/core": ["@effect-oidc/core@workspace:packages/core"],
@@ -309,7 +444,11 @@
 
     "@effect-oidc/http": ["@effect-oidc/http@workspace:packages/http"],
 
+    "@effect-oidc/implicit": ["@effect-oidc/implicit@workspace:packages/implicit"],
+
     "@effect-oidc/introspection": ["@effect-oidc/introspection@workspace:packages/introspection"],
+
+    "@effect-oidc/keys-rotating": ["@effect-oidc/keys-rotating@workspace:packages/keys-rotating"],
 
     "@effect-oidc/lint": ["@effect-oidc/lint@workspace:packages/lint"],
 
@@ -319,7 +458,13 @@
 
     "@effect-oidc/logout-frontchannel": ["@effect-oidc/logout-frontchannel@workspace:packages/logout-frontchannel"],
 
+    "@effect-oidc/pairwise": ["@effect-oidc/pairwise@workspace:packages/pairwise"],
+
     "@effect-oidc/proofs": ["@effect-oidc/proofs@workspace:packages/proofs"],
+
+    "@effect-oidc/registration": ["@effect-oidc/registration@workspace:packages/registration"],
+
+    "@effect-oidc/request-object": ["@effect-oidc/request-object@workspace:packages/request-object"],
 
     "@effect-oidc/revocation": ["@effect-oidc/revocation@workspace:packages/revocation"],
 

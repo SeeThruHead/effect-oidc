@@ -41,5 +41,14 @@ export const plans: Readonly<Record<string, Readonly<Record<string, string>>>> =
     response_type: "code",
     client_registration: "static_client",
   },
+  "oidcc-dynamic-certification-test-plan": { response_type: "code" },
+  "oidcc-implicit-certification-test-plan": {
+    server_metadata: "discovery",
+    client_registration: "dynamic_client",
+  },
+  "oidcc-hybrid-certification-test-plan": {
+    server_metadata: "discovery",
+    client_registration: "dynamic_client",
+  },
   "oidcc-config-certification-test-plan": {},
 }

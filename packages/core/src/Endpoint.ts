@@ -4,9 +4,12 @@ import { BrowserToken, InteractionId, SessionId, SessionToken } from "./Ids.ts"
 import * as OAuthError from "./OAuthError.ts"
 import * as Registry from "./Registry.ts"
 
+export const Method = Schema.Literals(["GET", "POST", "PUT", "DELETE"])
+export type Method = typeof Method.Type
+
 export const Call = Schema.Struct({
+  method: Method,
   parameters: Schema.Array(Schema.Tuple([Schema.String, Schema.String])),
-  carrier: Schema.Literals(["Query", "Body"]),
   authorization: Schema.optionalKey(Schema.String),
   session: Schema.optionalKey(SessionToken),
   browser: Schema.optionalKey(BrowserToken),
@@ -23,8 +26,10 @@ export const Reply = Schema.TaggedUnion({
     body: Schema.Json,
     caching: Schema.Literals(["Public", "Never"]),
   },
+  Signed: { token: Schema.String },
   Created: { body: Schema.Json },
   Empty: {},
+  Deleted: {},
   Redirect: { location: Schema.String },
   AutoSubmit: { action: Schema.String, fields: Schema.Record(Schema.String, Schema.String) },
   Interact: { interaction: InteractionId },
@@ -59,8 +64,6 @@ export const Answer = Schema.Struct({
   browser: Schema.optionalKey(BrowserToken),
 })
 export type Answer = typeof Answer.Type
-
-export type Method = "GET" | "POST" | "PUT" | "DELETE"
 
 export type Endpoint = {
   readonly name: string

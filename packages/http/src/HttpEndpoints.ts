@@ -1,4 +1,10 @@
-import { Endpoints, type Answer, type Call, type Endpoint } from "@effect-oidc/core/Endpoint"
+import {
+  Endpoints,
+  type Answer,
+  type Call,
+  type Endpoint,
+  type Method,
+} from "@effect-oidc/core/Endpoint"
 import { BrowserToken, SessionToken } from "@effect-oidc/core/Ids"
 import { Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, type HttpServerResponse } from "effect/http"
@@ -60,11 +66,14 @@ const proofsOf = (request: HttpServerRequest.HttpServerRequest): Call["proofs"] 
     }),
   )
 
-export const callOf = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
+export const callOf = Effect.fnUntraced(function* (
+  request: HttpServerRequest.HttpServerRequest,
+  method: Method,
+) {
   const { authorization } = request.headers
   const call: Call = {
     parameters: yield* parametersOf(request),
-    carrier: request.method === "POST" ? "Body" : "Query",
+    method,
     proofs: proofsOf(request),
     ...browserOf(request),
     ...(authorization === undefined ? {} : { authorization }),
@@ -80,10 +89,10 @@ export const respond = (
 ): HttpServerResponse.HttpServerResponse =>
   BrowserCookies.apply(answer, Replies.responseTo(answer.reply, options), options)
 
-export const handle = (endpoint: Endpoint, options: HttpOptions["Service"]) =>
+export const handle = (endpoint: Endpoint, method: Method, options: HttpOptions["Service"]) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest
-    const call = yield* Effect.option(callOf(request))
+    const call = yield* Effect.option(callOf(request, method))
     if (Option.isNone(call)) return Replies.unreadable
 
     const answer = yield* endpoint.handle(call.value)
@@ -100,7 +109,7 @@ export const layer = Layer.effectDiscard(
 
     yield* Effect.forEach(installed, (endpoint) =>
       Effect.forEach(endpoint.methods, (method) =>
-        router.add(method, Replies.pathOf(endpoint.path), handle(endpoint, options)),
+        router.add(method, Replies.pathOf(endpoint.path), handle(endpoint, method, options)),
       ),
     )
   }),

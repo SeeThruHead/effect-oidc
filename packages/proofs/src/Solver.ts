@@ -7,7 +7,7 @@ export class SolverError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("SolverError", { cause: Schema.Defect() }) {}
 
-const MOST_WORK = 2_000_000
+const MOST_WORK = 200_000
 
 const failed = (cause: unknown) => new SolverError({ cause })
 

@@ -1,21 +1,22 @@
 import { GrantId, SessionId } from "@effect-oidc/core/Ids"
-import { Sessions } from "@effect-oidc/core/Sessions"
 import { formOf, respond } from "@effect-oidc/http/HttpEndpoints"
 import { HttpOptions } from "@effect-oidc/http/HttpOptions"
 import { Pages } from "@effect-oidc/ui-default/Pages"
 import * as Problems from "@effect-oidc/ui-default/Problems"
 import { CredentialId } from "@effect-oidc/webauthn/Ids"
 import { Passkeys, RegistrationAnswer, RegistrationOptions } from "@effect-oidc/webauthn/Passkeys"
-import { DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { SelfService } from "../account/SelfService.ts"
 import { valueOf } from "../admin/Forms.ts"
 import { Settings } from "../app/Settings.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { LinkToken, OneTimeLinks } from "../links/OneTimeLinks.ts"
+import { Passwords } from "../passwords/Passwords.ts"
 import { displayName, Profile, type User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
 import { accountPage, linkPage, policy } from "./ProductPages.ts"
+import { makeStartOwnSession } from "./SignInSteps.ts"
 import { SignedOut, Visitors } from "./Visitors.ts"
 
 const linkPath = HttpRouter.schemaPathParams(Schema.Struct({ token: LinkToken }))
@@ -53,8 +54,9 @@ export const layer = Layer.effectDiscard(
     const options = yield* HttpOptions
     const pages = yield* Pages
     const passkeys = yield* Passkeys
+    const passwords = yield* Passwords
     const self = yield* SelfService
-    const sessions = yield* Sessions
+    const startOwnSession = yield* makeStartOwnSession
     const users = yield* Users
     const visitors = yield* Visitors
     const route = Problems.shown(pages)
@@ -62,6 +64,8 @@ export const layer = Layer.effectDiscard(
     const signedIn = Effect.flatMap(HttpServerRequest.HttpServerRequest, visitors.signedIn)
 
     const me = Effect.map(signedIn, ({ user }) => user)
+
+    const recentMe = Effect.flatMap(HttpServerRequest.HttpServerRequest, visitors.recentlySignedIn)
 
     const seen = Effect.map(HttpServerRequest.HttpServerRequest, visitors.seen)
 
@@ -83,18 +87,10 @@ export const layer = Layer.effectDiscard(
       const enabled = Option.filter(user, ({ disabled }) => !disabled)
       if (Option.isNone(enabled)) return yield* new SignedOut()
 
-      const at = yield* DateTime.now
       const from = yield* seen
-      const started = yield* sessions.start({ account, at, amr: USED_LINK })
       yield* auditLog.append({ _tag: "LinkUsed", purpose }, account, from)
 
-      return respond(
-        {
-          reply: { _tag: "Redirect", location: "/account" },
-          session: { _tag: "Start", session: started.token, id: started.session.id },
-        },
-        options,
-      )
+      return yield* startOwnSession(account, USED_LINK)
     })
 
     const account = Effect.fnUntraced(function* (problem: string | undefined, status: number) {
@@ -104,10 +100,12 @@ export const layer = Layer.effectDiscard(
         sessions: self.sessions({ user, session: session.id }),
         apps: self.apps(user),
         audit: self.audit(user),
+        password: passwords.status(user.id),
       })
       const page = accountPage({
         ...own,
         audit: own.audit.slice(0, SHOWN_EVENTS),
+        password: passwords.isOn ? own.password : undefined,
         frame: { appName, isAdmin: user.admin, current: "/account" },
         user,
         problem,
@@ -138,7 +136,7 @@ export const layer = Layer.effectDiscard(
     })
 
     const addPasskey = Effect.gen(function* () {
-      const user = yield* me
+      const user = yield* recentMe
       const fields = yield* posted
       const added = yield* register(user, valueOf(fields, "answer")).pipe(
         Effect.asSome,

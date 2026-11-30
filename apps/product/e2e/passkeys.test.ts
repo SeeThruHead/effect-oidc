@@ -49,6 +49,16 @@ const signInHere = Effect.fnUntraced(function* (page: Page) {
   yield* arriveAt(page, "/account")
 })
 
+const signInWithPassword = Effect.fnUntraced(function* (
+  page: Page,
+  username: string,
+  password: string,
+) {
+  yield* fill(page, "Username", username)
+  yield* fill(page, "Password", password)
+  yield* press(page, "Sign in with a password")
+})
+
 const callRpc = Effect.fnUntraced(function* (page: Page, tag: string, payload: unknown) {
   yield* visit(page, "/account")
 
@@ -141,6 +151,20 @@ layer(Running.layer, { timeout: "60 seconds", excludeTestServices: true })(
           const keptOut = yield* act(() => visitor.getByText("not_allowed").count())
           const refusedRpc = yield* callRpc(visitor, "clients.list", null)
 
+          yield* fill(visitor, "New password, at least 12 characters", "grace's long one")
+          yield* press(visitor, "Set a password")
+          yield* act(() => visitor.getByRole("button", { name: "Change the password" }).waitFor())
+          const elsewhere = yield* newPerson
+          const other = yield* act(() => elsewhere.newPage())
+          yield* act(() => other.goto(authorize))
+          yield* signInWithPassword(other, "grace", "not the one")
+          const mismatch = yield* act(() => other.getByText("That did not match").count())
+          yield* signInWithPassword(other, "grace", "grace's long one")
+          yield* act(() => other.waitForURL(`${callback}?**`))
+          const passwordCode = new URL(other.url()).searchParams.get("code")
+
+          assert.strictEqual(mismatch, 1)
+          assert.isNotNull(passwordCode)
           assert.strictEqual(lastPasskey, 1)
           assert.strictEqual(returned.searchParams.get("state"), "s")
           assert.isNotNull(returned.searchParams.get("code"))

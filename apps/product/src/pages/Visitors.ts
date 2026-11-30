@@ -2,15 +2,17 @@ import type { SessionToken } from "@effect-oidc/core/Ids"
 import { Sessions, type Session, type SessionsUnavailable } from "@effect-oidc/core/Sessions"
 import { browserOf } from "@effect-oidc/http/HttpEndpoints"
 import type { Origin } from "@effect-oidc/webauthn/Ids"
-import { Context, Effect, Layer, Option, Schema } from "effect"
+import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { HttpServerRequest, type Headers } from "effect/http"
-import { NotAllowed } from "../api/Contract.ts"
+import { NotAllowed, Refused } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
 import type { Seen } from "../audit/AuditLog.ts"
 import type { User } from "../users/User.ts"
 import { Users, type UsersUnavailable } from "../users/Users.ts"
 
 const LONGEST_AGENT = 300
+
+const RECENT = Duration.minutes(15)
 
 export class SignedOut extends Schema.TaggedError<SignedOut, { readonly brand: unique symbol }>()(
   "SignedOut",
@@ -45,6 +47,9 @@ export class Visitors extends Context.Service<
     readonly signedIn: (
       request: HttpServerRequest.HttpServerRequest,
     ) => Effect.Effect<SignedIn, SignedOut | SessionsUnavailable | UsersUnavailable>
+    readonly recentlySignedIn: (
+      request: HttpServerRequest.HttpServerRequest,
+    ) => Effect.Effect<User, Refused | SignedOut | SessionsUnavailable | UsersUnavailable>
   }
 >()("@effect-oidc/product/Visitors") {
   static readonly layer = Layer.effect(
@@ -86,6 +91,18 @@ export class Visitors extends Context.Service<
         return yield* holding(token)
       })
 
+      const recentlySignedIn = Effect.fn("Visitors.recentlySignedIn")(function* (
+        request: HttpServerRequest.HttpServerRequest,
+      ) {
+        const { session, user } = yield* signedIn(request)
+        const now = yield* DateTime.now
+        const oldest = DateTime.subtractDuration(now, RECENT)
+        if (DateTime.isLessThan(session.signIn.at, oldest))
+          return yield* new Refused({ reason: "sign in again first, at /sign-in" })
+
+        return user
+      })
+
       const checkOrigin = Effect.fn("Visitors.checkOrigin")(function* (headers: Headers.Headers) {
         if (!isFromOurPages(headers, origin)) return yield* new NotAllowed()
       })
@@ -94,7 +111,14 @@ export class Visitors extends Context.Service<
         checkOrigin(headers),
       )
 
-      return Visitors.of({ seen, checkOrigin, fromOurPages, holding, signedIn })
+      return Visitors.of({
+        seen,
+        checkOrigin,
+        fromOurPages,
+        holding,
+        signedIn,
+        recentlySignedIn,
+      })
     }),
   )
 }

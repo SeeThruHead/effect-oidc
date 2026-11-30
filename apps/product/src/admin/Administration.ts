@@ -16,6 +16,7 @@ import {
 import { Groups, type Group, type GroupName } from "../groups/Groups.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
+import { Passwords } from "../passwords/Passwords.ts"
 import { claimsOf } from "../users/Accounts.ts"
 import type { GroupId, Profile, User } from "../users/User.ts"
 import { NoSuchUser, Users } from "../users/Users.ts"
@@ -59,6 +60,7 @@ export class Administration extends Context.Service<
       const linkMail = yield* LinkMail
       const links = yield* OneTimeLinks
       const passkeys = yield* Passkeys
+      const passwords = yield* Passwords
       const signOuts = yield* SignOut
       const users = yield* Users
 
@@ -112,6 +114,7 @@ export class Administration extends Context.Service<
         yield* signOuts.everywhere(id)
         const own = yield* passkeys.ofAccount(id)
         yield* Effect.forEach(own, (passkey) => passkeys.remove(id, passkey.id), { discard: true })
+        yield* passwords.remove(id)
         yield* users.remove(id)
         yield* record({ _tag: "AccountChanged", by }, id)
       }, answering)

@@ -24,7 +24,9 @@ import * as LogoutRoutes from "@effect-oidc/ui-default/LogoutRoutes"
 import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
 import { BunCrypto, BunSocket } from "@effect/platform-bun"
 import { Duration, Effect, Layer, Option, Redacted } from "effect"
+import { Kdf, Password } from "effect/crypto"
 import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
+import { RateLimiter } from "effect/persistence"
 import * as ClientAccess from "../access/ClientAccess.ts"
 import { PasskeySignIn } from "../access/PasskeySignIn.ts"
 import { SignOut } from "../access/SignOut.ts"
@@ -38,9 +40,12 @@ import { Groups } from "../groups/Groups.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
 import * as AccountRoutes from "../pages/AccountRoutes.ts"
+import * as PasswordRoutes from "../pages/PasswordRoutes.ts"
 import * as ProductPages from "../pages/ProductPages.ts"
 import * as SignInRoutes from "../pages/SignInRoutes.ts"
 import { Visitors } from "../pages/Visitors.ts"
+import { Passwords } from "../passwords/Passwords.ts"
+import { Sealed } from "../passwords/Sealed.ts"
 import * as Accounts from "../users/Accounts.ts"
 import { Users } from "../users/Users.ts"
 import * as Bootstrap from "./Bootstrap.ts"
@@ -134,9 +139,16 @@ const Mail = Layer.unwrap(
   ),
 )
 
+const PasswordSignIn = Passwords.layer.pipe(
+  Layer.provide(Sealed.layer),
+  Layer.provide(Password.layer({ algorithm: Kdf.argon2id() })),
+  Layer.provide(RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory))),
+)
+
 const Actions = Layer.mergeAll(Administration.layer, SelfService.layer, PasskeySignIn.layer).pipe(
   Layer.provide(SignOut.layer),
   Layer.provideMerge(Mail),
+  Layer.provideMerge(PasswordSignIn),
 )
 
 export const layerCore = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer, Actions).pipe(
@@ -176,6 +188,7 @@ export const layer = Layer.mergeAll(
   LogoutRoutes.layer,
   SignInRoutes.layer,
   AccountRoutes.layer,
+  PasswordRoutes.layer,
   AdminRoutes.layer,
   Api.layer,
   Health,

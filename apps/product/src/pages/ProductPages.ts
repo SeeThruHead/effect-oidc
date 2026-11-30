@@ -2,11 +2,13 @@ import { escape } from "@effect-oidc/http/Html"
 import * as Default from "@effect-oidc/ui-default/Pages"
 import { button, page } from "@effect-oidc/ui-default/Shell"
 import type { Passkey } from "@effect-oidc/webauthn/Passkeys"
-import { DateTime, Effect, Layer } from "effect"
+import { DateTime, Effect, Layer, Option, Redacted } from "effect"
 import { auditRows } from "../admin/AdminPages.ts"
 import type { Fields } from "../admin/Forms.ts"
 import type { AppView, SessionView } from "../api/Contract.ts"
+import { Settings } from "../app/Settings.ts"
 import type { AuditEntry } from "../audit/AuditLog.ts"
+import type { Enrolment, Status } from "../passwords/Passwords.ts"
 import { displayName, type User } from "../users/User.ts"
 import * as Layout from "./Layout.ts"
 import * as PasskeyScript from "./PasskeyScript.ts"
@@ -27,7 +29,10 @@ const passkeyForm = (options: {
 
 const stepBeside = (action: string, step: string): string => action.replace(/\/sign-in$/, step)
 
-const signIn = (view: Default.SignInView): string =>
+const passwordForm = (action: string): string =>
+  `<form method="post" action="${escape(action)}"><label>Username<input name="username" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><label>Code, if you have set one up<input name="code" autocomplete="one-time-code"></label><button id="password">Sign in with a password</button></form>`
+
+const signIn = (byPassword: boolean) => (view: Default.SignInView) =>
   page(
     "Sign in",
     `${Default.logo(view.client)}${Default.heading(view)}${
@@ -39,12 +44,17 @@ const signIn = (view: Default.SignInView): string =>
       fields: "",
       submit: "Sign in with a passkey",
       problem: view.problem,
-    })}${button(view.cancel, "Cancel")}${scriptTag}`,
+    })}${byPassword ? passwordForm(stepBeside(view.action, "/password")) : ""}${button(view.cancel, "Cancel")}${scriptTag}`,
   )
 
 export const layer = Layer.effect(
   Default.Pages,
-  Effect.map(Default.Pages, (pages) => Default.Pages.of({ ...pages, policy, signIn })),
+  Effect.gen(function* () {
+    const pages = yield* Default.Pages
+    const { passwords } = yield* Settings
+
+    return Default.Pages.of({ ...pages, policy, signIn: signIn(passwords) })
+  }),
 ).pipe(Layer.provide(Default.Pages.layer))
 
 export const linkPage = (action: string, appName: string): string =>
@@ -59,6 +69,7 @@ export const ownSignInPage = (view: {
   readonly appName: string
   readonly problem: string | undefined
   readonly byEmail: boolean
+  readonly byPassword: boolean
 }): string =>
   page(
     "Sign in",
@@ -69,7 +80,7 @@ export const ownSignInPage = (view: {
       fields: "",
       submit: "Sign in with a passkey",
       problem: view.problem,
-    })}${view.byEmail ? emailForm : ""}${scriptTag}`,
+    })}${view.byPassword ? passwordForm("/sign-in/password") : ""}${view.byEmail ? emailForm : ""}${scriptTag}`,
   )
 
 export const linkSentPage = (appName: string): string =>
@@ -142,6 +153,54 @@ const namesSection = (user: User): string => {
   )
 }
 
+const codeActions = (recoveryLeft: number): string =>
+  `<p>Codes from your authenticator app are required with your password. ${recoveryLeft} recovery codes are left.</p>${Layout.action("/account/code/remove", "Turn codes off", "danger")}`
+
+const passwordActions = ({ recoveryLeft }: Status): string => {
+  const codes = Option.match(recoveryLeft, {
+    onNone: () => Layout.action("/account/code/start", "Require a code too"),
+    onSome: codeActions,
+  })
+
+  return `<p></p><div class="actions">${codes}${Layout.action("/account/password/remove", "Remove the password", "danger")}</div>`
+}
+
+const passwordSection = (status: Status): string =>
+  Layout.section(
+    "Password",
+    Layout.form({
+      action: "/account/password",
+      submit: status.isSet ? "Change the password" : "Set a password",
+      problem: undefined,
+      body: `<label>New password, at least 12 characters<input name="password" type="password" minlength="12" maxlength="256" required autocomplete="new-password"></label>`,
+    }) + (status.isSet ? passwordActions(status) : ""),
+  )
+
+export const codePage = (view: {
+  readonly frame: Layout.Frame
+  readonly enrolment: Enrolment
+  readonly problem: string | undefined
+}): string =>
+  Layout.layout(
+    view.frame,
+    "Set up codes",
+    `<section><p>Type this key into your authenticator app, or ${Layout.link(Redacted.value(view.enrolment.uri), "open it there")}, then enter the code it shows.</p><output>${escape(Redacted.value(view.enrolment.secret))}</output><p></p>${Layout.form(
+      {
+        action: "/account/code",
+        submit: "Confirm",
+        problem: view.problem,
+        body: `<label>Code<input name="code" inputmode="numeric" required autocomplete="one-time-code"></label>`,
+      },
+    )}</section>`,
+  )
+
+export const recoveryPage = (frame: Layout.Frame, codes: ReadonlyArray<string>): string =>
+  Layout.layout(
+    frame,
+    "Recovery codes",
+    `<section><p>Keep these somewhere safe. Each one works once in place of a code, and they are not shown again.</p><output>${codes.map(escape).join("<br>")}</output><p></p>${Layout.link("/account", "Done")}</section>`,
+  )
+
 export const accountPage = (view: {
   readonly frame: Layout.Frame
   readonly user: User
@@ -149,6 +208,7 @@ export const accountPage = (view: {
   readonly sessions: ReadonlyArray<OpenSession>
   readonly apps: ReadonlyArray<typeof AppView.Type>
   readonly audit: ReadonlyArray<AuditEntry>
+  readonly password: Status | undefined
   readonly problem: string | undefined
 }): string =>
   Layout.layout(
@@ -156,6 +216,7 @@ export const accountPage = (view: {
     displayName(view.user),
     [
       passkeySection(view.passkeys, view.problem),
+      view.password === undefined ? "" : passwordSection(view.password),
       namesSection(view.user),
       Layout.section(
         "Where you are signed in",

@@ -1,0 +1,119 @@
+import { formOf } from "@effect-oidc/http/HttpEndpoints"
+import { Pages } from "@effect-oidc/ui-default/Pages"
+import * as Problems from "@effect-oidc/ui-default/Problems"
+import { Effect, Layer, Option, Schema } from "effect"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { SelfService } from "../account/SelfService.ts"
+import { valueOf } from "../admin/Forms.ts"
+import { NotAllowed, Refused } from "../api/Contract.ts"
+import { Settings } from "../app/Settings.ts"
+import { AuditLog, type AuditEvent } from "../audit/AuditLog.ts"
+import { NewPassword, Passwords, type Enrolment } from "../passwords/Passwords.ts"
+import type { User } from "../users/User.ts"
+import type { Frame } from "./Layout.ts"
+import { codePage, recoveryPage } from "./ProductPages.ts"
+import { Visitors } from "./Visitors.ts"
+
+const decodePassword = Schema.decodeEffect(NewPassword)
+
+const back = HttpServerResponse.redirect("/account", { status: 303 })
+
+const posted = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
+
+export const layer = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const router = yield* HttpRouter.HttpRouter
+    const { appName } = yield* Settings
+    const audit = yield* AuditLog
+    const pages = yield* Pages
+    const passwords = yield* Passwords
+    const self = yield* SelfService
+    const visitors = yield* Visitors
+    const route = Problems.shown(pages)
+
+    const me = Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest
+      yield* visitors.fromOurPages
+      if (!passwords.isOn) return yield* new NotAllowed()
+
+      return yield* visitors.recentlySignedIn(request)
+    })
+
+    const record = Effect.fnUntraced(function* (event: AuditEvent, user: User) {
+      const request = yield* HttpServerRequest.HttpServerRequest
+
+      yield* audit.append(event, user.id, visitors.seen(request))
+    })
+
+    const frame = (user: User): Frame => ({ appName, isAdmin: user.admin, current: "/account" })
+
+    const setPassword = Effect.gen(function* () {
+      const user = yield* me
+      const fields = yield* posted
+      const password = yield* Effect.mapError(
+        decodePassword(valueOf(fields, "password")),
+        () => new Refused({ reason: "a password has 12 to 256 characters" }),
+      )
+      yield* passwords.set(user.id, password)
+      yield* record({ _tag: "PasswordSet" }, user)
+
+      return back
+    })
+
+    const removePassword = Effect.gen(function* () {
+      const user = yield* me
+      const own = yield* self.passkeys(user)
+      if (own.length === 0)
+        return yield* new Refused({ reason: "add a passkey before removing your password" })
+
+      yield* passwords.remove(user.id)
+      yield* record({ _tag: "PasswordRemoved" }, user)
+
+      return back
+    })
+
+    const showCode = (user: User, enrolment: Enrolment, problem: string | undefined) =>
+      Problems.html(
+        codePage({ frame: frame(user), enrolment, problem }),
+        problem === undefined ? 200 : 400,
+      )
+
+    const startCode = Effect.gen(function* () {
+      const user = yield* me
+      const status = yield* passwords.status(user.id)
+      if (!status.isSet) return yield* new Refused({ reason: "set a password first" })
+
+      const enrolment = yield* passwords.startCode(user)
+
+      return showCode(user, enrolment, undefined)
+    })
+
+    const confirmCode = Effect.gen(function* () {
+      const user = yield* me
+      const fields = yield* posted
+      const codes = yield* passwords.confirmCode(user.id, valueOf(fields, "code"))
+      if (Option.isNone(codes)) {
+        const enrolment = yield* passwords.startCode(user)
+
+        return showCode(user, enrolment, "That code did not match. Scan or type the new key.")
+      }
+      yield* record({ _tag: "CodeSet" }, user)
+
+      return Problems.html(recoveryPage(frame(user), codes.value), 200)
+    })
+
+    const removeCode = Effect.gen(function* () {
+      const user = yield* me
+      yield* passwords.removeCode(user.id)
+      yield* record({ _tag: "CodeRemoved" }, user)
+
+      return back
+    })
+
+    yield* router.add("POST", "/account/password", route(setPassword))
+    yield* router.add("POST", "/account/password/remove", route(removePassword))
+    yield* router.add("POST", "/account/code/start", route(startCode))
+    yield* router.add("POST", "/account/code", route(confirmCode))
+    yield* router.add("POST", "/account/code/remove", route(removeCode))
+  }),
+)

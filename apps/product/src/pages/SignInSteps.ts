@@ -1,0 +1,54 @@
+import { InteractionId, type AccountId } from "@effect-oidc/core/Ids"
+import type { Shown, Visit } from "@effect-oidc/core/Interactions"
+import { Sessions } from "@effect-oidc/core/Sessions"
+import { browserOf, respond } from "@effect-oidc/http/HttpEndpoints"
+import { HttpOptions } from "@effect-oidc/http/HttpOptions"
+import type { SignInView } from "@effect-oidc/ui-default/Pages"
+import { DateTime, Effect, Option, Schema } from "effect"
+import { HttpRouter, HttpServerRequest } from "effect/http"
+
+const decodePath = HttpRouter.schemaPathParams(Schema.Struct({ id: InteractionId }))
+
+export const currentVisit = Effect.gen(function* () {
+  const request = yield* HttpServerRequest.HttpServerRequest
+  const { id } = yield* decodePath
+  const { browser, session } = browserOf(request)
+  const visit: Visit = {
+    interaction: id,
+    browser: Option.fromUndefinedOr(browser),
+    session: Option.fromUndefinedOr(session),
+  }
+
+  return visit
+})
+
+export const refusedView = ({ interaction }: Visit, shown: Shown, problem: string): SignInView => ({
+  client: shown.client,
+  action: `/interaction/${interaction}/sign-in`,
+  cancel: `/interaction/${interaction}/deny`,
+  loginHint: "",
+  again: undefined,
+  keep: undefined,
+  problem,
+})
+
+export const makeStartOwnSession = Effect.gen(function* () {
+  const options = yield* HttpOptions
+  const sessions = yield* Sessions
+
+  return Effect.fn("SignInSteps.startOwnSession")(function* (
+    account: AccountId,
+    amr: ReadonlyArray<string>,
+  ) {
+    const at = yield* DateTime.now
+    const started = yield* sessions.start({ account, at, amr })
+
+    return respond(
+      {
+        reply: { _tag: "Redirect", location: "/account" },
+        session: { _tag: "Start", session: started.token, id: started.session.id },
+      },
+      options,
+    )
+  })
+})

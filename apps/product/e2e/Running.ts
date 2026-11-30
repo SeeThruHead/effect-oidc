@@ -76,6 +76,7 @@ export class Running extends Context.Service<
               OIDC_APP_NAME: "Test ID",
               OIDC_DATA_DIR: directory,
               OIDC_WRAPPING_KEY_FILE: `${directory}/wrapping-key`,
+              OIDC_PASSWORDS: "true",
             }),
           ),
         ),

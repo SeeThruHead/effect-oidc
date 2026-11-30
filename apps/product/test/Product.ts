@@ -13,39 +13,46 @@ import { profile } from "./Domain.ts"
 
 export const origin = "https://id.example"
 
-const Configured = Layer.unwrap(
-  Effect.gen(function* () {
-    const files = yield* FileSystem.FileSystem
-    const directory = yield* files.makeTempDirectoryScoped()
-    yield* files.writeFileString(
-      `${directory}/wrapping-key`,
-      "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-    )
+type Configuration = Readonly<Record<string, string>>
 
-    return Settings.layer.pipe(
-      Layer.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromUnknown({
-            OIDC_ISSUER: origin,
-            OIDC_DATA_DIR: directory,
-            OIDC_WRAPPING_KEY_FILE: `${directory}/wrapping-key`,
-          }),
+const configured = (changes: Configuration) =>
+  Layer.unwrap(
+    Effect.gen(function* () {
+      const files = yield* FileSystem.FileSystem
+      const directory = yield* files.makeTempDirectoryScoped()
+      yield* files.writeFileString(
+        `${directory}/wrapping-key`,
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      )
+
+      return Settings.layer.pipe(
+        Layer.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({
+              OIDC_ISSUER: origin,
+              OIDC_DATA_DIR: directory,
+              OIDC_WRAPPING_KEY_FILE: `${directory}/wrapping-key`,
+              ...changes,
+            }),
+          ),
         ),
-      ),
-    )
-  }),
-).pipe(Layer.provide(BunServices.layer))
+      )
+    }),
+  ).pipe(Layer.provide(BunServices.layer))
 
-export const layer = Layer.mergeAll(
-  AccountHandlers.layer,
-  AdminHandlers.layer,
-  Guards.layerSignedIn,
-  Guards.layerAdmins,
-).pipe(
-  Layer.provideMerge(Server.layerCore),
-  Layer.provide(BunServices.layer),
-  Layer.provideMerge(Configured),
-)
+export const layerWith = (changes: Configuration) =>
+  Layer.mergeAll(
+    AccountHandlers.layer,
+    AdminHandlers.layer,
+    Guards.layerSignedIn,
+    Guards.layerAdmins,
+  ).pipe(
+    Layer.provideMerge(Server.layerCore),
+    Layer.provide(BunServices.layer),
+    Layer.provideMerge(configured(changes)),
+  )
+
+export const layer = layerWith({})
 
 export const headersFor = Effect.fnUntraced(function* (user: User, from = origin) {
   const sessions = yield* Sessions

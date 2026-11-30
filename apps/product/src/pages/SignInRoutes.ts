@@ -1,102 +1,127 @@
-import { InteractionId } from "@effect-oidc/core/Ids"
-import { Interactions, type Visit } from "@effect-oidc/core/Interactions"
-import { Sessions } from "@effect-oidc/core/Sessions"
-import { browserOf, formOf, respond } from "@effect-oidc/http/HttpEndpoints"
+import { Interactions } from "@effect-oidc/core/Interactions"
+import { formOf, respond } from "@effect-oidc/http/HttpEndpoints"
 import { HttpOptions } from "@effect-oidc/http/HttpOptions"
 import { Pages } from "@effect-oidc/ui-default/Pages"
 import * as Problems from "@effect-oidc/ui-default/Problems"
 import { Passkeys, SignInOptions } from "@effect-oidc/webauthn/Passkeys"
-import { DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { NOT_RECOGNISED, PasskeySignIn, USED_PASSKEY } from "../access/PasskeySignIn.ts"
 import { valueOf } from "../admin/Forms.ts"
 import { NotAllowed } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
+import { AuditLog, type Seen } from "../audit/AuditLog.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
+import { Passwords, type Attempt } from "../passwords/Passwords.ts"
 import { Email } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
 import * as PasskeyScript from "./PasskeyScript.ts"
 import { linkSentPage, ownSignInPage, policy } from "./ProductPages.ts"
+import { currentVisit, makeStartOwnSession, refusedView } from "./SignInSteps.ts"
 import { Visitors } from "./Visitors.ts"
 
 const decodeEmail = Schema.decodeOption(Email)
 
-const decodePath = HttpRouter.schemaPathParams(Schema.Struct({ id: InteractionId }))
+const NO_MATCH = "That did not match. Check the username, password and code."
+
+const posted = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
     const { appName, emailSignIn } = yield* Settings
+    const audit = yield* AuditLog
     const interactions = yield* Interactions
     const linkMail = yield* LinkMail
     const options = yield* HttpOptions
     const pages = yield* Pages
     const passkeys = yield* Passkeys
-    const sessions = yield* Sessions
+    const passwords = yield* Passwords
     const signIns = yield* PasskeySignIn
+    const startOwnSession = yield* makeStartOwnSession
     const users = yield* Users
     const visitors = yield* Visitors
     const route = Problems.shown(pages)
+    const byEmail = emailSignIn && linkMail.isOn
 
-    const visit = Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest
-      const { id } = yield* decodePath
-      const { browser, session } = browserOf(request)
-      const visiting: Visit = {
-        interaction: id,
-        browser: Option.fromUndefinedOr(browser),
-        session: Option.fromUndefinedOr(session),
-      }
-
-      return visiting
-    })
+    const seen = Effect.map(HttpServerRequest.HttpServerRequest, visitors.seen)
 
     const challenge = Effect.flatMap(
       passkeys.startSignIn,
       HttpServerResponse.schemaJson(SignInOptions),
     )
 
-    const presented = Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest
-      const fields = yield* formOf(request)
-      const seen = visitors.seen(request)
-      const holder = yield* signIns.holderOf(valueOf(fields, "answer"), seen)
+    const withPasskey = Effect.gen(function* () {
+      const fields = yield* posted
+      const from = yield* seen
+      const holder = yield* signIns.holderOf(valueOf(fields, "answer"), from)
+      yield* Effect.transposeOption(Option.map(holder, (user) => signIns.recordFor(user, from)))
 
-      return Option.map(holder, (user) => ({ user, seen }))
+      return Option.map(holder, (user) => ({ user, amr: USED_PASSKEY }))
     })
 
-    const startForApp = Effect.andThen(Effect.flatMap(visit, interactions.show), challenge)
+    const tried = Effect.fnUntraced(function* (attempt: Attempt, from: Seen) {
+      const verified = yield* passwords.check(attempt)
+      const account = Option.map(verified, ({ user }) => user.id)
+      yield* audit.append(
+        Option.isSome(verified)
+          ? { _tag: "SignedIn", method: "password" }
+          : { _tag: "SignInFailed", reason: "password" },
+        Option.getOrUndefined(account),
+        from,
+      )
 
-    const finishForApp = Effect.gen(function* () {
-      const visiting = yield* visit
-      const shown = yield* interactions.show(visiting)
-      const proven = yield* presented
+      return verified
+    })
+
+    const withPassword = Effect.gen(function* () {
+      if (!passwords.isOn) return yield* new NotAllowed()
+      const fields = yield* posted
+      const from = yield* seen
+
+      return yield* tried(
+        {
+          username: valueOf(fields, "username"),
+          password: Redacted.make(valueOf(fields, "password")),
+          code: valueOf(fields, "code"),
+        },
+        from,
+      )
+    })
+
+    type Proof = typeof withPasskey | typeof withPassword
+
+    const startForApp = Effect.andThen(Effect.flatMap(currentVisit, interactions.show), challenge)
+
+    const finishForApp = Effect.fnUntraced(function* (proof: Proof, problem: string) {
+      const visit = yield* currentVisit
+      const shown = yield* interactions.show(visit)
+      const proven = yield* proof
       if (Option.isNone(proven))
-        return Problems.html(
-          pages.signIn({
-            client: shown.client,
-            action: `/interaction/${visiting.interaction}/sign-in`,
-            cancel: `/interaction/${visiting.interaction}/deny`,
-            loginHint: "",
-            again: undefined,
-            keep: undefined,
-            problem: NOT_RECOGNISED,
-          }),
-          401,
-          pages.policy,
-        )
+        return Problems.html(pages.signIn(refusedView(visit, shown, problem)), 401, pages.policy)
 
-      const { seen, user } = proven.value
-      const answer = yield* interactions.signIn(visiting, { account: user.id, amr: USED_PASSKEY })
-      yield* signIns.recordFor(user, seen)
+      const { amr, user } = proven.value
+      const answer = yield* interactions.signIn(visit, { account: user.id, amr })
 
       return respond(answer, options)
     })
 
-    const byEmail = emailSignIn && linkMail.isOn
-
     const showOwn = (problem: string | undefined, status: number) =>
-      Problems.html(ownSignInPage({ appName, problem, byEmail }), status, policy)
+      Problems.html(
+        ownSignInPage({ appName, problem, byEmail, byPassword: passwords.isOn }),
+        status,
+        policy,
+      )
+
+    const finishOwn = Effect.fnUntraced(function* (proof: Proof, problem: string) {
+      yield* visitors.fromOurPages
+      const proven = yield* proof
+      if (Option.isNone(proven)) return showOwn(problem, 401)
+
+      const { amr, user } = proven.value
+
+      return yield* startOwnSession(user.id, amr)
+    })
 
     const sendLinkTo = Effect.fnUntraced(function* (address: string) {
       const email = decodeEmail(address.trim())
@@ -111,37 +136,27 @@ export const layer = Layer.effectDiscard(
       yield* visitors.fromOurPages
       if (!byEmail) return yield* new NotAllowed()
 
-      const request = yield* HttpServerRequest.HttpServerRequest
-      const fields = yield* formOf(request)
+      const fields = yield* posted
       yield* sendLinkTo(valueOf(fields, "email"))
 
       return Problems.html(linkSentPage(appName), 200)
     })
 
-    const finishOwn = Effect.gen(function* () {
-      yield* visitors.fromOurPages
-      const proven = yield* presented
-      if (Option.isNone(proven)) return showOwn(NOT_RECOGNISED, 401)
-
-      const { seen, user } = proven.value
-      const at = yield* DateTime.now
-      const started = yield* sessions.start({ account: user.id, at, amr: USED_PASSKEY })
-      yield* signIns.recordFor(user, seen)
-
-      return respond(
-        {
-          reply: { _tag: "Redirect", location: "/account" },
-          session: { _tag: "Start", session: started.token, id: started.session.id },
-        },
-        options,
-      )
-    })
-
     yield* router.add("POST", "/interaction/:id/passkey-options", route(startForApp))
-    yield* router.add("POST", "/interaction/:id/passkey", route(finishForApp))
+    yield* router.add(
+      "POST",
+      "/interaction/:id/passkey",
+      route(finishForApp(withPasskey, NOT_RECOGNISED)),
+    )
+    yield* router.add(
+      "POST",
+      "/interaction/:id/password",
+      route(finishForApp(withPassword, NO_MATCH)),
+    )
     yield* router.add("GET", "/sign-in", showOwn(undefined, 200))
     yield* router.add("POST", "/sign-in/passkey-options", route(challenge))
-    yield* router.add("POST", "/sign-in/passkey", route(finishOwn))
+    yield* router.add("POST", "/sign-in/passkey", route(finishOwn(withPasskey, NOT_RECOGNISED)))
+    yield* router.add("POST", "/sign-in/password", route(finishOwn(withPassword, NO_MATCH)))
     yield* router.add("POST", "/sign-in/email", route(mailLink))
     yield* router.add(
       "GET",

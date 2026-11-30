@@ -314,6 +314,14 @@ export const eventText = (event: AuditEvent): string => {
       return "was signed out everywhere"
     case "AccountChanged":
       return `was changed by ${event.by}`
+    case "PasswordSet":
+      return "set a password"
+    case "PasswordRemoved":
+      return "removed their password"
+    case "CodeSet":
+      return "set up one-time codes"
+    case "CodeRemoved":
+      return "turned one-time codes off"
     case "AppChanged":
       return `changed the app ${event.client}`
     case "GroupChanged":

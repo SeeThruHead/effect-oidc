@@ -1,0 +1,181 @@
+{
+  "plan": "fapi-ciba-id1-test-plan",
+  "suite": "release-v5.3.5",
+  "modules": [
+    {
+      "module": "fapi-ciba-id1-discovery-end-point-verification",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-user-rejects-authentication",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-multiple-call-to-token-endpoint",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-auth-req-id-expired",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-authorization-request-with-binding-message-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-other-scope-order-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-requested-expiry-as-string-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-authorization-request-with-potentially-bad-binding-message",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-missing-aud-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-bad-aud-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-missing-iss-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-bad-iss-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-missing-exp-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-expired-exp-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-exp-is-70-minutes-in-future-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-missing-iat-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-missing-nbf-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-nbf-is-10-minutes-in-future-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-nbf-is-70-minutes-in-past-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-missing-jti-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-signature-algorithm-is-none-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-signature-algorithm-is-bad-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-signature-algorithm-is-RS256-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-request-object-signed-by-other-client-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-authorization-request-with-multiple-hints-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-wrong-auth-req-id-in-token-endpoint-request",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-without-client-assertion-in-token-endpoint-request",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-invalid-client-assertions-in-backchannel-authorization-request-fail",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-client-assertion-signature-algorithm-in-token-endpoint-request-is-RS256-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-client-assertion-with-iss-aud-to-token-endpoint-succeeds",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-unsigned-backchannel-authorization-request-fails",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-refresh-token",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-mtls-holder-of-key-required",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "fapi-ciba-id1-ensure-mtls-holder-of-key-required-at-non-alias-token-endpoint",
+      "result": "SKIPPED",
+      "findings": []
+    }
+  ]
+}

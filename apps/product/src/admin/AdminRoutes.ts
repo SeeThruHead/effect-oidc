@@ -1,19 +1,17 @@
 import { AccountId, ClientId } from "@effect-oidc/core/Ids"
 import { formOf } from "@effect-oidc/http/HttpEndpoints"
-import { Pages } from "@effect-oidc/ui-default/Pages"
 import * as Problems from "@effect-oidc/ui-default/Problems"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { NotAllowed, Refused } from "../api/Contract.ts"
+import { Refused } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { Clients, type NewSecret } from "../clients/Clients.ts"
 import { Groups } from "../groups/Groups.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
-import type { Frame } from "../pages/Layout.ts"
-import { Visitors } from "../pages/Visitors.ts"
 import { displayName, GroupId } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
+import { makeAdminGuard } from "./AdminGuard.ts"
 import { Administration } from "./Administration.ts"
 import * as AdminPages from "./AdminPages.ts"
 import * as Forms from "./Forms.ts"
@@ -48,47 +46,14 @@ const posted = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
-    const router = yield* HttpRouter.HttpRouter
-    const { appName, issuer } = yield* Settings
+    const { issuer } = yield* Settings
     const admin = yield* Administration
     const audit = yield* AuditLog
     const clients = yield* Clients
     const groups = yield* Groups
     const linkMail = yield* LinkMail
-    const pages = yield* Pages
     const users = yield* Users
-    const visitors = yield* Visitors
-    const route = Problems.shown(pages)
-
-    const signedInAdmin = Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest
-      const { user } = yield* visitors.signedIn(request)
-      if (!user.admin) return yield* new NotAllowed()
-
-      return user
-    })
-
-    const frame = (current: string): Frame => ({ appName, isAdmin: true, current })
-
-    const by = Effect.map(signedInAdmin, ({ id }) => id)
-
-    const isSignedIn = signedInAdmin.pipe(
-      Effect.as(true),
-      Effect.catchTag("SignedOut", () => Effect.succeed(false)),
-    )
-
-    const forAdmins = <E, R>(handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
-      Effect.flatMap(isSignedIn, (isIn) => (isIn ? handler : Effect.succeed(goTo("/sign-in"))))
-
-    const view = <E extends { readonly _tag: string; readonly message: string }, R>(
-      path: HttpRouter.PathInput,
-      handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
-    ) => router.add("GET", path, route(forAdmins(handler)))
-
-    const change = <E extends { readonly _tag: string; readonly message: string }, R>(
-      path: HttpRouter.PathInput,
-      handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
-    ) => router.add("POST", path, route(Effect.andThen(visitors.fromOurPages, forAdmins(handler))))
+    const { by, change, frame, view } = yield* makeAdminGuard
 
     const showPeople = Effect.fnUntraced(function* (attempt: Attempt) {
       const everyone = yield* users.list

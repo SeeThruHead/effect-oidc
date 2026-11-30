@@ -13,6 +13,7 @@ import * as RefreshTokenGrant from "@effect-oidc/grant-refresh-token/RefreshToke
 import * as HttpEndpoints from "@effect-oidc/http/HttpEndpoints"
 import * as IntrospectionEndpoint from "@effect-oidc/introspection/IntrospectionEndpoint"
 import { RotatingKeys } from "@effect-oidc/keys-rotating/RotatingKeys"
+import { Directory } from "@effect-oidc/ldap/Directory"
 import * as BackChannelLogout from "@effect-oidc/logout-backchannel/BackChannelLogout"
 import * as FrontChannelLogout from "@effect-oidc/logout-frontchannel/FrontChannelLogout"
 import { EndSessionEndpoint } from "@effect-oidc/logout/EndSessionEndpoint"
@@ -40,6 +41,8 @@ import * as AdminRoutes from "../admin/AdminRoutes.ts"
 import * as Api from "../api/Api.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { Clients, layerBcrypt } from "../clients/Clients.ts"
+import * as DirectoryRoutes from "../directory/DirectoryRoutes.ts"
+import { DirectorySync } from "../directory/DirectorySync.ts"
 import { Groups } from "../groups/Groups.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
@@ -54,12 +57,13 @@ import * as Accounts from "../users/Accounts.ts"
 import { Users } from "../users/Users.ts"
 import * as Bootstrap from "./Bootstrap.ts"
 import * as Database from "./Database.ts"
+import type { DirectorySettings } from "./DirectorySettings.ts"
 import type { MailSettings } from "./MailSettings.ts"
 import { Settings } from "./Settings.ts"
 
 const PURGE_EVERY = Duration.hours(1)
 
-const MAIL_TIMEOUT = Duration.seconds(10)
+const CONNECT_TIMEOUT = Duration.seconds(10)
 
 const Keys = Layer.unwrap(
   Effect.map(Settings, ({ wrappingKey }) =>
@@ -134,7 +138,7 @@ const Features = Layer.mergeAll(
 const mailLayer = ({ from, host, port, security }: MailSettings, greeting: string) =>
   LinkMail.layer(from).pipe(
     Layer.provide(Mailer.layer({ greeting, security })),
-    Layer.provide(BunSocket.layerNet({ host, port, openTimeout: MAIL_TIMEOUT })),
+    Layer.provide(BunSocket.layerNet({ host, port, openTimeout: CONNECT_TIMEOUT })),
   )
 
 const Mail = Layer.unwrap(
@@ -152,11 +156,33 @@ const PasswordSignIn = Passwords.layer.pipe(
   Layer.provide(RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory))),
 )
 
-const Actions = Layer.mergeAll(Administration.layer, SelfService.layer, PasskeySignIn.layer).pipe(
-  Layer.provide(SignOut.layer),
-  Layer.provideMerge(Mail),
-  Layer.provideMerge(PasswordSignIn),
-)
+const directoryLayer = (settings: DirectorySettings) =>
+  DirectorySync.layer(settings).pipe(
+    Layer.provide(Directory.layer(settings)),
+    Layer.provide(
+      BunSocket.layerNet({
+        host: settings.host,
+        port: settings.port,
+        openTimeout: CONNECT_TIMEOUT,
+      }),
+    ),
+  )
+
+const Synced = Layer.unwrap(
+  Effect.map(Settings, ({ directory }) =>
+    Option.match(directory, {
+      onNone: () => DirectorySync.layerOff,
+      onSome: directoryLayer,
+    }),
+  ),
+).pipe(Layer.provide(Bootstrap.layer))
+
+const Actions = Layer.mergeAll(
+  Administration.layer,
+  SelfService.layer,
+  PasskeySignIn.layer,
+  Synced,
+).pipe(Layer.provide(SignOut.layer), Layer.provideMerge(Mail), Layer.provideMerge(PasswordSignIn))
 
 export const layerCore = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer, Actions).pipe(
   Layer.provideMerge(Provider.layer),
@@ -198,6 +224,7 @@ export const layer = Layer.mergeAll(
   AccountRoutes.layer,
   PasswordRoutes.layer,
   AdminRoutes.layer,
+  DirectoryRoutes.layer,
   Api.layer,
   Health,
   Home,

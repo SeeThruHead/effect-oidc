@@ -50,6 +50,7 @@ const forAdmins: ReadonlyArray<Tab> = [
   { href: "/admin/people", text: "People" },
   { href: "/admin/groups", text: "Groups" },
   { href: "/admin/apps", text: "Apps" },
+  { href: "/admin/directory", text: "Directory" },
   { href: "/admin/audit", text: "Audit log" },
 ]
 

@@ -3,6 +3,7 @@ import { HeaderText } from "@effect-oidc/smtp/Mail"
 import { Origin, RpId } from "@effect-oidc/webauthn/Ids"
 import { Config, Context, Effect, FileSystem, Layer, Option, Redacted } from "effect"
 import { Username } from "../users/User.ts"
+import { readDirectorySettings, type DirectorySettings } from "./DirectorySettings.ts"
 import { readMailSettings, type MailSettings } from "./MailSettings.ts"
 import { SettingsInvalid } from "./SettingsInvalid.ts"
 
@@ -23,6 +24,7 @@ export class Settings extends Context.Service<
     readonly trustProxy: boolean
     readonly otlp: Option.Option<string>
     readonly mail: Option.Option<MailSettings>
+    readonly directory: Option.Option<DirectorySettings>
     readonly emailSignIn: boolean
     readonly passwords: boolean
   }
@@ -50,6 +52,7 @@ export class Settings extends Context.Service<
         rpId: RpId.make(url.hostname),
         appName,
         mail: yield* readMailSettings(appName),
+        directory: yield* readDirectorySettings,
         emailSignIn: yield* Config.Boolean("OIDC_EMAIL_SIGN_IN").pipe(Config.withDefault(false)),
         passwords: yield* Config.Boolean("OIDC_PASSWORDS").pipe(Config.withDefault(false)),
         adminName: yield* Config.schema(Username, "OIDC_ADMIN").pipe(

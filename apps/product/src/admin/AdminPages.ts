@@ -315,6 +315,8 @@ export const eventText = (event: AuditEvent): string => {
       return "was signed out everywhere"
     case "AccountChanged":
       return `was changed by ${event.by}`
+    case "AccountSynced":
+      return "was changed by the directory"
     case "ApiKeyMade":
       return `made the API key ${event.name}`
     case "ApiKeyRemoved":

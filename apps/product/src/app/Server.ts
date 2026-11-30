@@ -21,6 +21,8 @@ import * as BackChannelLogout from "@effect-oidc/logout-backchannel/BackChannelL
 import * as FrontChannelLogout from "@effect-oidc/logout-frontchannel/FrontChannelLogout"
 import { EndSessionEndpoint } from "@effect-oidc/logout/EndSessionEndpoint"
 import { Logout } from "@effect-oidc/logout/Logout"
+import { Connector } from "@effect-oidc/outgoing/Connector"
+import { Outgoing } from "@effect-oidc/outgoing/Outgoing"
 import * as PushedRequests from "@effect-oidc/par/PushedRequests"
 import * as ResourceIndicators from "@effect-oidc/resource-indicators/ResourceIndicators"
 import * as RevocationEndpoint from "@effect-oidc/revocation/RevocationEndpoint"
@@ -31,7 +33,7 @@ import * as DeviceRoutes from "@effect-oidc/ui-default/DeviceRoutes"
 import * as InteractionRoutes from "@effect-oidc/ui-default/InteractionRoutes"
 import * as LogoutRoutes from "@effect-oidc/ui-default/LogoutRoutes"
 import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
-import { BunCrypto, BunSocket } from "@effect/platform-bun"
+import { BunCrypto, BunDns, BunSocket } from "@effect/platform-bun"
 import { Duration, Effect, Layer, Option, Redacted } from "effect"
 import { Kdf, Password } from "effect/crypto"
 import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
@@ -138,6 +140,14 @@ export const layerFoundation = Layer.mergeAll(
   Layer.provideMerge(BunCrypto.layer),
 )
 
+const Reaching = Layer.unwrap(
+  Effect.map(Settings, ({ allowedNetworks }) => Outgoing.layer({ allowed: allowedNetworks })),
+).pipe(
+  Layer.provide(Connector.layerBun),
+  Layer.provide(FetchHttpClient.layer),
+  Layer.provide(BunDns.layer),
+)
+
 const SingleLogout = Layer.mergeAll(BackChannelLogout.layer, FrontChannelLogout.layer).pipe(
   Layer.provideMerge(EndSessionEndpoint.layer),
   Layer.provideMerge(Logout.layer),
@@ -160,8 +170,8 @@ const Features = Layer.mergeAll(
   SingleLogout,
 ).pipe(
   Layer.provide(ClientKeys.layer),
-  Layer.provide(ClientDocuments.layer()),
-  Layer.provide(FetchHttpClient.layer),
+  Layer.provide(ClientDocuments.layer),
+  Layer.provide(Reaching),
 )
 
 const mailLayer = ({ from, host, port, security }: MailSettings, greeting: string) =>
@@ -213,7 +223,7 @@ const Synced = Layer.unwrap(
 const Provisioned = AppProvisioning.layer.pipe(
   Layer.provide(Sealed.layer),
   Layer.provide(Scim.layer),
-  Layer.provide(FetchHttpClient.layer),
+  Layer.provide(Reaching),
 )
 
 const Behaviour = Layer.mergeAll(

@@ -104,7 +104,7 @@ const features = Layer.mergeAll(
   }),
 ).pipe(
   Layer.provide(ClientKeys.layer),
-  Layer.provide(ClientDocuments.layer()),
+  Layer.provide(ClientDocuments.layer),
   Layer.provideMerge(Receiver.layer),
   Layer.provideMerge(CoreProvider.layer),
   Layer.provideMerge(Foundation),

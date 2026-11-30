@@ -136,7 +136,7 @@ const featuresWith = (signedRequests: boolean) =>
         signedRequests ? RequestObject.layer() : Layer.empty,
       ).pipe(
         Layer.provide(ClientKeys.layer),
-        Layer.provide(ClientDocuments.layer()),
+        Layer.provide(ClientDocuments.layer),
         Layer.provideMerge(Receiver.layer),
         Layer.provideMerge(CoreProvider.layer),
         Layer.provideMerge(

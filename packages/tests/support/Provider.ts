@@ -237,7 +237,7 @@ const Dynamic = (access: RegistrationEndpoint.Access, requests?: RequestObject.O
   ).pipe(
     Layer.provideMerge(Registrations.layer({ pkce: "Optional" })),
     Layer.provide(ClientKeys.layer),
-    Layer.provide(ClientDocuments.layer()),
+    Layer.provide(ClientDocuments.layer),
   )
 
 const tokenAccess: RegistrationEndpoint.Access = {

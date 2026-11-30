@@ -1,5 +1,6 @@
 import { AccountId, ClientId } from "@effect-oidc/core/Ids"
 import { Issuer } from "@effect-oidc/core/Uris"
+import type { Networks } from "@effect-oidc/outgoing/Networks"
 import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { Yaml } from "effect/encoding"
 
@@ -34,6 +35,7 @@ const File = Schema.Struct({
   users: Schema.optionalKey(Schema.Array(User)),
   clients: Schema.optionalKey(Schema.Array(ConfiguredClient)),
   features: Schema.optionalKey(Features),
+  allowed_networks: Schema.optionalKey(Schema.Array(Schema.IpNetworkFromString)),
 })
 
 const decodeFile = Schema.decodeUnknownEffect(File)
@@ -60,6 +62,7 @@ export class Settings extends Context.Service<
     readonly users: ReadonlyArray<User>
     readonly clients: ReadonlyArray<ConfiguredClient>
     readonly features: typeof Features.Type
+    readonly allowedNetworks: Networks
     readonly wrappingKey: Redacted.Redacted
     readonly registrationToken: Option.Option<Redacted.Redacted>
     readonly otlp: Option.Option<string>
@@ -101,6 +104,7 @@ export class Settings extends Context.Service<
         users: file.users ?? [],
         clients: file.clients ?? [],
         features: file.features ?? {},
+        allowedNetworks: file.allowed_networks ?? [],
         wrappingKey: Redacted.make(wrappingKey),
         registrationToken: Option.map(registrationToken, (token) => Redacted.make(token)),
         otlp,

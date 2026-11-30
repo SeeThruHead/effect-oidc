@@ -85,7 +85,7 @@ const site = Site.layerWith({ stateCookie: false, certificateHeader: HEADER }).p
       ClientCredentialsGrant.layer,
       JwtAccessToken.layer(),
       ResourceIndicators.layer.pipe(Layer.provide(Resources.layerStatic([mail, files]))),
-      Mtls.layer({ trust: "VerifiedByProxy" }).pipe(Layer.provide(ClientDocuments.layer())),
+      Mtls.layer({ trust: "VerifiedByProxy" }).pipe(Layer.provide(ClientDocuments.layer)),
     ).pipe(Layer.provideMerge(Provider.layer({ registry: Clients }))),
   ),
 )

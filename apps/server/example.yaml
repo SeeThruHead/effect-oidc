@@ -21,6 +21,9 @@ clients:
         - https://app.example.com/
       backchannel_logout_uri: https://app.example.com/backchannel-logout
 
+allowed_networks:
+  - 192.168.0.0/16
+
 features:
   logout_backchannel: true
   logout_frontchannel: false

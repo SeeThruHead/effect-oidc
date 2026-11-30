@@ -1,5 +1,5 @@
 import type { WebUrl } from "@effect-oidc/core/Uris"
-import { direct } from "@effect-oidc/outgoing/Outgoing"
+import { Outgoing } from "@effect-oidc/outgoing/Outgoing"
 import { Context, Duration, Effect, Layer, Schema, type Redacted } from "effect"
 import {
   HttpClient,
@@ -145,9 +145,9 @@ export class Scim extends Context.Service<Scim, { readonly open: (target: Target
 ) {
   static readonly layer = Layer.effect(
     Scim,
-    Effect.map(direct, (plain) => {
+    Effect.map(Outgoing, ({ client }) => {
       const open = ({ endpoint, token }: Target): Session => {
-        const http = plain.pipe(
+        const http = client.pipe(
           HttpClient.mapRequest((request) =>
             request.pipe(
               HttpClientRequest.prependUrl(endpoint.replace(/\/+$/, "")),

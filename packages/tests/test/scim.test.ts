@@ -5,6 +5,7 @@ import { assert, layer } from "@effect/vitest"
 import { Effect, Fiber, Layer, Redacted, Ref } from "effect"
 import { HttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
+import * as Reached from "../support/Reached.ts"
 import * as Server from "../support/ScimServer.ts"
 
 const target = {
@@ -210,6 +211,7 @@ layer(Scim.layer.pipe(Layer.provideMerge(Server.layer)))("provisioning", (it) =>
 })
 
 const Silent = Scim.layer.pipe(
+  Layer.provide(Reached.layer),
   Layer.provide(
     Layer.succeed(
       HttpClient.HttpClient,

@@ -33,10 +33,13 @@ import { Authenticator } from "@effect-oidc/ui-default/Authenticator"
 import * as InteractionRoutes from "@effect-oidc/ui-default/InteractionRoutes"
 import * as LogoutRoutes from "@effect-oidc/ui-default/LogoutRoutes"
 import { Pages } from "@effect-oidc/ui-default/Pages"
-import { BunCrypto, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
+import { Connector } from "@effect-oidc/outgoing/Connector"
+import { Outgoing } from "@effect-oidc/outgoing/Outgoing"
+import { BunCrypto, BunDns, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
 import { Config, Duration, Effect, Layer, Option, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { Jwk } from "effect/jose"
+import { IpNetwork } from "effect/net"
 import * as FapiKeys from "./FapiKeys.ts"
 import { account, clientsFor, fapiClientsFor, username } from "./Fixtures.ts"
 
@@ -52,6 +55,16 @@ const settings = Config.all({
 
 const CIPHERS =
   "TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384"
+
+const dockerNetworks = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"].map(
+  IpNetwork.fromStringUnsafe,
+)
+
+const Reaching = Outgoing.layer({ allowed: dockerNetworks }).pipe(
+  Layer.provide(Connector.layerBun),
+  Layer.provide(FetchHttpClient.layer),
+  Layer.provide(BunDns.layer),
+)
 
 const AnyPassword = Layer.succeed(
   Authenticator,
@@ -155,7 +168,7 @@ const server = Effect.gen(function* () {
   ).pipe(
     Layer.provide(Registrations.layer({ pkce: "Optional" })),
     Layer.provide(ClientKeys.layer),
-    Layer.provide(ClientDocuments.layer({ mayFetch: () => true })),
+    Layer.provide(ClientDocuments.layer),
   )
 
   const FapiFeatures = Layer.mergeAll(
@@ -171,10 +184,7 @@ const server = Effect.gen(function* () {
           required: true,
         })
       : Layer.empty,
-  ).pipe(
-    Layer.provide(ClientKeys.layer),
-    Layer.provide(ClientDocuments.layer({ mayFetch: () => true })),
-  )
+  ).pipe(Layer.provide(ClientKeys.layer), Layer.provide(ClientDocuments.layer))
 
   const Features = Layer.mergeAll(
     AuthorizationCodeGrant.layer,
@@ -184,7 +194,7 @@ const server = Effect.gen(function* () {
     SingleLogout,
     dynamic ? Dynamic : Layer.empty,
     fapi ? FapiFeatures : Layer.empty,
-  ).pipe(Layer.provide(FetchHttpClient.layer))
+  ).pipe(Layer.provide(Reaching))
 
   const Core = Features.pipe(Layer.provideMerge(Provider.layer), Layer.provideMerge(Foundation))
 

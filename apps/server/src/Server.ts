@@ -15,13 +15,15 @@ import * as BackChannelLogout from "@effect-oidc/logout-backchannel/BackChannelL
 import * as FrontChannelLogout from "@effect-oidc/logout-frontchannel/FrontChannelLogout"
 import { EndSessionEndpoint } from "@effect-oidc/logout/EndSessionEndpoint"
 import { Logout } from "@effect-oidc/logout/Logout"
+import { Connector } from "@effect-oidc/outgoing/Connector"
+import { Outgoing } from "@effect-oidc/outgoing/Outgoing"
 import * as RegistrationEndpoint from "@effect-oidc/registration/RegistrationEndpoint"
 import { Registrations } from "@effect-oidc/registration/Registrations"
 import * as RevocationEndpoint from "@effect-oidc/revocation/RevocationEndpoint"
 import * as InteractionRoutes from "@effect-oidc/ui-default/InteractionRoutes"
 import * as LogoutRoutes from "@effect-oidc/ui-default/LogoutRoutes"
 import { Pages } from "@effect-oidc/ui-default/Pages"
-import { BunCrypto } from "@effect/platform-bun"
+import { BunCrypto, BunDns } from "@effect/platform-bun"
 import { Duration, Effect, Layer, Option, Redacted } from "effect"
 import { Kdf, Password } from "effect/crypto"
 import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
@@ -60,6 +62,14 @@ const Foundation = Layer.mergeAll(
   Layer.provide(Secrets.layer),
   Layer.provideMerge(Database.layer),
   Layer.provideMerge(BunCrypto.layer),
+)
+
+const Reaching = Layer.unwrap(
+  Effect.map(Settings, ({ allowedNetworks }) => Outgoing.layer({ allowed: allowedNetworks })),
+).pipe(
+  Layer.provide(Connector.layerBun),
+  Layer.provide(FetchHttpClient.layer),
+  Layer.provide(BunDns.layer),
 )
 
 const LogoutChannels = Layer.unwrap(
@@ -102,8 +112,8 @@ const Features = Layer.mergeAll(
   SingleLogout,
 ).pipe(
   Layer.provide(ClientKeys.layer),
-  Layer.provide(ClientDocuments.layer()),
-  Layer.provide(FetchHttpClient.layer),
+  Layer.provide(ClientDocuments.layer),
+  Layer.provide(Reaching),
 )
 
 const Core = Features.pipe(Layer.provideMerge(Provider.layer), Layer.provideMerge(Foundation))

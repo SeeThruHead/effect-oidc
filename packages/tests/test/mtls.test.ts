@@ -87,7 +87,7 @@ const siteWith = (options: Mtls.Options, certificateHeader?: string) =>
   }).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        Mtls.layer(options).pipe(Layer.provide(ClientDocuments.layer())),
+        Mtls.layer(options).pipe(Layer.provide(ClientDocuments.layer)),
         ClientCredentialsGrant.layer,
       ).pipe(
         Layer.provideMerge(

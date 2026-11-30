@@ -22,6 +22,8 @@ name. Do them first, before anything else, and go back if either fails.
 
 - Stop Pocket ID, take a last backup of its database and data, and import that one.
 - Keep the issuer exactly as it was, with the same host name and no trailing slash.
+- Set `OIDC_ALLOWED_NETWORKS` to the networks that apps with a back-channel address or SCIM are on, if those are private.
+  Without it they are not called.
 - Keep Pocket ID's container and data as they are, so going back is pointing the host name at it again.
 
 ## Not moved

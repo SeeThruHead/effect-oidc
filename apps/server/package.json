@@ -23,6 +23,7 @@
     "@effect-oidc/logout": "workspace:*",
     "@effect-oidc/logout-backchannel": "workspace:*",
     "@effect-oidc/logout-frontchannel": "workspace:*",
+    "@effect-oidc/outgoing": "workspace:*",
     "@effect-oidc/registration": "workspace:*",
     "@effect-oidc/revocation": "workspace:*",
     "@effect-oidc/store-sql": "workspace:*",

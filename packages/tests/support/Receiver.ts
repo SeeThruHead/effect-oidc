@@ -1,5 +1,6 @@
 import { Context, Effect, Layer, Ref } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
+import * as Reached from "./Reached.ts"
 
 export type Received = { readonly url: string; readonly body: string }
 
@@ -12,7 +13,7 @@ export class Receiver extends Context.Service<
   }
 >()("@effect-oidc/tests/Receiver") {}
 
-export const layer = Layer.effectContext(
+const Web = Layer.effectContext(
   Effect.gen(function* () {
     const received = yield* Ref.make<ReadonlyArray<Received>>([])
     const statuses = yield* Ref.make(200)
@@ -35,6 +36,8 @@ export const layer = Layer.effectContext(
     )
   }),
 )
+
+export const layer = Reached.layer.pipe(Layer.provideMerge(Web))
 
 export const publish = Effect.fnUntraced(function* (url: string, page: string) {
   const { pages } = yield* Receiver

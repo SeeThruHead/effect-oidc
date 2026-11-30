@@ -1,5 +1,5 @@
 import type { WebUrl } from "@effect-oidc/core/Uris"
-import { direct } from "@effect-oidc/outgoing/Outgoing"
+import { Outgoing } from "@effect-oidc/outgoing/Outgoing"
 import { Context, Duration, Effect, Layer, Schema, Stream } from "effect"
 import { HttpClientRequest } from "effect/http"
 
@@ -12,14 +12,6 @@ export class DocumentUnavailable extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("DocumentUnavailable", { url: Schema.String, reason: Schema.Defect() }) {}
 
-export type MayFetch = (url: URL) => boolean
-
-const privateAddress =
-  /^(localhost|.*\.localhost|.*\.local|127\..*|10\..*|192\.168\..*|169\.254\..*|172\.(1[6-9]|2\d|3[01])\..*|0\..*|\[.*\])$/
-
-export const publicOnly: MayFetch = (url) =>
-  url.protocol === "https:" && !privateAddress.test(url.hostname)
-
 type Read = { readonly text: string; readonly bytes: number }
 
 const nothingRead: Read = { text: "", bytes: 0 }
@@ -27,41 +19,36 @@ const nothingRead: Read = { text: "", bytes: 0 }
 export class ClientDocuments extends Context.Service<
   ClientDocuments,
   {
-    readonly mayFetch: MayFetch
+    readonly mayFetch: (url: URL) => boolean
     readonly text: (url: WebUrl) => Effect.Effect<string, DocumentUnavailable>
   }
 >()("@effect-oidc/client-documents/ClientDocuments") {
-  static readonly layer = (options: { readonly mayFetch?: MayFetch } = {}) =>
-    Layer.effect(
-      ClientDocuments,
-      Effect.gen(function* () {
-        const mayFetch = options.mayFetch ?? publicOnly
-        const http = yield* direct
+  static readonly layer = Layer.effect(
+    ClientDocuments,
+    Effect.gen(function* () {
+      const outgoing = yield* Outgoing
 
-        const bounded = Effect.fnUntraced(function* (read: Read, chunk: Uint8Array) {
-          const bytes = read.bytes + chunk.length
-          if (bytes > MAXIMUM_BYTES)
-            return yield* new DocumentUnavailable({ url: "", reason: "the document is too large" })
+      const bounded = Effect.fnUntraced(function* (read: Read, chunk: Uint8Array) {
+        const bytes = read.bytes + chunk.length
+        if (bytes > MAXIMUM_BYTES)
+          return yield* new DocumentUnavailable({ url: "", reason: "the document is too large" })
 
-          return { bytes, text: read.text + new TextDecoder().decode(chunk) }
-        })
+        return { bytes, text: read.text + new TextDecoder().decode(chunk) }
+      })
 
-        const text = Effect.fn("ClientDocuments.text")(function* (url: WebUrl) {
-          if (!mayFetch(new URL(url)))
-            return yield* new DocumentUnavailable({ url, reason: "the address is not allowed" })
+      const text = Effect.fn("ClientDocuments.text")(function* (url: WebUrl) {
+        const read = yield* outgoing.client.execute(HttpClientRequest.get(url)).pipe(
+          Effect.flatMap((response) =>
+            Stream.runFoldEffect(response.stream, () => nothingRead, bounded),
+          ),
+          Effect.timeout(TIMEOUT),
+          Effect.mapError((reason) => new DocumentUnavailable({ url, reason })),
+        )
 
-          const read = yield* http.execute(HttpClientRequest.get(url)).pipe(
-            Effect.flatMap((response) =>
-              Stream.runFoldEffect(response.stream, () => nothingRead, bounded),
-            ),
-            Effect.timeout(TIMEOUT),
-            Effect.mapError((reason) => new DocumentUnavailable({ url, reason })),
-          )
+        return read.text
+      })
 
-          return read.text
-        })
-
-        return ClientDocuments.of({ mayFetch, text })
-      }),
-    )
+      return ClientDocuments.of({ mayFetch: outgoing.mayName, text })
+    }),
+  )
 }

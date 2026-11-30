@@ -24,22 +24,22 @@ discovery document, no rule. Some are also off for each client until its metadat
 
 ## For apps
 
-| Feature                                      | Layer                                                                                         | A client's metadata                                                                              |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Tokens for the app itself                    | `grant-client-credentials/ClientCredentialsGrant`                                             | `client_credentials` in `grant_types`, and scopes of its own                                     |
-| A signed assertion instead of a secret       | `client-assertion/ClientAssertion`                                                            | `private_key_jwt`, `jwks` or `jwks_uri`                                                          |
-| A token of the app's own platform            | `federated-credentials/FederatedCredentials`                                                  | `federated_identities`                                                                           |
-| Apps that register themselves                | `registration/RegistrationEndpoint`                                                           |                                                                                                  |
-| Shorter tokens                               | in core                                                                                       | `access_token_lifetime`, `refresh_token_lifetime`, in seconds                                    |
-| Is this token good?                          | `introspection/IntrospectionEndpoint`                                                         |                                                                                                  |
-| A token for one API                          | `resource-indicators/ResourceIndicators` with `Resources`                                     | the API's scopes in `scopes`                                                                     |
-| Access tokens an API can read itself         | `jwt-access-token/JwtAccessToken`                                                             | `access_token_format` of `jwt`                                                                   |
-| Tokens bound to the app's key                | `dpop/Dpop`, and `nonces: true` to ask for a fresh nonce                                      | `dpop_bound_access_tokens` to accept nothing else                                                |
-| A client certificate, and tokens bound to it | `mtls/Mtls`, with the header your proxy sets                                                  | `tls_client_auth` or `self_signed_tls_client_auth`, `tls_client_certificate_bound_access_tokens` |
-| An API's own token, for whoever called it    | `grant-token-exchange/TokenExchangeGrant`                                                     | the grant in `grant_types`, `token_exchange_from` with the clients whose tokens it may exchange  |
-| Asking for one exact thing, every time       | `rar/RichRequests`, with its types                                                            | `authorization_details_types`                                                                    |
-| Give a token up                              | `revocation/RevocationEndpoint`                                                               |                                                                                                  |
-| Keys and documents fetched for a client      | `client-documents`, which refuses private addresses, on `outgoing`, which follows no redirect |                                                                                                  |
+| Feature                                      | Layer                                                     | A client's metadata                                                                              |
+| -------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Tokens for the app itself                    | `grant-client-credentials/ClientCredentialsGrant`         | `client_credentials` in `grant_types`, and scopes of its own                                     |
+| A signed assertion instead of a secret       | `client-assertion/ClientAssertion`                        | `private_key_jwt`, `jwks` or `jwks_uri`                                                          |
+| A token of the app's own platform            | `federated-credentials/FederatedCredentials`              | `federated_identities`                                                                           |
+| Apps that register themselves                | `registration/RegistrationEndpoint`                       |                                                                                                  |
+| Shorter tokens                               | in core                                                   | `access_token_lifetime`, `refresh_token_lifetime`, in seconds                                    |
+| Is this token good?                          | `introspection/IntrospectionEndpoint`                     |                                                                                                  |
+| A token for one API                          | `resource-indicators/ResourceIndicators` with `Resources` | the API's scopes in `scopes`                                                                     |
+| Access tokens an API can read itself         | `jwt-access-token/JwtAccessToken`                         | `access_token_format` of `jwt`                                                                   |
+| Tokens bound to the app's key                | `dpop/Dpop`, and `nonces: true` to ask for a fresh nonce  | `dpop_bound_access_tokens` to accept nothing else                                                |
+| A client certificate, and tokens bound to it | `mtls/Mtls`, with the header your proxy sets              | `tls_client_auth` or `self_signed_tls_client_auth`, `tls_client_certificate_bound_access_tokens` |
+| An API's own token, for whoever called it    | `grant-token-exchange/TokenExchangeGrant`                 | the grant in `grant_types`, `token_exchange_from` with the clients whose tokens it may exchange  |
+| Asking for one exact thing, every time       | `rar/RichRequests`, with its types                        | `authorization_details_types`                                                                    |
+| Give a token up                              | `revocation/RevocationEndpoint`                           |                                                                                                  |
+| Keys and documents fetched for a client      | `client-documents`, through `outgoing`                    |                                                                                                  |
 
 ## Signing out
 
@@ -63,6 +63,7 @@ discovery document, no rule. Some are also off for each client until its metadat
 | A directory                              | `ldap`          |
 | Sending people and groups to an app      | `scim`          |
 | Where an address is, from an MMDB file   | `ip-location`   |
+| Calling addresses that apps name         | `outgoing`      |
 | Reading and writing BER                  | `ber`           |
 
 For FAPI 2.0, put `fapi/Fapi` over the client registry and set a client's `security_profile` to `fapi2`, or
@@ -70,6 +71,12 @@ For FAPI 2.0, put `fapi/Fapi` over the client registry and set a client's `secur
 certificate; one that has only a secret, or none, is not known at all. Give `Fapi.algorithms` to the DPoP, client
 assertion and request object layers, `audience: "IssuerOnly"` to client assertions, and `longest: Fapi.longestRequest` to
 request objects. A client that demands something whose layer is missing is refused.
+
+Whatever calls an address an app names (key documents, sector identifiers, request objects, back-channel logout, CIBA,
+SCIM) takes `outgoing/Outgoing`. It looks the name up, refuses the call if any address found is not public, connects to
+the address it checked, and follows no redirect. Plain HTTP and private networks need `allowed`, a list of networks.
+`Connector.layerBun` makes the connection with Bun's `fetch`, over TLS for the name that was asked for. On another
+runtime provide a `Connector` of your own; with `layerBun` there, calls over TLS fail.
 
 For client certificates the proxy in front must set its own header on every request, replacing whatever the caller sent,
 and `certificateHeader` in the HTTP options must name it. With `trust: "VerifiedByProxy"` the proxy checks certificates

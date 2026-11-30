@@ -216,6 +216,7 @@ describe("settings that cannot be used", () => {
   it.live.each([
     ["an issuer with a slash", (text: string) => text.replace(issuer, `${issuer}/`)],
     ["YAML that is not YAML", () => "issuer: ["],
+    ["a network that is not one", (text: string) => `${text}\nallowed_networks: [lan]\n`],
     ["another database", (text: string) => text.replace("sqlite:", "oracle:")],
     ["a client with a bad redirect URI", (text: string) => text.replace(callback, "/relative")],
   ] as const)("%s stop the server at the start", ([, change]) =>

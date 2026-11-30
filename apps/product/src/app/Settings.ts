@@ -1,7 +1,8 @@
 import { Issuer } from "@effect-oidc/core/Uris"
+import type { Networks } from "@effect-oidc/outgoing/Networks"
 import { HeaderText } from "@effect-oidc/smtp/Mail"
 import { Origin, RpId } from "@effect-oidc/webauthn/Ids"
-import { Config, Context, Effect, FileSystem, Layer, Option, Redacted } from "effect"
+import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { Username } from "../users/User.ts"
 import { readBranding, type Branding } from "./BrandingSettings.ts"
 import { readDirectorySettings, type DirectorySettings } from "./DirectorySettings.ts"
@@ -24,6 +25,7 @@ export class Settings extends Context.Service<
     readonly database: string
     readonly dataDirectory: string
     readonly wrappingKey: Redacted.Redacted
+    readonly allowedNetworks: Networks
     readonly trustProxy: boolean
     readonly otlp: Option.Option<string>
     readonly mail: Option.Option<MailSettings>
@@ -78,6 +80,10 @@ export class Settings extends Context.Service<
         ),
         dataDirectory,
         wrappingKey: Redacted.make(wrappingKey.trim()),
+        allowedNetworks: yield* Config.Array(
+          Schema.IpNetworkFromString,
+          "OIDC_ALLOWED_NETWORKS",
+        ).pipe(Config.withDefault([])),
         trustProxy: yield* Config.Boolean("OIDC_TRUST_PROXY").pipe(Config.withDefault(false)),
         otlp: yield* Config.option(Config.String("OTEL_EXPORTER_OTLP_ENDPOINT")),
       })

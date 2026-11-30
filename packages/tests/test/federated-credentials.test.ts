@@ -78,7 +78,7 @@ const Clients = Layer.unwrap(
 
 const Assertions = Layer.mergeAll(ClientCredentialsGrant.layer, FederatedCredentials.layer).pipe(
   Layer.provide(ClientKeys.layer),
-  Layer.provide(ClientDocuments.layer()),
+  Layer.provide(ClientDocuments.layer),
   Layer.provideMerge(receiverLayer),
 )
 

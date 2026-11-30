@@ -183,6 +183,7 @@ export type Options = Partial<Parameters<typeof ProviderConfig.layer>[0]> & {
   readonly records?: Layer.Layer<Records>
   readonly accounts?: Layer.Layer<AccountProvider>
   readonly access?: RegistrationEndpoint.Access
+  readonly requests?: RequestObject.Options
   readonly subjects?: typeof PairwiseSubjects | typeof Subjects.layerPublic
   readonly registry?: Layer.Layer<ClientRegistry, never, Records>
 }
@@ -224,10 +225,10 @@ const SingleLogout = Layer.mergeAll(BackChannelLogout.layer, FrontChannelLogout.
   Layer.provideMerge(Logout.layer),
 )
 
-const Dynamic = (access: RegistrationEndpoint.Access) =>
+const Dynamic = (access: RegistrationEndpoint.Access, requests?: RequestObject.Options) =>
   Layer.mergeAll(
     ClientAssertion.layer,
-    RequestObject.layer,
+    RequestObject.layer(requests),
     Pairwise.layerRegistration,
     Implicit.layer([...Implicit.implicit, ...Implicit.hybrid]),
     RegistrationEndpoint.layer({ access }),
@@ -242,14 +243,14 @@ const tokenAccess: RegistrationEndpoint.Access = {
   token: Redacted.make(registrationToken),
 }
 
-export const Features = (access: RegistrationEndpoint.Access) =>
+export const Features = (access: RegistrationEndpoint.Access, requests?: RequestObject.Options) =>
   Layer.mergeAll(
     AuthorizationCodeGrant.layer,
     RefreshTokenGrant.layer,
     RevocationEndpoint.layer,
     IntrospectionEndpoint.layer(),
     SingleLogout,
-    Dynamic(access),
+    Dynamic(access, requests),
   ).pipe(Layer.provideMerge(Receiver.layer))
 
 export const layerBare = (options: Options = {}) =>
@@ -259,7 +260,7 @@ export const layerBare = (options: Options = {}) =>
   )
 
 export const layer = (options: Options = {}) =>
-  Features(options.access ?? tokenAccess).pipe(
+  Features(options.access ?? tokenAccess, options.requests).pipe(
     Layer.provideMerge(CoreProvider.layer),
     Layer.provideMerge(Foundation(options)),
   )

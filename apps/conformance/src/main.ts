@@ -123,7 +123,7 @@ const server = Effect.gen(function* () {
 
   const Dynamic = Layer.mergeAll(
     ClientAssertion.layer,
-    RequestObject.layer,
+    RequestObject.layer(),
     Implicit.layer([...Implicit.implicit, ...Implicit.hybrid]),
     Pairwise.layerRegistration,
     RegistrationEndpoint.layer({ access: { _tag: "Open" } }),

@@ -14,6 +14,7 @@ export const PUSHED = "urn:ietf:params:oauth:request_uri:"
 export type ResolutionStep = (
   client: Client,
   parameters: Parameters,
+  given: Parameters,
 ) => Effect.Effect<
   Parameters,
   InvalidRequest | InvalidRequestObject | InvalidRequestUri | ServerError
@@ -32,10 +33,10 @@ export class RequestResolution extends Context.Service<
 export const resolveWith = (
   steps: ReadonlyArray<ResolutionStep>,
   client: Client,
-  parameters: Parameters,
+  given: Parameters,
 ) =>
   Effect.reduce(
     steps,
-    () => parameters,
-    (resolved, step) => step(client, resolved),
+    () => given,
+    (resolved, step) => step(client, resolved, given),
   )

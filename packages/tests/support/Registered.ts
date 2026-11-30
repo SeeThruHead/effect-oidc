@@ -51,8 +51,17 @@ export const keyPair = Effect.fnUntraced(function* (kid: string) {
   return { signing, jwks: { keys: [published] } }
 })
 
-export const signed = Effect.fnUntraced(function* (key: Jwk.PrivateKey, claims: ClaimSet) {
-  const token = yield* Jwt.sign(Schema.JsonObject, claims, key)
+export const signed = Effect.fnUntraced(function* (
+  key: Jwk.PrivateKey,
+  claims: ClaimSet,
+  type?: string,
+) {
+  const token = yield* Jwt.sign(
+    Schema.JsonObject,
+    claims,
+    key,
+    type === undefined ? {} : { typ: type },
+  )
 
   return Redacted.value(token)
 })

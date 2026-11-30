@@ -73,8 +73,8 @@ export const layer = ({ required = false }: Options = {}) =>
       }, orServerError)
 
       const step: ResolutionStep = Effect.fn("PushedRequests.resolve")(
-        function* (client, parameters) {
-          const uri = parameters["request_uri"]
+        function* (client, parameters, given) {
+          const uri = given["request_uri"]
           if (uri?.startsWith(PUSHED)) return yield* taken(client, uri)
           if (isRequiredOf(client)) return yield* mustPush
 

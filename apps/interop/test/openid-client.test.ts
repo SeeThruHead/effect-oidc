@@ -3,7 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { Context, Effect, Fiber, Layer, Queue, Schema } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import * as oidc from "openid-client"
-import { person } from "./Person.ts"
+import { personAt } from "./Person.ts"
 import * as Served from "./Served.ts"
 
 const { Questions, callback, issuer, secret } = Served
@@ -64,7 +64,7 @@ const asked = (config: oidc.Configuration, more: Readonly<Record<string, string>
 
 const answered = Effect.fnUntraced(function* (choice: "consent" | "deny") {
   const questions = yield* Questions
-  const ada = yield* person
+  const ada = yield* personAt(issuer)
   const url = yield* Queue.take(questions)
   const { pathname } = yield* ada.signIn(url)
 
@@ -174,7 +174,7 @@ layer(Layer.mergeAll(Served.layer, Listening).pipe(Layer.provideMerge(FetchHttpC
         code_challenge: challenge,
         code_challenge_method: "S256",
       })
-      const ada = yield* person
+      const ada = yield* personAt(issuer)
       const returned = yield* ada.signIn(url.href)
       const tokens = yield* Effect.promise(() =>
         oidc.authorizationCodeGrant(config, returned, { pkceCodeVerifier }, undefined, { DPoP }),

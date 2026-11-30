@@ -2,6 +2,9 @@
   "name": "@effect-oidc/tests",
   "private": true,
   "type": "module",
+  "exports": {
+    "./support/*": "./support/*.ts"
+  },
   "scripts": {
     "typecheck": "effect-tsgo tsrs -p tsconfig.json",
     "lint": "effect-tsgo --tsrs-lint oxlint -c ../lint/oxlintrc.json support test",

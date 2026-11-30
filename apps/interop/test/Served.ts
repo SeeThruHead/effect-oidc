@@ -14,6 +14,8 @@ import { Subjects } from "@effect-oidc/core/Subjects"
 import { Issuer, RedirectUri } from "@effect-oidc/core/Uris"
 import * as Dpop from "@effect-oidc/dpop/Dpop"
 import * as AuthorizationCodeGrant from "@effect-oidc/grant-authorization-code/AuthorizationCodeGrant"
+import * as RefreshTokenGrant from "@effect-oidc/grant-refresh-token/RefreshTokenGrant"
+import * as RevocationEndpoint from "@effect-oidc/revocation/RevocationEndpoint"
 import * as HttpEndpoints from "@effect-oidc/http/HttpEndpoints"
 import { Connector } from "@effect-oidc/outgoing/Connector"
 import { Outgoing } from "@effect-oidc/outgoing/Outgoing"
@@ -26,9 +28,7 @@ import { Context, Effect, Layer, Option, Queue, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter } from "effect/http"
 import { IpNetwork } from "effect/net"
 
-export const PORT = 18_953
-
-export const issuer = Issuer.make(`http://127.0.0.1:${PORT}`)
+export const issuer = Issuer.make("http://127.0.0.1:18953")
 
 export const secret = "s".repeat(43)
 
@@ -73,7 +73,7 @@ const clientWith = Effect.fnUntraced(function* (
     redirectUris: [RedirectUri.make(callback)],
     grantTypes,
     responseTypes: ["code"],
-    scopes: ["openid", "email"].map((name) => Scope.make(name)),
+    scopes: ["openid", "email", "offline_access"].map((name) => Scope.make(name)),
     consent: "Implicit",
     pkce: "Required",
     idTokenAlgorithm: "ES256",
@@ -92,19 +92,21 @@ const Clients = Layer.unwrap(
       yield* clientWith("till", [GRANT_TYPE]),
       yield* clientWith("pinged", [GRANT_TYPE], delivery("ping")),
       yield* clientWith("pushed", [GRANT_TYPE], delivery("push")),
+      yield* clientWith("web", ["authorization_code", "refresh_token"]),
       yield* clientWith("bound", ["authorization_code"], { dpop_bound_access_tokens: true }),
     ])
   }),
 ).pipe(Layer.provide(Secrets.layer))
 
-const Foundation = Layer.mergeAll(
-  Clients,
-  AccountProvider.layerStatic([{ id: ada, claims: { email: "ada@example.com" } }]),
-  ProviderConfig.layer({ issuer }),
-  KeyStore.layerGenerated(["ES256"]),
-  Records.layerMemory,
-  Subjects.layerPublic,
-).pipe(Layer.provideMerge(BunCrypto.layer))
+const foundationFor = (at: Issuer) =>
+  Layer.mergeAll(
+    Clients,
+    AccountProvider.layerStatic([{ id: ada, claims: { email: "ada@example.com" } }]),
+    ProviderConfig.layer({ issuer: at }),
+    KeyStore.layerGenerated(["ES256"]),
+    Records.layerMemory,
+    Subjects.layerPublic,
+  ).pipe(Layer.provideMerge(BunCrypto.layer))
 
 const Reaching = Outgoing.layer({ allowed: [IpNetwork.fromStringUnsafe("127.0.0.0/8")] }).pipe(
   Layer.provide(Connector.layerBun),
@@ -112,11 +114,13 @@ const Reaching = Outgoing.layer({ allowed: [IpNetwork.fromStringUnsafe("127.0.0.
   Layer.provide(BunDns.layer),
 )
 
-const Core = Layer.mergeAll(
+const Features = Layer.mergeAll(
   AuthorizationCodeGrant.layer,
+  RefreshTokenGrant.layer,
+  RevocationEndpoint.layer,
   Dpop.layer({ nonces: true }),
   CibaGrant.layer({ push: true }).pipe(Layer.provide(TestApprovers)),
-).pipe(Layer.provide(Reaching), Layer.provideMerge(Provider.layer), Layer.provideMerge(Foundation))
+).pipe(Layer.provide(Reaching))
 
 const Passwords = Layer.succeed(
   Authenticator,
@@ -130,16 +134,30 @@ const Passwords = Layer.succeed(
   }),
 )
 
-const Routes = Layer.mergeAll(
-  HttpEndpoints.layer,
-  InteractionRoutes.layer,
-  ApprovalRoutes.layer,
-).pipe(
-  Layer.provide(InteractionRoutes.layerOptions({ stateCookie: false })),
-  Layer.provide([Core, Pages.layer, Passwords]),
-)
+const routesFor = (at: Issuer) => {
+  const Core = Features.pipe(
+    Layer.provideMerge(Provider.layer),
+    Layer.provideMerge(foundationFor(at)),
+  )
 
-export const layer = HttpRouter.serve(Routes, { disableLogger: true, disableListenLog: true }).pipe(
-  Layer.provide(BunHttpServer.layer({ port: PORT, hostname: "127.0.0.1" })),
-  Layer.provideMerge(Questions.layer),
-)
+  return Layer.mergeAll(HttpEndpoints.layer, InteractionRoutes.layer, ApprovalRoutes.layer).pipe(
+    Layer.provide(InteractionRoutes.layerOptions({ stateCookie: false })),
+    Layer.provide([Core, Pages.layer, Passwords]),
+  )
+}
+
+type Tls = { readonly cert: string; readonly key: string }
+
+export const layerAt = (at: Issuer, tls?: Tls) =>
+  HttpRouter.serve(routesFor(at), { disableLogger: true, disableListenLog: true }).pipe(
+    Layer.provide(
+      BunHttpServer.layer({
+        port: Number(new URL(at).port),
+        hostname: "127.0.0.1",
+        ...(tls === undefined ? {} : { tls }),
+      }),
+    ),
+    Layer.provideMerge(Questions.layer),
+  )
+
+export const layer = layerAt(issuer)

@@ -152,7 +152,8 @@ private-use schemes containing a dot, and loopback IP redirects whose port is ig
 | `apps/conformance`                                | all             | the deployment under test and the suite runner                                         |
 
 Naming follows Effect-TS/effect #9884 (`Pkce`, `Oidc`, `layer` and `make`, `Redacted` secrets, reasons as literals). Its
-client is the other half of the end-to-end test once it is available; nothing here depends on it.
+client is the other half of an end-to-end test in `apps/interop`, which is skipped until that is released: to run it
+against a checkout, set `EFFECT_AUTH` to its `packages/auth/src/oauth/index.ts`. Nothing here depends on it.
 
 ## Extensions and milestones
 

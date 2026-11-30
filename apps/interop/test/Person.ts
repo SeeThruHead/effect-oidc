@@ -1,8 +1,10 @@
 import { Effect, Record, Ref } from "effect"
 import { Cookies, FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
-import { issuer } from "./Served.ts"
 
-export const person = Effect.gen(function* () {
+export const personAt = Effect.fnUntraced(function* (
+  issuer: string,
+  settings: BunFetchRequestInit = {},
+) {
   const jar = yield* Ref.make<Readonly<Record<string, string>>>({})
   const http = yield* HttpClient.HttpClient
 
@@ -11,13 +13,13 @@ export const person = Effect.gen(function* () {
     const cookie = Record.toEntries(held).map(([name, value]) => `${name}=${value}`)
     const response = yield* http
       .execute(HttpClientRequest.setHeader(request, "cookie", cookie.join("; ")))
-      .pipe(Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }))
+      .pipe(Effect.provideService(FetchHttpClient.RequestInit, { ...settings, redirect: "manual" }))
     yield* Ref.update(jar, (all) => ({ ...all, ...Cookies.toRecord(response.cookies) }))
 
     return new URL(response.headers["location"] ?? "/", issuer)
   })
 
-  const submit = (path: string, form: Readonly<Record<string, string>>) =>
+  const submit = (path: string, form: Readonly<Record<string, string | Array<string>>>) =>
     send(HttpClientRequest.post(`${issuer}${path}`).pipe(HttpClientRequest.bodyUrlParams(form)))
 
   const open = (url: string) => send(HttpClientRequest.get(url))

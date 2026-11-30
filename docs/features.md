@@ -13,6 +13,7 @@ discovery document, no rule. Some are also off for each client until its metadat
 | Devices without a browser             | `grant-device/DeviceGrant`, and `ui-default/DeviceRoutes` | `urn:ietf:params:oauth:grant-type:device_code` in `grant_types` |
 | Pushed requests                       | `par/PushedRequests`                                      | `require_pushed_authorization_requests` to accept nothing else  |
 | Request objects                       | `request-object/RequestObject`                            | `jwks` or `jwks_uri`, `request_uris`                            |
+| Signed authorization responses        | `jarm/Jarm`                                               | `authorization_signed_response_alg`                             |
 | A different subject for each site     | `pairwise/Pairwise`                                       | `subject_type`, `sector_identifier_uri`                         |
 | Sign in again when the sign-in is old | in core                                                   | `default_max_age`; the stricter of it and the request's counts  |
 | Passkeys                              | `webauthn/Passkeys`                                       |                                                                 |

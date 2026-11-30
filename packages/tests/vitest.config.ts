@@ -19,6 +19,7 @@ const shipped = [
   "implicit",
   "introspection",
   "ip-location",
+  "jarm",
   "ldap",
   "logout",
   "logout-backchannel",

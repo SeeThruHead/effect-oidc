@@ -38,7 +38,7 @@ const isGoodEnough = Effect.fnUntraced(function* (
   const request = {
     client: client.id,
     responseType: "code",
-    target: { redirectUri: callback, mode: "query" },
+    target: { client: client.id, redirectUri: callback, mode: "query" },
     scopes: [],
     prompts: [],
   }

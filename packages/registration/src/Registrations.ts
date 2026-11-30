@@ -109,6 +109,7 @@ export class Registrations extends Context.Service<
           const signing = [
             metadata.id_token_signed_response_alg,
             metadata.userinfo_signed_response_alg,
+            metadata.authorization_signed_response_alg,
           ].filter((algorithm) => algorithm !== undefined)
 
           if (!isWithin([methodOf(metadata)], [...methods, "none"]))

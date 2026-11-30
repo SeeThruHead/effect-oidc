@@ -11,7 +11,13 @@ import { InvalidRequest, orServerError, type OAuthError } from "./OAuthError.ts"
 import * as Parameters from "./Parameters.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import { RequestResolution, resolveWith } from "./RequestResolution.ts"
-import { ResponseModes, defaultMode, type Target } from "./ResponseMode.ts"
+import {
+  ResponseModes,
+  defaultMode,
+  resolveMode,
+  sendingMode,
+  type Target,
+} from "./ResponseMode.ts"
 import { ResponseTypes, normalized } from "./ResponseType.ts"
 import { Secrets } from "./Secrets.ts"
 import { Sessions } from "./Sessions.ts"
@@ -53,16 +59,26 @@ export class AuthorizationEndpoint extends Context.Service<
         return found.value
       })
 
-      const modeOf = Effect.fnUntraced(function* (parameters: Parameters.Parameters) {
-        const type = yield* types.find(normalized(parameters["response_type"] ?? ""))
-        const usual = Option.match(type, {
-          onNone: () => defaultMode,
-          onSome: (found) => found.defaultMode,
-        })
-        const name = parameters["response_mode"] ?? usual
-        const known = yield* modes.find(name)
+      const typeOf = (parameters: Parameters.Parameters) =>
+        types.find(normalized(parameters["response_type"] ?? ""))
 
-        return Option.isSome(known) ? name : usual
+      const usualMode = (parameters: Parameters.Parameters) =>
+        Effect.map(
+          typeOf(parameters),
+          Option.match({ onNone: () => defaultMode, onSome: (type) => type.defaultMode }),
+        )
+
+      const askedMode = Effect.fnUntraced(function* (parameters: Parameters.Parameters) {
+        const usual = yield* usualMode(parameters)
+
+        return yield* resolveMode(modes, parameters["response_mode"] ?? usual, usual)
+      })
+
+      const modeOf = Effect.fnUntraced(function* (parameters: Parameters.Parameters) {
+        const usual = yield* usualMode(parameters)
+        const asked = yield* askedMode(parameters)
+
+        return Option.getOrElse(asked, () => usual)
       })
 
       const targetOf = Effect.fnUntraced(function* (
@@ -74,6 +90,7 @@ export class AuthorizationEndpoint extends Context.Service<
         )
         const state = parameters["state"]
         const target: Target = {
+          client: client.id,
           redirectUri,
           mode: yield* modeOf(parameters),
           ...(state === undefined ? {} : { state }),
@@ -97,10 +114,15 @@ export class AuthorizationEndpoint extends Context.Service<
         parameters: Parameters.Parameters,
         target: Target,
       ) {
-        const asked = parameters["response_mode"]
-        if (asked === undefined || asked === target.mode) return
+        const asked = yield* askedMode(parameters)
+        if (Option.isNone(asked))
+          return yield* new InvalidRequest({ description: "response_mode is not supported" })
 
-        return yield* new InvalidRequest({ description: "response_mode is not supported" })
+        const type = yield* typeOf(parameters)
+        const mode = yield* sendingMode(modes, target.mode)
+        const carriesTokens = Option.exists(type, (found) => found.carriesTokens)
+        if (carriesTokens && Option.exists(mode, ({ carrier }) => carrier === "query"))
+          return yield* new InvalidRequest({ description: "tokens are never sent in a query" })
       })
 
       const requestFor = Effect.fnUntraced(function* (identified: {

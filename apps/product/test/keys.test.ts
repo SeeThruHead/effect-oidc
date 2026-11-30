@@ -154,7 +154,11 @@ layer(Product.layer.pipe(Layer.provideMerge(BunServices.layer)))("API keys", (it
       const request = {
         client: app.id,
         responseType: "code",
-        target: { redirectUri: RedirectUri.make("com.example.app:/cb"), mode: "query" },
+        target: {
+          client: app.id,
+          redirectUri: RedirectUri.make("com.example.app:/cb"),
+          mode: "query",
+        },
         scopes: [],
         prompts: [],
       }

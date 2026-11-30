@@ -123,13 +123,7 @@ const responseTypeOf = Effect.fnUntraced(function* (
   return { name, type: found.value }
 })
 
-const checkFrontChannel = Effect.fnUntraced(function* (
-  type: ResponseType,
-  target: Target,
-  wire: typeof Wire.Type,
-) {
-  if (type.carriesTokens && target.mode === "query")
-    return yield* new InvalidRequest({ description: "tokens are never sent in a query" })
+const checkNonce = Effect.fnUntraced(function* (type: ResponseType, wire: typeof Wire.Type) {
   if (type.needsNonce && wire.nonce === undefined)
     return yield* new InvalidRequest({ description: "nonce is required" })
 })
@@ -180,7 +174,7 @@ export const parse = Effect.fn("AuthorizationRequest.parse")(function* (options:
 
   const wire = yield* decodeWire(parameters)
   yield* checkChallenge(client, type, wire)
-  yield* checkFrontChannel(type, target, wire)
+  yield* checkNonce(type, wire)
 
   const details = Struct.omit(wire, ["scope", "idTokenHint", "challengeMethod"])
   const request: AuthorizationRequest = {

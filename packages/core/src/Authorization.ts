@@ -19,7 +19,7 @@ import {
 } from "./OAuthError.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import * as Registry from "./Registry.ts"
-import { ResponseModes, type Fields, type Target } from "./ResponseMode.ts"
+import { ResponseModes, sendingMode, type Fields, type Target } from "./ResponseMode.ts"
 import { ResponseTypes } from "./ResponseType.ts"
 import * as Rule from "./Rule.ts"
 import { Secrets } from "./Secrets.ts"
@@ -129,10 +129,11 @@ export class Authorization extends Context.Service<
       const interactions = yield* Table.makeSecret("interactions", Interaction)
 
       const respond = Effect.fnUntraced(function* (target: Target, fields: Fields) {
-        const mode = yield* modes
-          .find(target.mode)
-          .pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
-        const reply = yield* mode(target, {
+        const mode = yield* sendingMode(modes, target.mode).pipe(
+          Effect.flatMap(Effect.fromOption),
+          Effect.orDie,
+        )
+        const reply = yield* mode.send(target, {
           ...fields,
           ...(target.state === undefined ? {} : { state: target.state }),
           iss: issuer,

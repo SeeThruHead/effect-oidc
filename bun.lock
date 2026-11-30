@@ -378,6 +378,22 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/jarm": {
+      "name": "@effect-oidc/jarm",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/keys-rotating": {
       "name": "@effect-oidc/keys-rotating",
       "version": "0.0.0",
@@ -678,6 +694,7 @@
         "@effect-oidc/implicit": "workspace:*",
         "@effect-oidc/introspection": "workspace:*",
         "@effect-oidc/ip-location": "workspace:*",
+        "@effect-oidc/jarm": "workspace:*",
         "@effect-oidc/keys-rotating": "workspace:*",
         "@effect-oidc/ldap": "workspace:*",
         "@effect-oidc/logout": "workspace:*",
@@ -813,6 +830,8 @@
     "@effect-oidc/introspection": ["@effect-oidc/introspection@workspace:packages/introspection"],
 
     "@effect-oidc/ip-location": ["@effect-oidc/ip-location@workspace:packages/ip-location"],
+
+    "@effect-oidc/jarm": ["@effect-oidc/jarm@workspace:packages/jarm"],
 
     "@effect-oidc/keys-rotating": ["@effect-oidc/keys-rotating@workspace:packages/keys-rotating"],
 

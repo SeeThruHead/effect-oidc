@@ -131,7 +131,10 @@ const clients = Effect.gen(function* () {
     ),
   )
   const strict = yield* webClient("strict", secret, { pkce: "Required" })
-  const unsigned = yield* webClient("unsigned", secret, { idTokenAlgorithm: "PS256" })
+  const unsigned = yield* webClient("unsigned", secret, {
+    idTokenAlgorithm: "PS256",
+    metadata: { authorization_signed_response_alg: "PS256" },
+  })
   const limited = yield* webClient("limited", secret, {
     grantTypes: ["authorization_code"],
     responseTypes: [],

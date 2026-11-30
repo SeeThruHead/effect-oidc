@@ -260,6 +260,7 @@ export class Devices extends Context.Service<
         client: device.client,
         responseType: GRANT_TYPE,
         target: {
+          client: device.client,
           redirectUri: RedirectUri.make(verificationUri),
           mode: "query",
           continuation: { name: CONTINUATION, key: device.key },

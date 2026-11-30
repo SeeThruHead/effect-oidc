@@ -1,4 +1,4 @@
-import { Array, Option, Record } from "effect"
+import { Array, Option, Predicate, Record } from "effect"
 
 export type Value = boolean | number | string
 
@@ -97,7 +97,7 @@ export const holds = (condition: Condition, facts: Facts): boolean => {
 }
 
 const assigned = (assignment: Assignment, facts: Facts): Value =>
-  typeof assignment === "boolean" ? assignment : numberOf(assignment, facts)
+  Predicate.isBoolean(assignment) ? assignment : numberOf(assignment, facts)
 
 export type Verdict<Outcome extends string, F extends Facts> = {
   readonly outcome: Outcome

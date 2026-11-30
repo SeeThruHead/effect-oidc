@@ -1,4 +1,4 @@
-import { Array, Effect, Schema } from "effect"
+import { Array, Effect, Predicate, Schema } from "effect"
 
 export type Cbor = number | string | boolean | null | Uint8Array | ReadonlyArray<Cbor> | CborMap
 
@@ -69,8 +69,10 @@ const items = Effect.fnUntraced(function* (
   return yield* items(bytes, end, count, depth, [...read, value])
 })
 
+const isKey = Predicate.or(Predicate.isNumber, Predicate.isString)
+
 const keyOf = Effect.fnUntraced(function* (key: Cbor) {
-  if (typeof key === "number" || typeof key === "string") return key
+  if (isKey(key)) return key
 
   return yield* invalid("a key is not a number or text")
 })
@@ -127,6 +129,7 @@ export const decode = Effect.fnUntraced(function* (bytes: Uint8Array) {
   return value
 })
 
-export const isMap = (value: Cbor | undefined): value is CborMap => value instanceof Map
+export const isMap = (value: Cbor | undefined): value is CborMap => Predicate.isMap(value)
 
-export const isBytes = (value: Cbor | undefined): value is Uint8Array => value instanceof Uint8Array
+export const isBytes = (value: Cbor | undefined): value is Uint8Array =>
+  Predicate.isUint8Array(value)

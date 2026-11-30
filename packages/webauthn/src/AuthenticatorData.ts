@@ -2,6 +2,7 @@ import { Effect, Option, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
 import { decodeFirst } from "./Cbor.ts"
 import * as CoseKey from "./CoseKey.ts"
+import { CredentialId, RpIdHash } from "./Ids.ts"
 
 export class AuthenticatorDataInvalid extends Schema.TaggedError<
   AuthenticatorDataInvalid,
@@ -19,13 +20,13 @@ const BACKED_UP = 0x10
 const HAS_CREDENTIAL = 0x40
 
 export type AttestedCredential = {
-  readonly id: string
+  readonly id: CredentialId
   readonly aaguid: string
   readonly key: CoseKey.PublicKey
 }
 
 export type AuthenticatorData = {
-  readonly rpIdHash: string
+  readonly rpIdHash: RpIdHash
   readonly userPresent: boolean
   readonly userVerified: boolean
   readonly backupEligible: boolean
@@ -41,11 +42,11 @@ const credentialIn = Effect.fnUntraced(function* (bytes: Uint8Array) {
 
   const length = unsigned(bytes.subarray(53, ATTESTED))
   const keyAt = ATTESTED + length
-  if (bytes.length < keyAt) return yield* new AuthenticatorDataInvalid()
+  if (length === 0 || bytes.length < keyAt) return yield* new AuthenticatorDataInvalid()
 
   const { value } = yield* decodeFirst(bytes.subarray(keyAt))
   const credential: AttestedCredential = {
-    id: Base64Url.encode(bytes.subarray(ATTESTED, keyAt)),
+    id: CredentialId.make(Base64Url.encode(bytes.subarray(ATTESTED, keyAt))),
     aaguid: Base64Url.encode(bytes.subarray(FIXED, 53)),
     key: yield* CoseKey.decode(value),
   }
@@ -59,7 +60,7 @@ export const parse = Effect.fnUntraced(function* (bytes: Uint8Array) {
   const flags = unsigned(bytes.subarray(32, 33))
   const has = (flag: number): boolean => (flags & flag) !== 0
   const data: AuthenticatorData = {
-    rpIdHash: Base64Url.encode(bytes.subarray(0, 32)),
+    rpIdHash: RpIdHash.make(Base64Url.encode(bytes.subarray(0, 32))),
     userPresent: has(USER_PRESENT),
     userVerified: has(USER_VERIFIED),
     backupEligible: has(BACKUP_ELIGIBLE),

@@ -1,4 +1,4 @@
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option, Predicate, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
 import { Jwk } from "effect/jose"
 import { isBytes, isMap, type Cbor, type CborMap } from "./Cbor.ts"
@@ -42,7 +42,7 @@ const shapes: Readonly<Record<string, (map: CborMap) => Option.Option<PublicKey>
 const numberAt = (map: CborMap, label: number): string => {
   const value = map.get(label)
 
-  return typeof value === "number" ? String(value) : ""
+  return Predicate.isNumber(value) ? String(value) : ""
 }
 
 export const decode = Effect.fnUntraced(function* (value: Cbor) {

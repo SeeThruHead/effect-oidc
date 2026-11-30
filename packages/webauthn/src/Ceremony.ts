@@ -1,10 +1,11 @@
-import { Array, Effect, Option, Result, Schema } from "effect"
+import { Effect, Option, Result, Schema } from "effect"
 import { Digest, Signature } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import { Jwk } from "effect/jose"
 import * as AuthenticatorData from "./AuthenticatorData.ts"
 import { decode, isBytes, isMap } from "./Cbor.ts"
 import type { PublicKey } from "./CoseKey.ts"
+import type { Challenge, CredentialId, Origin, RpId } from "./Ids.ts"
 import * as EcdsaSignature from "./EcdsaSignature.ts"
 
 export class CeremonyRefused extends Schema.TaggedError<
@@ -13,9 +14,9 @@ export class CeremonyRefused extends Schema.TaggedError<
 >()("CeremonyRefused", { reason: Schema.String }) {}
 
 export type Expected = {
-  readonly challenge: string
-  readonly origins: ReadonlyArray<string>
-  readonly rpId: string
+  readonly challenge: Challenge
+  readonly origins: ReadonlyArray<Origin>
+  readonly rpId: RpId
   readonly userVerification: "required" | "preferred"
 }
 
@@ -49,7 +50,7 @@ const checkClientData = Effect.fnUntraced(function* (
   )
   if (data.type !== type) return yield* refused("the client data is for something else")
   if (data.challenge !== expected.challenge) return yield* refused("the challenge is not ours")
-  if (!Array.contains(expected.origins, data.origin))
+  if (!expected.origins.some((origin) => origin === data.origin))
     return yield* refused("the origin is not ours")
   if (data.crossOrigin === true) return yield* refused("it was made in another site's frame")
 })
@@ -83,7 +84,7 @@ const attestationData = Effect.fnUntraced(function* (attestationObject: Uint8Arr
 })
 
 export type Registered = {
-  readonly id: string
+  readonly id: CredentialId
   readonly key: PublicKey
   readonly signCount: number
   readonly backedUp: boolean

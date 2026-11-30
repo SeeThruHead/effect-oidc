@@ -1,5 +1,5 @@
 import type { Assignment, Clause, Condition, Decision, NumberTerm } from "@effect-oidc/core/Rule"
-import { Array, Record } from "effect"
+import { Array, Predicate, Record } from "effect"
 
 export type Sort = "Bool" | "Int" | "Text"
 
@@ -41,7 +41,7 @@ const sortsInAssignments = (
 ): ReadonlyArray<readonly [string, Sort]> =>
   Record.toEntries(set).map(([name, assignment]) => [
     name,
-    typeof assignment === "boolean" ? "Bool" : "Int",
+    Predicate.isBoolean(assignment) ? "Bool" : "Int",
   ])
 
 export const sortsOf = (decision: Decision<string>): Readonly<Record<string, Sort>> =>
@@ -96,7 +96,7 @@ export const instantiate = <Outcome extends string>(
     const assignment = set[name]
     if (assignment === undefined) return fact(name)
 
-    return typeof assignment === "boolean" ? String(assignment) : number(assignment)
+    return Predicate.isBoolean(assignment) ? String(assignment) : number(assignment)
   }
 
   const choose = (of: (clause: Pick<Clause<Outcome>, "outcome" | "set">) => string): string =>

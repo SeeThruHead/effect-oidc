@@ -3,6 +3,7 @@ import * as Cbor from "@effect-oidc/webauthn/Cbor"
 import { verifyAssertion, verifyRegistration, type Expected } from "@effect-oidc/webauthn/Ceremony"
 import * as CoseKey from "@effect-oidc/webauthn/CoseKey"
 import * as EcdsaSignature from "@effect-oidc/webauthn/EcdsaSignature"
+import { Challenge, Origin, RpId } from "@effect-oidc/webauthn/Ids"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, it, layer } from "@effect/vitest"
 import { Effect, Option, Schema } from "effect"
@@ -10,9 +11,9 @@ import { Base64Url } from "effect/encoding"
 import * as SoftAuthenticator from "../support/SoftAuthenticator.ts"
 
 const expected: Expected = {
-  challenge: "Y2hhbGxlbmdl",
-  origins: ["https://id.example"],
-  rpId: "id.example",
+  challenge: Challenge.make("Y2hhbGxlbmdl"),
+  origins: [Origin.make("https://id.example")],
+  rpId: RpId.make("id.example"),
   userVerification: "required",
 }
 
@@ -190,6 +191,7 @@ layer(BunCrypto.layer)("passkeys", (test) => {
       const errors = yield* Effect.all([
         Effect.flip(AuthenticatorData.parse(flagged(40))),
         Effect.flip(AuthenticatorData.parse(long)),
+        Effect.flip(AuthenticatorData.parse(flagged(60))),
       ])
 
       errors.map((error) => assert.strictEqual(error._tag, "AuthenticatorDataInvalid"))
@@ -200,6 +202,21 @@ layer(BunCrypto.layer)("passkeys", (test) => {
 const WellFormed = Schema.String.check(
   Schema.makeFilter((text) => text.isWellFormed(), { expected: "well-formed text" }),
 )
+
+describe("names of a site", () => {
+  it.each([
+    [RpId, "id.example", true],
+    [RpId, "localhost", true],
+    [RpId, "https://id.example", false],
+    [RpId, "ID.example", false],
+    [RpId, "", false],
+    [Origin, "https://id.example", true],
+    [Origin, "https://id.example/", false],
+    [Origin, "id.example", false],
+  ] as const)("%s %s is %s", (schema, value, valid) => {
+    assert.strictEqual(Schema.is(schema)(value), valid)
+  })
+})
 
 describe("CBOR", () => {
   const Value = Schema.Union([

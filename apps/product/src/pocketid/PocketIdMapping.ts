@@ -110,6 +110,9 @@ const isInexactUri = (uri: string): boolean => !isExactUri(uri)
 const optional = (key: "backchannelLogoutUri" | "launchUri", url: string | null | undefined) =>
   isWebUrl(url) ? { [key]: url } : {}
 
+const whenSet = (key: "freshSignIn" | "pushed", isSet: boolean | undefined) =>
+  isSet === true ? { [key]: true } : {}
+
 const storedIdentities = (client: PocketClient): ReadonlyArray<StoredIdentity> =>
   client.credentials?.federatedIdentities ?? []
 
@@ -144,6 +147,8 @@ export const settingsFor = (contents: Contents, client: PocketClient, known: Kno
       onNone: () => ({}),
       onSome: () => ({ federated: identitiesOf(client) }),
     }),
+    ...whenSet("freshSignIn", client.requires_reauthentication),
+    ...whenSet("pushed", client.requires_pushed_authorization_requests),
     isPublic: client.is_public,
     pkce: client.pkce_enabled ? "Required" : "Optional",
     consent: (client.skip_consent ?? false) ? "Implicit" : "Required",
@@ -179,8 +184,6 @@ export const lossesOf = (
 ): ReadonlyArray<string> => {
   const losses: ReadonlyArray<readonly [isLost: boolean, what: string]> = [
     [isWithoutSecret(client, secrets), "has no usable secret; make it a new one"],
-    [client.requires_reauthentication ?? false, "asked for a fresh sign-in every time"],
-    [client.requires_pushed_authorization_requests ?? false, "required pushed requests"],
     [hasLostIdentity(client), "lost an issuer it trusted: its keys or address cannot be used here"],
     [hasLogo(client), "had a logo; set its address again"],
     [

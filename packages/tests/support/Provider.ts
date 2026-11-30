@@ -137,6 +137,7 @@ const clients = Effect.gen(function* () {
     responseTypes: [],
   })
 
+  const careful = yield* webClient("careful", secret, { metadata: { default_max_age: 30 } })
   const online = yield* webClient("online", secret, { grantTypes: ["authorization_code"] })
 
   const muddled = yield* webClient("muddled", secret, {
@@ -160,6 +161,7 @@ const clients = Effect.gen(function* () {
   })
 
   return [
+    careful,
     inside,
     front,
     muddled,

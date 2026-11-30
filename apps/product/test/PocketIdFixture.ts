@@ -106,6 +106,8 @@ const fill = Effect.gen(function* () {
       backchannel_logout_url: "https://mixed.example/out",
     }),
     app("federated", {
+      requires_reauthentication: 1,
+      requires_pushed_authorization_requests: 1,
       credentials: blob({
         federatedIdentities: [
           { issuer: "https://platform.example/", replayProtection: true },

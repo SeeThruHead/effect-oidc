@@ -185,6 +185,22 @@ layer(Moved)("moving from Pocket ID", (it) => {
     }),
   )
 
+  it.effect("keeps an app as strict as it was", () =>
+    Effect.gen(function* () {
+      yield* importPocketId()
+      const clients = yield* Clients
+      const strict = yield* clients.find(ClientId.make("federated"))
+      const usual = yield* clients.find(ClientId.make("mixed"))
+
+      assert.deepInclude(strict.metadata, {
+        default_max_age: 0,
+        require_pushed_authorization_requests: true,
+      })
+      assert.notProperty(usual.metadata, "default_max_age")
+      assert.notProperty(usual.metadata, "require_pushed_authorization_requests")
+    }),
+  )
+
   it.effect("keeps the issuers an app trusts, with what Pocket ID took for granted", () =>
     Effect.gen(function* () {
       yield* importPocketId()

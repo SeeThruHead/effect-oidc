@@ -207,6 +207,8 @@ const appFields = (fields: Fields, groups: ReadonlyArray<Group>): string =>
     Layout.checkbox(fields, "pkce", "Require PKCE"),
     Layout.checkbox(fields, "consent", "Ask people before giving it their details"),
     Layout.checkbox(fields, "devices", "It runs on devices without a browser"),
+    Layout.checkbox(fields, "freshSignIn", "Ask people to sign in again every time"),
+    Layout.checkbox(fields, "pushed", "Only accept requests it pushed first"),
     Layout.lines(fields, "federated", "Issuers whose tokens stand in for a secret (JSON)"),
   ].join("")
 

@@ -123,6 +123,8 @@ export const settingsFields = (settings: ClientSettings): Fields => [
   ...checked("pkce", settings.pkce === "Required"),
   ...checked("consent", settings.consent === "Required"),
   ...checked("devices", settings.devices === true),
+  ...checked("pushed", settings.pushed === true),
+  ...checked("freshSignIn", settings.freshSignIn === true),
 ]
 
 const federatedFrom = Effect.fnUntraced(function* (fields: Fields) {
@@ -139,6 +141,8 @@ const federatedFrom = Effect.fnUntraced(function* (fields: Fields) {
 
   return { federated }
 })
+
+const ticked = (fields: Fields, name: string) => (isChecked(fields, name) ? { [name]: true } : {})
 
 const accessFrom = (fields: Fields) =>
   valueOf(fields, "access") === "Groups"
@@ -158,7 +162,9 @@ export const settingsFrom = Effect.fn("Forms.settingsFrom")(function* (fields: F
     isPublic: isChecked(fields, "isPublic"),
     pkce: isChecked(fields, "pkce") ? "Required" : "Optional",
     consent: isChecked(fields, "consent") ? "Required" : "Implicit",
-    ...(isChecked(fields, "devices") ? { devices: true } : {}),
+    ...ticked(fields, "devices"),
+    ...ticked(fields, "pushed"),
+    ...ticked(fields, "freshSignIn"),
     access: accessFrom(fields),
   })
 

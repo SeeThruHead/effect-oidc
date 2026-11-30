@@ -300,6 +300,23 @@ layer(siteLayer())("authorization", (it) => {
       }),
     )
 
+    it.effect("the stricter counts of max_age and the client's default_max_age", () =>
+      Effect.gen(function* () {
+        const ada = yield* visitor
+        yield* signIn(ada)
+        yield* TestClock.adjust("30 seconds")
+        const careful = { client_id: "careful" }
+        const inTime = yield* ada.get(authorizeUrl(careful))
+        const asked = yield* ada.get(authorizeUrl({ ...careful, max_age: "10" }))
+        yield* TestClock.adjust("1 second")
+        const late = yield* ada.get(authorizeUrl(careful))
+        const lenient = yield* ada.get(authorizeUrl({ ...careful, max_age: "600" }))
+
+        assert.notStrictEqual(codeIn(inTime), "")
+        assert.isTrue([asked, late, lenient].every(isSignInPage))
+      }),
+    )
+
     it.effect("max_age=0 is satisfied by the sign-in it asked for", () =>
       Effect.gen(function* () {
         const ada = yield* visitor

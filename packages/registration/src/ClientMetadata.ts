@@ -19,6 +19,7 @@ export const ClientMetadata = Schema.Struct({
   contacts: Schema.optionalKey(Schema.Array(Schema.String)),
   id_token_signed_response_alg: Schema.optionalKey(Schema.String),
   userinfo_signed_response_alg: Schema.optionalKey(Schema.String),
+  default_max_age: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
 })
 export type ClientMetadata = typeof ClientMetadata.Type
 

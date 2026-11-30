@@ -28,6 +28,8 @@ export const ClientSettings = Schema.Struct({
   pkce: Schema.Literals(["Required", "Optional"]),
   consent: Schema.Literals(["Required", "Implicit"]),
   devices: Schema.optionalKey(Schema.Literal(true)),
+  pushed: Schema.optionalKey(Schema.Literal(true)),
+  freshSignIn: Schema.optionalKey(Schema.Literal(true)),
   federated: Schema.optionalKey(Schema.NonEmptyArray(FederatedIdentity)),
   access: Schema.TaggedUnion({ Everyone: {}, Groups: { groups: Schema.Array(GroupId) } }),
 })
@@ -90,6 +92,8 @@ const metadataFor = (settings: ClientSettings) => ({
     "refresh_token",
     ...(settings.devices === undefined ? [] : [GRANT_TYPE]),
   ],
+  ...(settings.pushed === undefined ? {} : { require_pushed_authorization_requests: true }),
+  ...(settings.freshSignIn === undefined ? {} : { default_max_age: 0 }),
   ...(settings.access._tag === "Everyone" ? {} : { allowed_groups: settings.access.groups }),
   ...(settings.backchannelLogoutUri === undefined
     ? {}

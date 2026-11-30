@@ -1,4 +1,4 @@
-import { Array, Context, DateTime, Duration, Effect, Layer, Option } from "effect"
+import { Array, Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import type { AuthorizationRequest, Prompt } from "./AuthorizationRequest.ts"
 import type { Client } from "./Client.ts"
 import { Consents } from "./Consents.ts"
@@ -70,11 +70,19 @@ export class AuthorizationFields extends Context.Service<
 
 const merged = (all: Fields, each: Fields): Fields => ({ ...all, ...each })
 
-const isTooOld = (session: Session, maxAge: number | undefined, now: DateTime.Utc): boolean => {
-  if (maxAge === undefined) return false
+const decodeDefaultAge = Schema.decodeUnknownOption(Schema.Struct({ default_max_age: Schema.Int }))
 
-  return Duration.toSeconds(DateTime.distance(session.signIn.at, now)) > maxAge
+const strictestAge = (client: Client, asked: number | undefined): number => {
+  const own = Option.map(decodeDefaultAge(client.metadata), (known) => known.default_max_age)
+
+  return Math.min(
+    asked ?? Infinity,
+    Option.getOrElse(own, () => Infinity),
+  )
 }
+
+const isTooOld = (session: Session, maxAge: number, now: DateTime.Utc): boolean =>
+  Duration.toSeconds(DateTime.distance(session.signIn.at, now)) > maxAge
 
 const covers = (granted: ReadonlyArray<string>, asked: ReadonlyArray<string>): boolean =>
   Array.difference(asked, granted).length === 0
@@ -225,9 +233,10 @@ export class Authorization extends Context.Service<
           Option.map(session, (current) => consentCovers(attempt, current)),
         )
         const hinted = Option.fromUndefinedOr(request.subject)
+        const maxAge = strictestAge(client, request.maxAge)
         const facts: SignInPolicy.SignInFacts = {
           signedIn: Option.isSome(session),
-          tooOld: Option.exists(session, (current) => isTooOld(current, request.maxAge, now)),
+          tooOld: Option.exists(session, (current) => isTooOld(current, maxAge, now)),
           otherSubject: Option.exists(
             Option.all([hinted, subject]),
             ([wanted, actual]) => wanted !== actual,

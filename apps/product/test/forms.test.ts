@@ -22,6 +22,8 @@ const settings = decodeSettings({
   pkce: "Optional",
   consent: "Implicit",
   devices: true,
+  pushed: true,
+  freshSignIn: true,
   federated: [
     { issuer: "https://platform.example", subject: "job", jwks_uri: "https://platform.example/k" },
   ],

@@ -3,6 +3,7 @@ import { formOf, respond } from "@effect-oidc/http/HttpEndpoints"
 import { HttpOptions } from "@effect-oidc/http/HttpOptions"
 import { Pages } from "@effect-oidc/ui-default/Pages"
 import * as Problems from "@effect-oidc/ui-default/Problems"
+import { render } from "@effect-oidc/ui-default/Shell"
 import { CredentialId } from "@effect-oidc/webauthn/Ids"
 import { Passkeys, RegistrationAnswer, RegistrationOptions } from "@effect-oidc/webauthn/Passkeys"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
@@ -18,7 +19,7 @@ import { LinkToken, OneTimeLinks } from "../links/OneTimeLinks.ts"
 import { Passwords } from "../passwords/Passwords.ts"
 import { displayName, Profile, type User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
-import { accountPage, linkPage, policy } from "./ProductPages.ts"
+import { accountPage, linkSheet, policy } from "./ProductPages.ts"
 import { makeStartOwnSession } from "./SignInSteps.ts"
 import { SignedOut, Visitors } from "./Visitors.ts"
 
@@ -57,7 +58,10 @@ const posted = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
-    const { appName } = yield* Settings
+    const {
+      appName,
+      branding: { theme },
+    } = yield* Settings
     const auditLog = yield* AuditLog
     const links = yield* OneTimeLinks
     const options = yield* HttpOptions
@@ -86,7 +90,7 @@ export const layer = Layer.effectDiscard(
     const showLink = Effect.gen(function* () {
       const { token } = yield* linkPath
 
-      return Problems.html(linkPage(`/link/${token}`, appName), 200)
+      return Problems.html(render(theme)(linkSheet(`/link/${token}`, appName)), 200)
     })
 
     const useLink = Effect.gen(function* () {
@@ -116,7 +120,7 @@ export const layer = Layer.effectDiscard(
         ...own,
         audit: own.audit.slice(0, SHOWN_EVENTS),
         password: passwords.isOn ? own.password : undefined,
-        frame: { appName, isAdmin: user.admin, current: "/account" },
+        frame: { appName, theme, isAdmin: user.admin, current: "/account" },
         user,
         problem,
       })
@@ -210,7 +214,7 @@ export const layer = Layer.effectDiscard(
 
       return Problems.html(
         shownOncePage(
-          { appName, isAdmin: user.admin, current: "/account" },
+          { appName, theme, isAdmin: user.admin, current: "/account" },
           {
             title: `API key ${name}`,
             explanation: "Copy it now. It is not shown again, and it can do whatever you can.",

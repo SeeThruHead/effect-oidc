@@ -23,7 +23,10 @@ const posted = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
-    const { appName } = yield* Settings
+    const {
+      appName,
+      branding: { theme },
+    } = yield* Settings
     const audit = yield* AuditLog
     const pages = yield* Pages
     const passwords = yield* Passwords
@@ -45,7 +48,12 @@ export const layer = Layer.effectDiscard(
       yield* audit.append(event, user.id, visitors.seen(request))
     })
 
-    const frame = (user: User): Frame => ({ appName, isAdmin: user.admin, current: "/account" })
+    const frame = (user: User): Frame => ({
+      appName,
+      theme,
+      isAdmin: user.admin,
+      current: "/account",
+    })
 
     const setPassword = Effect.gen(function* () {
       const user = yield* me

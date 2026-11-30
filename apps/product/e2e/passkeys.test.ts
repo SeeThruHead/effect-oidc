@@ -206,10 +206,15 @@ layer(Running.layer, { timeout: "60 seconds", excludeTestServices: true })(
         const page = yield* act(() => context.newPage())
         yield* act(() => page.goto(authorize))
         const title = yield* heading(page)
+        const logo = page.getByAltText("Test ID", { exact: true })
+        const width = yield* act(() =>
+          logo.evaluate((image) => (image instanceof HTMLImageElement ? image.naturalWidth : 0)),
+        )
         yield* press(page, "Cancel")
         yield* act(() => page.waitForURL(`${callback}?**`))
 
         assert.strictEqual(title, "Sign in")
+        assert.strictEqual(width, 40)
         assert.strictEqual(new URL(page.url()).searchParams.get("error"), "access_denied")
       }),
     )

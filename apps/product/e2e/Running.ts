@@ -68,6 +68,10 @@ export class Running extends Context.Service<
         `${directory}/wrapping-key`,
         "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
       )
+      yield* files.writeFileString(
+        `${directory}/logo.svg`,
+        `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="#8a1c5b"/></svg>`,
+      )
       const Configured = Settings.layer.pipe(
         Layer.provide(
           ConfigProvider.layer(
@@ -77,6 +81,8 @@ export class Running extends Context.Service<
               OIDC_DATA_DIR: directory,
               OIDC_WRAPPING_KEY_FILE: `${directory}/wrapping-key`,
               OIDC_PASSWORDS: "true",
+              OIDC_ACCENT: "#8a1c5b",
+              OIDC_LOGO_FILE: `${directory}/logo.svg`,
             }),
           ),
         ),

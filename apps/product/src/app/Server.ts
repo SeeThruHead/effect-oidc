@@ -49,6 +49,7 @@ import { Groups } from "../groups/Groups.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
 import * as AccountRoutes from "../pages/AccountRoutes.ts"
+import * as BrandingRoutes from "../pages/BrandingRoutes.ts"
 import * as PasswordRoutes from "../pages/PasswordRoutes.ts"
 import * as ProductPages from "../pages/ProductPages.ts"
 import * as SignInRoutes from "../pages/SignInRoutes.ts"
@@ -238,6 +239,7 @@ export const layer = Layer.mergeAll(
   AdminRoutes.layer,
   DirectoryRoutes.layer,
   ProvisioningRoutes.layer,
+  BrandingRoutes.layer,
   Api.layer,
   Health,
   Home,

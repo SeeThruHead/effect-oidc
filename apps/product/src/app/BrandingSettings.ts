@@ -1,0 +1,74 @@
+import {
+  DarkAccent,
+  ImageSource,
+  LightAccent,
+  defaultTheme,
+  type Theme,
+} from "@effect-oidc/ui-default/Theme"
+import { Config, Effect, FileSystem, Option } from "effect"
+import { SettingsInvalid } from "./SettingsInvalid.ts"
+
+const MAXIMUM_BYTES = 2 * 1024 * 1024
+
+const LOGO = ImageSource.make("/branding/logo")
+
+const BACKGROUND = ImageSource.make("/branding/background")
+
+const types: Readonly<Record<string, string>> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  svg: "image/svg+xml",
+}
+
+export type Picture = {
+  readonly path: "/branding/background" | "/branding/logo"
+  readonly type: string
+  readonly bytes: Uint8Array
+}
+
+export type Branding = { readonly theme: Theme; readonly pictures: ReadonlyArray<Picture> }
+
+const extensionOf = (file: string): string => file.slice(file.lastIndexOf(".") + 1).toLowerCase()
+
+const readPicture = Effect.fnUntraced(function* (setting: string, path: Picture["path"]) {
+  const files = yield* FileSystem.FileSystem
+  const file = yield* Config.option(Config.NonEmptyString(setting))
+  if (Option.isNone(file)) return Option.none<Picture>()
+
+  const type = types[extensionOf(file.value)]
+  if (type === undefined)
+    return yield* new SettingsInvalid({ setting, cause: "it must be png, jpg, webp or svg" })
+
+  const bytes = yield* files
+    .readFile(file.value)
+    .pipe(Effect.mapError((cause) => new SettingsInvalid({ setting, cause })))
+  if (bytes.length > MAXIMUM_BYTES)
+    return yield* new SettingsInvalid({ setting, cause: "it must be 2 MB or smaller" })
+
+  return Option.some<Picture>({ path, type, bytes })
+})
+
+export const readBranding = Effect.fn("BrandingSettings.read")(function* (appName: string) {
+  const logo = yield* readPicture("OIDC_LOGO_FILE", "/branding/logo")
+  const background = yield* readPicture("OIDC_BACKGROUND_FILE", "/branding/background")
+  const theme: Theme = {
+    accent: {
+      light: yield* Config.schema(LightAccent, "OIDC_ACCENT").pipe(
+        Config.withDefault(defaultTheme.accent.light),
+      ),
+      dark: yield* Config.schema(DarkAccent, "OIDC_ACCENT_DARK").pipe(
+        Config.withDefault(defaultTheme.accent.dark),
+      ),
+    },
+    ...(Option.isSome(logo) ? { logo: { source: LOGO, text: appName } } : {}),
+    ...(Option.isSome(background) ? { background: BACKGROUND } : {}),
+  }
+  const branding: Branding = {
+    theme,
+    pictures: [...Option.toArray(logo), ...Option.toArray(background)],
+  }
+
+  return branding
+})

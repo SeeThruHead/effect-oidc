@@ -15,7 +15,7 @@ const toSignIn = HttpServerResponse.redirect("/sign-in", { status: 303 })
 
 export const makeAdminGuard = Effect.gen(function* () {
   const router = yield* HttpRouter.HttpRouter
-  const { appName } = yield* Settings
+  const { appName, branding } = yield* Settings
   const pages = yield* Pages
   const visitors = yield* Visitors
   const route = Problems.shown(pages)
@@ -38,7 +38,12 @@ export const makeAdminGuard = Effect.gen(function* () {
 
   return {
     by: Effect.map(signedInAdmin, ({ id }) => id),
-    frame: (current: string): Frame => ({ appName, isAdmin: true, current }),
+    frame: (current: string): Frame => ({
+      appName,
+      theme: branding.theme,
+      isAdmin: true,
+      current,
+    }),
     view: <E extends Failure, R>(path: HttpRouter.PathInput, handler: Handler<E, R>) =>
       router.add("GET", path, route(forAdmins(handler))),
     change: <E extends Failure, R>(path: HttpRouter.PathInput, handler: Handler<E, R>) =>

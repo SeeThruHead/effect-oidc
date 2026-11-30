@@ -3,6 +3,7 @@ import { formOf, respond } from "@effect-oidc/http/HttpEndpoints"
 import { HttpOptions } from "@effect-oidc/http/HttpOptions"
 import { Pages } from "@effect-oidc/ui-default/Pages"
 import * as Problems from "@effect-oidc/ui-default/Problems"
+import { render } from "@effect-oidc/ui-default/Shell"
 import { Passkeys, SignInOptions } from "@effect-oidc/webauthn/Passkeys"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -16,7 +17,7 @@ import { Passwords, type Attempt } from "../passwords/Passwords.ts"
 import { Email } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
 import * as PasskeyScript from "./PasskeyScript.ts"
-import { linkSentPage, ownSignInPage, policy } from "./ProductPages.ts"
+import { linkSentSheet, ownSignInSheet, policy } from "./ProductPages.ts"
 import { currentVisit, makeStartOwnSession, refusedView } from "./SignInSteps.ts"
 import { Visitors } from "./Visitors.ts"
 
@@ -29,7 +30,7 @@ const posted = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
-    const { appName, emailSignIn } = yield* Settings
+    const { appName, branding, emailSignIn } = yield* Settings
     const audit = yield* AuditLog
     const interactions = yield* Interactions
     const linkMail = yield* LinkMail
@@ -43,6 +44,7 @@ export const layer = Layer.effectDiscard(
     const visitors = yield* Visitors
     const route = Problems.shown(pages)
     const byEmail = emailSignIn && linkMail.isOn
+    const onSheet = render(branding.theme)
 
     const seen = Effect.map(HttpServerRequest.HttpServerRequest, visitors.seen)
 
@@ -108,7 +110,7 @@ export const layer = Layer.effectDiscard(
 
     const showOwn = (problem: string | undefined, status: number) =>
       Problems.html(
-        ownSignInPage({ appName, problem, byEmail, byPassword: passwords.isOn }),
+        onSheet(ownSignInSheet({ appName, problem, byEmail, byPassword: passwords.isOn })),
         status,
         policy,
       )
@@ -139,7 +141,7 @@ export const layer = Layer.effectDiscard(
       const fields = yield* posted
       yield* sendLinkTo(valueOf(fields, "email"))
 
-      return Problems.html(linkSentPage(appName), 200)
+      return Problems.html(onSheet(linkSentSheet(appName)), 200)
     })
 
     yield* router.add("POST", "/interaction/:id/passkey-options", route(startForApp))

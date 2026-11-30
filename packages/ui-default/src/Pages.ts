@@ -4,8 +4,9 @@ import { escape } from "@effect-oidc/http/Html"
 import { closedPage, type PagePolicy } from "@effect-oidc/http/Replies"
 import { WebUrl } from "@effect-oidc/core/Uris"
 import { leaveOnceLoaded } from "@effect-oidc/http/Scripts"
-import { Context, Layer, Option, Schema } from "effect"
-import { button, page } from "./Shell.ts"
+import { Context, Layer, Option, Schema, flow } from "effect"
+import { button, image, render, sheet, type Sheet } from "./Shell.ts"
+import { defaultTheme, type Theme } from "./Theme.ts"
 
 export type SignInView = {
   readonly client: Client
@@ -56,10 +57,7 @@ const link = (url: string | undefined, text: string): ReadonlyArray<string> =>
 export const logo = (client: Client): string =>
   Option.match(decodeBranding(client.metadata), {
     onNone: () => "",
-    onSome: ({ logo_uri }) =>
-      logo_uri === undefined
-        ? ""
-        : `<img class="logo" src="${escape(logo_uri)}" alt="${escape(client.name)}">`,
+    onSome: ({ logo_uri }) => (logo_uri === undefined ? "" : image(logo_uri, client.name)),
   })
 
 export const terms = (client: Client): string =>
@@ -77,10 +75,10 @@ export const heading = ({ again, client }: SignInView): string =>
     ? `<h1>Sign in</h1><p>to continue to ${escape(client.name)}</p>`
     : `<h1>Please sign in again</h1><p>You are signed in as ${escape(again)}. ${escape(client.name)} asks you to confirm it is still you.</p>`
 
-const signIn = (view: SignInView): string => {
+const signIn = (view: SignInView): Sheet => {
   const { action, cancel, client, keep, loginHint, problem } = view
 
-  return page(
+  return sheet(
     "Sign in",
     `${logo(client)}${heading(view)}${
       problem === undefined ? "" : `<p role="alert">${escape(problem)}</p>`
@@ -93,14 +91,14 @@ const signIn = (view: SignInView): string => {
 const scopeItem = (scope: Scope): string =>
   `<li><label><input type="checkbox" name="scope" value="${escape(scope)}" checked> ${escape(scope)}</label></li>`
 
-const consent = ({ account, action, cancel, client, scopes }: ConsentView): string =>
-  page(
+const consent = ({ account, action, cancel, client, scopes }: ConsentView): Sheet =>
+  sheet(
     "Allow access",
     `${logo(client)}<h1>Allow ${escape(client.name)}?</h1><p>It asks to use this from ${escape(account)}.</p><form method="post" action="${escape(action)}"><ul>${scopes.map(scopeItem).join("")}</ul><button class="main" id="allow">Allow</button></form>${button(cancel, "Deny")}${terms(client)}`,
   )
 
-const device = ({ action, code, problem }: DeviceView): string =>
-  page(
+const device = ({ action, code, problem }: DeviceView): Sheet =>
+  sheet(
     "Connect a device",
     `<h1>Connect a device</h1><p>Enter the code your device shows. Only go on if you are holding that device.</p><form method="post" action="${escape(action)}"><label>Code<input name="user_code" required autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escape(code)}"></label><p role="alert">${escape(problem)}</p><button class="main" id="connect">Continue</button></form>`,
   )
@@ -111,14 +109,14 @@ const deviceTexts: { readonly [R in DeviceResult]: readonly [string, string] } =
   late: ["That took too long", "Start again on your device."],
 }
 
-const deviceDone = (result: DeviceResult): string => {
+const deviceDone = (result: DeviceResult): Sheet => {
   const [title, text] = deviceTexts[result]
 
-  return page(title, `<h1>${title}</h1><p>${text}</p>`)
+  return sheet(title, `<h1>${title}</h1><p>${text}</p>`)
 }
 
-const logout = ({ action }: LogoutView): string =>
-  page(
+const logout = ({ action }: LogoutView): Sheet =>
+  sheet(
     "Sign out",
     `<h1>Sign out?</h1><p>This also signs you out of your other apps.</p><form method="post" action="${escape(action)}"><button class="main" id="sign-out">Sign out</button></form>`,
   )
@@ -129,16 +127,16 @@ const leave = (next: string): string =>
 const frame = (url: string): string =>
   `<iframe src="${escape(url)}" title="Signing out" hidden></iframe>`
 
-const loggedOut = ({ frames, next }: LoggedOutView): string =>
-  page(
+const loggedOut = ({ frames, next }: LoggedOutView): Sheet =>
+  sheet(
     "Signed out",
     `<h1>You are signed out</h1>${frames.map(frame).join("")}${
       next === undefined ? "<p>You can close this page.</p>" : leave(next)
     }`,
   )
 
-const error = ({ code, description }: ErrorView): string =>
-  page(
+const error = ({ code, description }: ErrorView): Sheet =>
+  sheet(
     "Something went wrong",
     `<h1>Something went wrong</h1><p>${escape(description)}</p><p><code>${escape(code)}</code></p>`,
   )
@@ -156,17 +154,22 @@ export class Pages extends Context.Service<
     readonly error: (view: ErrorView) => string
   }
 >()("@effect-oidc/ui-default/Pages") {
-  static readonly layer = Layer.succeed(
-    Pages,
-    Pages.of({
+  static readonly themed = (theme: Theme): Pages["Service"] => {
+    const shown = render(theme)
+
+    return Pages.of({
       policy: closedPage,
-      signIn,
-      consent,
-      device,
-      deviceDone,
-      logout,
-      loggedOut,
-      error,
-    }),
-  )
+      signIn: flow(signIn, shown),
+      consent: flow(consent, shown),
+      device: flow(device, shown),
+      deviceDone: flow(deviceDone, shown),
+      logout: flow(logout, shown),
+      loggedOut: flow(loggedOut, shown),
+      error: flow(error, shown),
+    })
+  }
+
+  static readonly layerThemed = (theme: Theme) => Layer.succeed(Pages, Pages.themed(theme))
+
+  static readonly layer = Pages.layerThemed(defaultTheme)
 }

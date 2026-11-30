@@ -1,9 +1,10 @@
 import { escape } from "@effect-oidc/http/Html"
+import { image } from "@effect-oidc/ui-default/Shell"
+import { tokens, type Theme } from "@effect-oidc/ui-default/Theme"
 import * as Forms from "../admin/Forms.ts"
 
 const style = `
-:root { color-scheme: light dark; --accent: #3056d3; --back: #f4f5f7; --panel: #fff; --text: #16181d; --soft: #5b6270; --line: #d5d9e0; --danger: #b3261e }
-@media (prefers-color-scheme: dark) { :root { --accent: #8aa5ff; --back: #14161a; --panel: #1d2026; --text: #eceef2; --soft: #a3aab8; --line: #363b45; --danger: #ff9a92 } }
+.logo { height: 1.5rem; align-self: center }
 * { box-sizing: border-box }
 body { margin: 0; font: 1rem/1.5 system-ui, sans-serif; background: var(--back); color: var(--text) }
 header { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; align-items: baseline; padding: .75rem 1rem; background: var(--panel); border-bottom: 1px solid var(--line) }
@@ -40,6 +41,7 @@ export type Tab = { readonly href: string; readonly text: string }
 
 export type Frame = {
   readonly appName: string
+  readonly theme: Theme
   readonly isAdmin: boolean
   readonly current: string
 }
@@ -59,14 +61,16 @@ const tab =
   ({ href, text }: Tab): string =>
     `<a href="${href}"${href === current ? ' aria-current="page"' : ""}>${text}</a>`
 
+const mark = ({ logo }: Theme): string => (logo === undefined ? "" : image(logo.source, ""))
+
 export const layout = (
-  { appName, current, isAdmin }: Frame,
+  { appName, current, isAdmin, theme }: Frame,
   title: string,
   body: string,
 ): string => {
   const tabs = isAdmin ? [...own, ...forAdmins] : own
 
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(`${title} - ${appName}`)}</title><style>${style}</style></head><body><header><strong>${escape(appName)}</strong><nav aria-label="Pages">${tabs.map(tab(current)).join("")}</nav></header><main><h1>${escape(title)}</h1>${body}</main></body></html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(`${title} - ${appName}`)}</title><style>${tokens(theme)}${style}</style></head><body><header>${mark(theme)}<strong>${escape(appName)}</strong><nav aria-label="Pages">${tabs.map(tab(current)).join("")}</nav></header><main><h1>${escape(title)}</h1>${body}</main></body></html>`
 }
 
 export const section = (title: string, body: string): string =>

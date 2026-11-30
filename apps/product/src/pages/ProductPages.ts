@@ -1,8 +1,8 @@
 import { escape } from "@effect-oidc/http/Html"
 import * as Default from "@effect-oidc/ui-default/Pages"
-import { button, page } from "@effect-oidc/ui-default/Shell"
+import { button, render, sheet, type Sheet } from "@effect-oidc/ui-default/Shell"
 import type { Passkey } from "@effect-oidc/webauthn/Passkeys"
-import { DateTime, Effect, Layer, Option, Redacted } from "effect"
+import { DateTime, Effect, Layer, Option, Redacted, flow } from "effect"
 import { auditRows } from "../admin/AdminPages.ts"
 import type { Fields } from "../admin/Forms.ts"
 import type { ApiKeyView, AppView, SessionView } from "../api/Contract.ts"
@@ -33,7 +33,7 @@ const passwordForm = (action: string): string =>
   `<form method="post" action="${escape(action)}"><label>Username<input name="username" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><label>Code, if you have set one up<input name="code" autocomplete="one-time-code"></label><button id="password">Sign in with a password</button></form>`
 
 const signIn = (byPassword: boolean) => (view: Default.SignInView) =>
-  page(
+  sheet(
     "Sign in",
     `${Default.logo(view.client)}${Default.heading(view)}${
       view.keep === undefined ? "" : button(view.keep.action, "Continue as the person signed in")
@@ -49,29 +49,30 @@ const signIn = (byPassword: boolean) => (view: Default.SignInView) =>
 
 export const layer = Layer.effect(
   Default.Pages,
-  Effect.gen(function* () {
-    const pages = yield* Default.Pages
-    const { passwords } = yield* Settings
+  Effect.map(Settings, ({ branding: { theme }, passwords }) =>
+    Default.Pages.of({
+      ...Default.Pages.themed(theme),
+      policy,
+      signIn: flow(signIn(passwords), render(theme)),
+    }),
+  ),
+)
 
-    return Default.Pages.of({ ...pages, policy, signIn: signIn(passwords) })
-  }),
-).pipe(Layer.provide(Default.Pages.layer))
-
-export const linkPage = (action: string, appName: string): string =>
-  page(
+export const linkSheet = (action: string, appName: string): Sheet =>
+  sheet(
     appName,
     `<h1>Sign in to ${escape(appName)}</h1><p>This link works once.</p><form method="post" action="${escape(action)}"><button class="main" id="use-link">Continue</button></form>`,
   )
 
 const emailForm = `<form method="post" action="/sign-in/email"><label>Email<input name="email" type="email" required autocomplete="email"></label><button id="email-link">Email me a link instead</button></form>`
 
-export const ownSignInPage = (view: {
+export const ownSignInSheet = (view: {
   readonly appName: string
   readonly problem: string | undefined
   readonly byEmail: boolean
   readonly byPassword: boolean
-}): string =>
-  page(
+}): Sheet =>
+  sheet(
     "Sign in",
     `<h1>Sign in to ${escape(view.appName)}</h1>${passkeyForm({
       kind: "sign-in",
@@ -83,8 +84,8 @@ export const ownSignInPage = (view: {
     })}${view.byPassword ? passwordForm("/sign-in/password") : ""}${view.byEmail ? emailForm : ""}${scriptTag}`,
   )
 
-export const linkSentPage = (appName: string): string =>
-  page(
+export const linkSentSheet = (appName: string): Sheet =>
+  sheet(
     "Check your mail",
     `<h1>Check your mail</h1><p>If that address belongs to someone at ${escape(appName)}, a sign-in link is on its way. It works once, for 15 minutes.</p>`,
   )

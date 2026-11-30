@@ -8,23 +8,35 @@ import {
   UnauthorizedClient,
   UnsupportedGrantType,
   orServerError,
+  type AccessDenied,
+  type AuthorizationPending,
+  type ExpiredToken,
   type InvalidClient,
   type InvalidGrant,
   type InvalidScope,
   type ServerError,
+  type SlowDown,
 } from "./OAuthError.ts"
 import * as Parameters from "./Parameters.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import * as Registry from "./Registry.ts"
 import { TokenResponse } from "./TokenIssuer.ts"
 
+export type GrantTypeError =
+  | AccessDenied
+  | AuthorizationPending
+  | ExpiredToken
+  | InvalidGrant
+  | InvalidRequest
+  | InvalidScope
+  | ServerError
+  | SlowDown
+  | UnauthorizedClient
+
 export type GrantType = (request: {
   readonly client: Client
   readonly parameters: Parameters.Parameters
-}) => Effect.Effect<
-  TokenResponse,
-  InvalidRequest | InvalidGrant | InvalidScope | UnauthorizedClient | ServerError
->
+}) => Effect.Effect<TokenResponse, GrantTypeError>
 
 export class GrantTypes extends Context.Service<GrantTypes, Registry.Registry<GrantType>>()(
   "@effect-oidc/core/GrantTypes",
@@ -32,14 +44,7 @@ export class GrantTypes extends Context.Service<GrantTypes, Registry.Registry<Gr
   static readonly layer = Layer.effect(GrantTypes, Registry.make<GrantType>("GrantTypes"))
 }
 
-export type TokenError =
-  | InvalidClient
-  | InvalidGrant
-  | InvalidRequest
-  | InvalidScope
-  | ServerError
-  | UnauthorizedClient
-  | UnsupportedGrantType
+export type TokenError = GrantTypeError | InvalidClient | UnsupportedGrantType
 
 const PATH = "/token"
 

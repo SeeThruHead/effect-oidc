@@ -18,6 +18,7 @@
     "@effect-oidc/client-documents": "workspace:*",
     "@effect-oidc/core": "workspace:*",
     "@effect-oidc/grant-authorization-code": "workspace:*",
+    "@effect-oidc/grant-device": "workspace:*",
     "@effect-oidc/grant-refresh-token": "workspace:*",
     "@effect-oidc/http": "workspace:*",
     "@effect-oidc/introspection": "workspace:*",

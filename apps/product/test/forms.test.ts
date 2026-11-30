@@ -21,6 +21,7 @@ const settings = decodeSettings({
   isPublic: false,
   pkce: "Optional",
   consent: "Implicit",
+  devices: true,
   access: { _tag: "Groups", groups: [group] },
 })
 

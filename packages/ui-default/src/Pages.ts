@@ -25,6 +25,14 @@ export type ConsentView = {
   readonly cancel: string
 }
 
+export type DeviceView = {
+  readonly action: string
+  readonly code: string
+  readonly problem: string
+}
+
+export type DeviceResult = "allowed" | "denied" | "late"
+
 export type LogoutView = { readonly action: string }
 
 export type LoggedOutView = {
@@ -91,6 +99,24 @@ const consent = ({ account, action, cancel, client, scopes }: ConsentView): stri
     `${logo(client)}<h1>Allow ${escape(client.name)}?</h1><p>It asks to use this from ${escape(account)}.</p><form method="post" action="${escape(action)}"><ul>${scopes.map(scopeItem).join("")}</ul><button class="main" id="allow">Allow</button></form>${button(cancel, "Deny")}${terms(client)}`,
   )
 
+const device = ({ action, code, problem }: DeviceView): string =>
+  page(
+    "Connect a device",
+    `<h1>Connect a device</h1><p>Enter the code your device shows. Only go on if you are holding that device.</p><form method="post" action="${escape(action)}"><label>Code<input name="user_code" required autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escape(code)}"></label><p role="alert">${escape(problem)}</p><button class="main" id="connect">Continue</button></form>`,
+  )
+
+const deviceTexts: { readonly [R in DeviceResult]: readonly [string, string] } = {
+  allowed: ["Your device is connected", "You can go back to it."],
+  denied: ["Your device was not connected", "You can close this page."],
+  late: ["That took too long", "Start again on your device."],
+}
+
+const deviceDone = (result: DeviceResult): string => {
+  const [title, text] = deviceTexts[result]
+
+  return page(title, `<h1>${title}</h1><p>${text}</p>`)
+}
+
 const logout = ({ action }: LogoutView): string =>
   page(
     "Sign out",
@@ -123,6 +149,8 @@ export class Pages extends Context.Service<
     readonly signIn: (view: SignInView) => string
     readonly policy: PagePolicy
     readonly consent: (view: ConsentView) => string
+    readonly device: (view: DeviceView) => string
+    readonly deviceDone: (result: DeviceResult) => string
     readonly logout: (view: LogoutView) => string
     readonly loggedOut: (view: LoggedOutView) => string
     readonly error: (view: ErrorView) => string
@@ -130,6 +158,15 @@ export class Pages extends Context.Service<
 >()("@effect-oidc/ui-default/Pages") {
   static readonly layer = Layer.succeed(
     Pages,
-    Pages.of({ policy: closedPage, signIn, consent, logout, loggedOut, error }),
+    Pages.of({
+      policy: closedPage,
+      signIn,
+      consent,
+      device,
+      deviceDone,
+      logout,
+      loggedOut,
+      error,
+    }),
   )
 }

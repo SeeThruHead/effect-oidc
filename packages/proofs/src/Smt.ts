@@ -39,10 +39,11 @@ const sortsIn = (condition: Condition): ReadonlyArray<readonly [string, Sort]> =
 const sortsInAssignments = (
   set: Readonly<Record<string, Assignment>>,
 ): ReadonlyArray<readonly [string, Sort]> =>
-  Record.toEntries(set).map(([name, assignment]) => [
-    name,
-    Predicate.isBoolean(assignment) ? "Bool" : "Int",
-  ])
+  Record.toEntries(set).flatMap(([name, assignment]) =>
+    Predicate.isBoolean(assignment)
+      ? [[name, "Bool"] as const]
+      : [[name, "Int"] as const, ...numberTerms(assignment)],
+  )
 
 export const sortsOf = (decision: Decision<string>): Readonly<Record<string, Sort>> =>
   Record.fromEntries([

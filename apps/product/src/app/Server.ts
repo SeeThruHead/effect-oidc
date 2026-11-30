@@ -8,6 +8,7 @@ import { Records } from "@effect-oidc/core/Records"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import { Subjects } from "@effect-oidc/core/Subjects"
 import * as AuthorizationCodeGrant from "@effect-oidc/grant-authorization-code/AuthorizationCodeGrant"
+import * as DeviceGrant from "@effect-oidc/grant-device/DeviceGrant"
 import * as RefreshTokenGrant from "@effect-oidc/grant-refresh-token/RefreshTokenGrant"
 import * as HttpEndpoints from "@effect-oidc/http/HttpEndpoints"
 import * as IntrospectionEndpoint from "@effect-oidc/introspection/IntrospectionEndpoint"
@@ -20,6 +21,7 @@ import * as PushedRequests from "@effect-oidc/par/PushedRequests"
 import * as RevocationEndpoint from "@effect-oidc/revocation/RevocationEndpoint"
 import { Mailer } from "@effect-oidc/smtp/Mailer"
 import { Authenticator } from "@effect-oidc/ui-default/Authenticator"
+import * as DeviceRoutes from "@effect-oidc/ui-default/DeviceRoutes"
 import * as InteractionRoutes from "@effect-oidc/ui-default/InteractionRoutes"
 import * as LogoutRoutes from "@effect-oidc/ui-default/LogoutRoutes"
 import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
@@ -119,6 +121,7 @@ const Features = Layer.mergeAll(
   IntrospectionEndpoint.layer(),
   ClientAssertion.layer,
   PushedRequests.layer(),
+  DeviceGrant.layer,
   ClientAccess.layer,
   layerBcrypt,
   SingleLogout,
@@ -189,6 +192,7 @@ const Home = Layer.effectDiscard(
 export const layer = Layer.mergeAll(
   HttpEndpoints.layer,
   InteractionRoutes.layer,
+  DeviceRoutes.layer,
   LogoutRoutes.layer,
   SignInRoutes.layer,
   AccountRoutes.layer,

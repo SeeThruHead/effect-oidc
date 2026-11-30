@@ -111,7 +111,22 @@ export class InvalidClientMetadata extends Schema.TaggedError<InvalidClientMetad
   fields,
 ) {}
 
+export class AuthorizationPending extends Schema.TaggedError<AuthorizationPending, Unique>()(
+  "AuthorizationPending",
+  fields,
+) {}
+
+export class SlowDown extends Schema.TaggedError<SlowDown, Unique>()("SlowDown", fields) {}
+
+export class ExpiredToken extends Schema.TaggedError<ExpiredToken, Unique>()(
+  "ExpiredToken",
+  fields,
+) {}
+
 export const OAuthError = Schema.Union([
+  AuthorizationPending,
+  SlowDown,
+  ExpiredToken,
   InvalidRequestObject,
   InvalidRequestUri,
   InvalidRedirectUri,
@@ -147,6 +162,9 @@ export type Standing =
 type Registered = { readonly code: string; readonly standing: Standing }
 
 const registered: { readonly [Tag in OAuthError["_tag"]]: Registered } = {
+  AuthorizationPending: { code: "authorization_pending", standing: "BadRequest" },
+  SlowDown: { code: "slow_down", standing: "BadRequest" },
+  ExpiredToken: { code: "expired_token", standing: "BadRequest" },
   InvalidRequest: { code: "invalid_request", standing: "BadRequest" },
   InvalidRequestObject: { code: "invalid_request_object", standing: "BadRequest" },
   InvalidRequestUri: { code: "invalid_request_uri", standing: "BadRequest" },

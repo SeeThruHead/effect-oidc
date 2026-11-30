@@ -7,6 +7,7 @@ export const Target = Schema.Struct({
   redirectUri: RedirectUri,
   mode: Schema.String,
   state: Schema.optionalKey(Schema.String),
+  continuation: Schema.optionalKey(Schema.Struct({ name: Schema.String, key: Schema.String })),
 })
 export type Target = typeof Target.Type
 

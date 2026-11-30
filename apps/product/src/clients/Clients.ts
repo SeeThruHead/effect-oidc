@@ -5,6 +5,7 @@ import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import * as Table from "@effect-oidc/core/Table"
 import { RedirectUri, WebUrl } from "@effect-oidc/core/Uris"
+import { GRANT_TYPE } from "@effect-oidc/grant-device/Devices"
 import { ClientMetadata } from "@effect-oidc/registration/ClientMetadata"
 import { clientFrom } from "@effect-oidc/registration/RegisteredClient"
 import { Context, Effect, Layer, Option, Redacted, Schema } from "effect"
@@ -25,6 +26,7 @@ export const ClientSettings = Schema.Struct({
   isPublic: Schema.Boolean,
   pkce: Schema.Literals(["Required", "Optional"]),
   consent: Schema.Literals(["Required", "Implicit"]),
+  devices: Schema.optionalKey(Schema.Literal(true)),
   access: Schema.TaggedUnion({ Everyone: {}, Groups: { groups: Schema.Array(GroupId) } }),
 })
 export type ClientSettings = typeof ClientSettings.Type
@@ -79,7 +81,11 @@ const metadataFor = (settings: ClientSettings) => ({
   redirect_uris: settings.redirectUris,
   post_logout_redirect_uris: settings.postLogoutRedirectUris,
   token_endpoint_auth_method: settings.isPublic ? "none" : "client_secret_basic",
-  grant_types: ["authorization_code", "refresh_token"],
+  grant_types: [
+    "authorization_code",
+    "refresh_token",
+    ...(settings.devices === undefined ? [] : [GRANT_TYPE]),
+  ],
   ...(settings.access._tag === "Everyone" ? {} : { allowed_groups: settings.access.groups }),
   ...(settings.backchannelLogoutUri === undefined
     ? {}

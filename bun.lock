@@ -77,6 +77,7 @@
         "@effect-oidc/client-documents": "workspace:*",
         "@effect-oidc/core": "workspace:*",
         "@effect-oidc/grant-authorization-code": "workspace:*",
+        "@effect-oidc/grant-device": "workspace:*",
         "@effect-oidc/grant-refresh-token": "workspace:*",
         "@effect-oidc/http": "workspace:*",
         "@effect-oidc/introspection": "workspace:*",
@@ -212,6 +213,22 @@
     },
     "packages/grant-client-credentials": {
       "name": "@effect-oidc/grant-client-credentials",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
+    "packages/grant-device": {
+      "name": "@effect-oidc/grant-device",
       "version": "0.0.0",
       "dependencies": {
         "@effect-oidc/core": "workspace:*",
@@ -427,6 +444,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@effect-oidc/core": "workspace:*",
+        "@effect-oidc/grant-device": "workspace:*",
         "effect": "4.1.7",
         "z3-solver": "5.4.1",
       },
@@ -567,6 +585,7 @@
         "@effect-oidc/core": "workspace:*",
         "@effect-oidc/grant-authorization-code": "workspace:*",
         "@effect-oidc/grant-client-credentials": "workspace:*",
+        "@effect-oidc/grant-device": "workspace:*",
         "@effect-oidc/grant-refresh-token": "workspace:*",
         "@effect-oidc/http": "workspace:*",
         "@effect-oidc/http-api": "workspace:*",
@@ -626,6 +645,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@effect-oidc/core": "workspace:*",
+        "@effect-oidc/grant-device": "workspace:*",
         "@effect-oidc/http": "workspace:*",
         "@effect-oidc/logout": "workspace:*",
         "effect": "4.1.7",
@@ -686,6 +706,8 @@
     "@effect-oidc/grant-authorization-code": ["@effect-oidc/grant-authorization-code@workspace:packages/grant-authorization-code"],
 
     "@effect-oidc/grant-client-credentials": ["@effect-oidc/grant-client-credentials@workspace:packages/grant-client-credentials"],
+
+    "@effect-oidc/grant-device": ["@effect-oidc/grant-device@workspace:packages/grant-device"],
 
     "@effect-oidc/grant-refresh-token": ["@effect-oidc/grant-refresh-token@workspace:packages/grant-refresh-token"],
 

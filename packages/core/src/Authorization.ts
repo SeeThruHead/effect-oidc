@@ -2,8 +2,9 @@ import { Array, Context, DateTime, Duration, Effect, Layer, Option } from "effec
 import type { AuthorizationRequest, Prompt } from "./AuthorizationRequest.ts"
 import type { Client } from "./Client.ts"
 import { Consents } from "./Consents.ts"
+import { Continuations } from "./Continuations.ts"
 import { answer, type Answer } from "./Endpoint.ts"
-import type { CodeBinding } from "./Grant.ts"
+import type { CodeBinding, Grant } from "./Grant.ts"
 import { Grants } from "./Grants.ts"
 import { BrowserToken, InteractionId } from "./Ids.ts"
 import { Interaction, type Performed, type Question } from "./Interaction.ts"
@@ -93,6 +94,7 @@ export class Authorization extends Context.Service<
       const types = yield* ResponseTypes
       const extraFields = yield* AuthorizationFields
       const checks = yield* AuthorizationChecks
+      const continuations = yield* Continuations
       const grants = yield* Grants
       const consents = yield* Consents
       const subjects = yield* Subjects
@@ -112,8 +114,22 @@ export class Authorization extends Context.Service<
         return answer(reply)
       })
 
-      const deny = (target: Target, error: OAuthError) =>
-        respond(target, { error: codeOf(error), error_description: error.description })
+      const continuationOf = (name: string) =>
+        continuations.find(name).pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+
+      const deny = Effect.fn("Authorization.deny")(function* (target: Target, error: OAuthError) {
+        if (target.continuation === undefined)
+          return yield* respond(target, {
+            error: codeOf(error),
+            error_description: error.description,
+          })
+
+        const { key, name } = target.continuation
+        const continuation = yield* continuationOf(name)
+        const reply = yield* continuation.refused(key, error)
+
+        return answer(reply)
+      })
 
       const ask = Effect.fnUntraced(function* (attempt: Attempt, question: Question) {
         const id = yield* secrets.mint((text) => InteractionId.make(text))
@@ -136,6 +152,16 @@ export class Authorization extends Context.Service<
         return answer({ _tag: "Interact", interaction: id })
       })
 
+      const resume = Effect.fnUntraced(function* (
+        { key, name }: NonNullable<Target["continuation"]>,
+        grant: Grant,
+      ) {
+        const continuation = yield* continuationOf(name)
+        const reply = yield* continuation.granted(key, grant)
+
+        return answer(reply)
+      })
+
       const issue = Effect.fnUntraced(function* (attempt: Attempt, session: Session) {
         const { client, request } = attempt
         const { challenge, claims, nonce } = request
@@ -153,15 +179,17 @@ export class Authorization extends Context.Service<
           ...(claims === undefined ? {} : { claims }),
         })
 
-        const type = yield* types
-          .find(request.responseType)
-          .pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
-        const issued = yield* type.respond({ client, grant, request })
-
         const contributions = yield* extraFields.all
         const extra = yield* Effect.forEach(contributions, (field) =>
           field({ client, request, session }),
         )
+        if (request.target.continuation !== undefined)
+          return yield* resume(request.target.continuation, grant)
+
+        const type = yield* types
+          .find(request.responseType)
+          .pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+        const issued = yield* type.respond({ client, grant, request })
 
         return yield* respond(request.target, Array.reduce(extra, issued, merged))
       })

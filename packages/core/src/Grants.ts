@@ -118,6 +118,7 @@ export class Grants extends Context.Service<
     readonly refresh: (
       token: RefreshToken,
     ) => Effect.Effect<RefreshGrant, GrantRefused | GrantsUnavailable>
+    readonly active: (id: GrantId) => Effect.Effect<Grant, GrantRefused | GrantsUnavailable>
     readonly forgetAccessToken: (token: AccessToken) => Effect.Effect<void, GrantsUnavailable>
     readonly revoke: (id: GrantId) => Effect.Effect<void, GrantsUnavailable>
     readonly ofSession: (
@@ -313,6 +314,20 @@ export class Grants extends Context.Service<
         return { grant, issuedAt: entry.issuedAt, expiresAt: entry.expiresAt }
       })
 
+      const active = Effect.fn("Grants.active")(function* (id: GrantId) {
+        const grant = yield* findOr(grants.find(id))
+        const now = yield* DateTime.now
+        const { outcome } = Rule.decide(Lifecycle.use, {
+          ...factsOf(grant),
+          now: millis(now),
+          expiresAt: millis(retainedUntil(grant.issuedAt)),
+        })
+
+        yield* refusedUnless<typeof outcome>("Usable")(outcome)
+
+        return grant
+      })
+
       const forgetAccessToken = Effect.fn("Grants.forgetAccessToken")(function* (
         token: AccessToken,
       ) {
@@ -344,6 +359,7 @@ export class Grants extends Context.Service<
         issueAccessToken,
         access,
         refresh,
+        active,
         forgetAccessToken,
         revoke,
         ofSession,

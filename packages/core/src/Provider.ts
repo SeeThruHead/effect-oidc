@@ -3,6 +3,7 @@ import { Authorization, AuthorizationChecks, AuthorizationFields } from "./Autho
 import { AuthorizationEndpoint } from "./AuthorizationEndpoint.ts"
 import { ClientAuthentication } from "./ClientAuthentication.ts"
 import { Consents } from "./Consents.ts"
+import { Continuations } from "./Continuations.ts"
 import { Discovery } from "./Discovery.ts"
 import { Endpoints, Metadata } from "./Endpoint.ts"
 import { Grants } from "./Grants.ts"
@@ -26,6 +27,7 @@ const registries = Layer.mergeAll(
   ResponseTypes.layer,
   AuthorizationFields.layer,
   AuthorizationChecks.layer,
+  Continuations.layer,
   RequestResolution.layer,
 )
 

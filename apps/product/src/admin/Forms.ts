@@ -111,6 +111,7 @@ export const settingsFields = (settings: ClientSettings): Fields => [
   ...checked("isPublic", settings.isPublic),
   ...checked("pkce", settings.pkce === "Required"),
   ...checked("consent", settings.consent === "Required"),
+  ...checked("devices", settings.devices === true),
 ]
 
 const accessFrom = (fields: Fields) =>
@@ -129,6 +130,7 @@ export const settingsFrom = Effect.fn("Forms.settingsFrom")(function* (fields: F
     isPublic: isChecked(fields, "isPublic"),
     pkce: isChecked(fields, "pkce") ? "Required" : "Optional",
     consent: isChecked(fields, "consent") ? "Required" : "Implicit",
+    ...(isChecked(fields, "devices") ? { devices: true } : {}),
     access: accessFrom(fields),
   })
 

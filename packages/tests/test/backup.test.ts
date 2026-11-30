@@ -4,7 +4,7 @@ import * as SqlRecords from "@effect-oidc/store-sql/SqlRecords"
 import { PgliteClient } from "@effect/sql-pglite"
 import { SqliteClient } from "@effect/sql-sqlite-bun"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 
 const makeSqlite = () =>
@@ -39,8 +39,15 @@ const readBack = Effect.gen(function* () {
 
 type Store = Layer.Layer<Records | SqlClient.SqlClient>
 
+class Target extends Context.Service<Target, Context.Context<Records | SqlClient.SqlClient>>()(
+  "@effect-oidc/tests/Target",
+) {}
+
+const started = (store: Store, target: Store) =>
+  Layer.effect(Target, Layer.build(Layer.fresh(target))).pipe(Layer.provideMerge(store))
+
 const contract = (name: string, store: Store, target: Store) =>
-  layer(store)(`a backup of ${name}`, (test) => {
+  layer(started(store, target), { timeout: "30 seconds" })(`a backup of ${name}`, (test) => {
     test.effect("restores into another database what it was asked to keep", () =>
       Effect.gen(function* () {
         yield* fill
@@ -48,13 +55,14 @@ const contract = (name: string, store: Store, target: Store) =>
         const present = yield* SqlBackup.tables()
         const text = yield* SqlBackup.toText(dumped)
         const read = yield* SqlBackup.fromText(text)
+        const into = yield* Target
         const restored = yield* Effect.gen(function* () {
           yield* SqlBackup.load(read)
           const again = yield* SqlBackup.dump(tables)
           const found = yield* readBack
 
           return { again, found }
-        }).pipe(Effect.provide(Layer.fresh(target)))
+        }).pipe(Effect.provideContext(into))
 
         assert.deepStrictEqual(present, ["groups", "sessions", "users"])
         assert.strictEqual(dumped.length, 3)

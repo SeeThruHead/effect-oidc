@@ -11,7 +11,6 @@ export type NumberTerm =
   | { readonly _tag: "Plus"; readonly name: string; readonly amount: number }
 
 export type Condition =
-  | { readonly _tag: "Always" }
   | { readonly _tag: "Flag"; readonly name: string }
   | { readonly _tag: "Not"; readonly condition: Condition }
   | { readonly _tag: "All"; readonly conditions: ReadonlyArray<Condition> }
@@ -33,8 +32,6 @@ export type Decision<Outcome extends string> = {
   readonly otherwise: Outcome
   readonly set: Readonly<Record<string, Assignment>>
 }
-
-export const always: Condition = { _tag: "Always" }
 
 export const not = (condition: Condition): Condition => ({ _tag: "Not", condition })
 
@@ -82,8 +79,6 @@ const numberOf = (term: NumberTerm, facts: Facts): number =>
 
 export const holds = (condition: Condition, facts: Facts): boolean => {
   switch (condition._tag) {
-    case "Always":
-      return true
     case "Flag":
       return facts[condition.name] === true
     case "Not":

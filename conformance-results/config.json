@@ -1,0 +1,11 @@
+{
+  "plan": "oidcc-config-certification-test-plan",
+  "suite": "release-v5.3.5",
+  "modules": [
+    {
+      "module": "oidcc-discovery-endpoint-verification",
+      "result": "PASSED",
+      "findings": []
+    }
+  ]
+}

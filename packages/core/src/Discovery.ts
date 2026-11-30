@@ -1,0 +1,81 @@
+import { Array, Context, Effect, Layer, Record, Schema } from "effect"
+import { Jwk } from "effect/jose"
+import type { ClaimSet } from "./Claims.ts"
+import * as Endpoint from "./Endpoint.ts"
+import { KeyStore } from "./KeyStore.ts"
+import { ProviderConfig } from "./ProviderConfig.ts"
+import { ResponseModes } from "./ResponseMode.ts"
+import { Subjects } from "./Subjects.ts"
+
+const PATH = "/.well-known/openid-configuration"
+
+const JWKS_PATH = "/jwks"
+
+const merged = (fields: ReadonlyArray<ClaimSet>): ClaimSet =>
+  Array.reduce(fields, Record.empty<string, Schema.Json>(), (all, each) => ({ ...all, ...each }))
+
+const encodeKeys = Schema.encodeEffect(Schema.toCodecJson(Schema.Array(Jwk.PublicJwk)))
+
+export class Discovery extends Context.Service<
+  Discovery,
+  {
+    readonly document: Effect.Effect<ClaimSet>
+    readonly keySet: Effect.Effect<ClaimSet>
+  }
+>()("@effect-oidc/core/Discovery") {
+  static readonly layer = Layer.effect(
+    Discovery,
+    Effect.gen(function* () {
+      const config = yield* ProviderConfig
+      const metadata = yield* Endpoint.Metadata
+      const keys = yield* KeyStore
+      const modes = yield* ResponseModes
+      const subjects = yield* Subjects
+
+      const own = Effect.gen(function* () {
+        return {
+          issuer: config.issuer,
+          jwks_uri: `${config.issuer}${JWKS_PATH}`,
+          scopes_supported: [...config.scopeNames],
+          response_modes_supported: [...(yield* modes.names)],
+          subject_types_supported: [...subjects.types],
+          id_token_signing_alg_values_supported: [...(yield* keys.algorithms)],
+          claims_supported: Array.dedupe(Object.values(config.scopes).flat()),
+          claims_parameter_supported: true,
+          request_parameter_supported: false,
+          request_uri_parameter_supported: false,
+          authorization_response_iss_parameter_supported: true,
+          ...(config.acrValues.length === 0 ? {} : { acr_values_supported: [...config.acrValues] }),
+        }
+      })
+
+      const document = Effect.gen(function* () {
+        const contributions = yield* Effect.flatMap(metadata.all, (each) => Effect.all(each))
+        const base = yield* own
+
+        return merged([base, ...contributions])
+      })
+
+      const keySet = keys.published.pipe(
+        Effect.flatMap(encodeKeys),
+        Effect.map((published) => ({ keys: published })),
+        Effect.orDie,
+      )
+
+      yield* Endpoint.install({
+        name: "discovery",
+        path: PATH,
+        methods: ["GET"],
+        handle: () => Effect.map(document, Endpoint.published),
+      })
+      yield* Endpoint.install({
+        name: "jwks",
+        path: JWKS_PATH,
+        methods: ["GET"],
+        handle: () => Effect.map(keySet, Endpoint.published),
+      })
+
+      return Discovery.of({ document, keySet })
+    }),
+  )
+}

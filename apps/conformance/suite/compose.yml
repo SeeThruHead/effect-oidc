@@ -1,0 +1,39 @@
+name: effect-oidc-conformance
+services:
+  mongodb:
+    image: mongo:6.0.13
+    tmpfs: /data/db
+  server:
+    image: registry.gitlab.com/openid/conformance-suite:${SUITE_VERSION}
+    environment:
+      BASE_URL: https://localhost.emobix.co.uk:8443
+      BASE_MTLS_URL: https://localhost.emobix.co.uk:8444
+      MONGODB_HOST: mongodb
+      SPRING_PROFILES_ACTIVE: dev
+      OIDC_GOOGLE_CLIENTID: unused
+      OIDC_GOOGLE_SECRET: unused
+      OIDC_GITLAB_CLIENTID: unused
+      OIDC_GITLAB_SECRET: unused
+    depends_on: [mongodb]
+  nginx:
+    image: registry.gitlab.com/openid/conformance-suite/nginx:${SUITE_VERSION}
+    ports: ["127.0.0.1:${SUITE_PORT}:8443"]
+    networks:
+      default:
+        aliases: [localhost.emobix.co.uk]
+    depends_on: [server]
+  op:
+    image: oven/bun:1.4.4
+    working_dir: /repo/apps/conformance
+    command: ["bun", "src/main.ts"]
+    environment:
+      ISSUER: https://op.test:9443
+      SUITE_URL: https://localhost.emobix.co.uk:8443
+      SUITE_ALIAS: effect-oidc
+      PORT: "9443"
+      TLS_CERTIFICATE: .data/op.crt
+      TLS_KEY: .data/op.key
+    volumes: ["../../..:/repo:ro"]
+    networks:
+      default:
+        aliases: [op.test]

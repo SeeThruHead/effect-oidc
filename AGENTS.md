@@ -5,6 +5,12 @@ An OpenID Connect provider for Effect. Read `docs/design.md` first.
 | Path            | What                                       |
 | --------------- | ------------------------------------------ |
 | `packages/core` | protocol rules, transport and storage free |
+| `packages/grant-*` | one grant type each |
+| `packages/http` | `HttpRouter` routes for whatever endpoints are installed |
+| `packages/ui-default` | sign-in and consent pages |
+| `packages/tests` | the tests of every shipped package, at 100% |
+| `packages/proofs` | the Z3 proofs of the lifecycle rules |
+| `apps/conformance` | the deployment under test and the OpenID Foundation suite runner |
 | `packages/lint` | house lint rules and the attribution guard |
 
 ## Commands
@@ -13,6 +19,7 @@ Everything runs through package scripts wrapped by moon. Never call a tool binar
 at a time.
 
 - `bun install`, then `bun run check` for everything.
+- `cd apps/conformance && bun run suite:up && bun run suite basic && bun run suite:down` runs a certification plan.
 - `bun run moon run core:check` for one project.
 
 ## Rules

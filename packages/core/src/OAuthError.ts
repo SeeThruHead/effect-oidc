@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 type Unique = { readonly brand: unique symbol }
 
@@ -146,3 +146,15 @@ const registered: { readonly [Tag in OAuthError["_tag"]]: Registered } = {
 export const codeOf = (error: OAuthError): string => registered[error._tag].code
 
 export const standingOf = (error: OAuthError): Standing => registered[error._tag].standing
+
+const isOAuthError = Schema.is(OAuthError)
+
+export const orServerError = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  effect.pipe(
+    Effect.tapError((error) => (isOAuthError(error) ? Effect.void : Effect.logError(error))),
+    Effect.mapError((error) =>
+      isOAuthError(error)
+        ? error
+        : new ServerError({ description: "the provider could not complete the request" }),
+    ),
+  )

@@ -18,8 +18,6 @@ const numberTerms = (term: NumberTerm): ReadonlyArray<readonly [string, Sort]> =
 
 const sortsIn = (condition: Condition): ReadonlyArray<readonly [string, Sort]> => {
   switch (condition._tag) {
-    case "Always":
-      return []
     case "Flag":
       return [[condition.name, "Bool"]]
     case "Not":
@@ -77,8 +75,6 @@ export const instantiate = <Outcome extends string>(
 
   const condition = (each: Condition): string => {
     switch (each._tag) {
-      case "Always":
-        return "true"
       case "Flag":
         return fact(each.name)
       case "Not":

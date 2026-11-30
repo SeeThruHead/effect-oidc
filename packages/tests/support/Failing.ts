@@ -1,0 +1,91 @@
+import { AccountProvider, AccountProviderError } from "@effect-oidc/core/AccountProvider"
+import { ClientRegistry, ClientRegistryError } from "@effect-oidc/core/ClientRegistry"
+import { Records, RecordsError } from "@effect-oidc/core/Records"
+import { Context, Effect, Layer, Ref } from "effect"
+
+export class Faults extends Context.Service<Faults, Ref.Ref<ReadonlyArray<string>>>()(
+  "@effect-oidc/tests/Faults",
+) {
+  static readonly layer = Layer.effect(Faults, Ref.make<ReadonlyArray<string>>([]))
+}
+
+const broken = new RecordsError({ operation: "any", cause: "down" })
+
+export const records = Layer.effect(
+  Records,
+  Effect.gen(function* () {
+    const real = yield* Records
+    const faults = yield* Faults
+
+    const guard = <A>(operation: string, effect: Effect.Effect<A, RecordsError>) =>
+      Effect.flatMap(Ref.get(faults), (down) =>
+        down.includes(operation) ? Effect.fail(broken) : effect,
+      )
+
+    return Records.of({
+      insert: (record) => guard(`insert ${record.table}`, real.insert(record)),
+      find: (address) => guard(`find ${address.table}`, real.find(address)),
+      tagged: (table, tag) => guard(`tagged ${table}`, real.tagged(table, tag)),
+      replace: (address, expected, value) =>
+        Effect.flatMap(Ref.get(faults), (down) =>
+          down.includes("conflict")
+            ? Effect.succeed(false)
+            : real.replace(address, expected, value),
+        ),
+      remove: (address) =>
+        Effect.flatMap(Ref.get(faults), (down) =>
+          down.includes("lost")
+            ? Effect.succeed(false)
+            : guard(`remove ${address.table}`, real.remove(address)),
+        ),
+      purge: real.purge,
+    })
+  }),
+).pipe(Layer.provide(Records.layerMemory))
+
+export const clients = (real: Layer.Layer<ClientRegistry>) =>
+  Layer.effect(
+    ClientRegistry,
+    Effect.gen(function* () {
+      const registry = yield* ClientRegistry
+      const faults = yield* Faults
+
+      return ClientRegistry.of({
+        find: (id) =>
+          Effect.flatMap(Ref.get(faults), (down) =>
+            down.includes("clients")
+              ? Effect.fail(new ClientRegistryError({ cause: "down" }))
+              : registry.find(id),
+          ),
+      })
+    }),
+  ).pipe(Layer.provide(real))
+
+export const accounts = (real: Layer.Layer<AccountProvider>) =>
+  Layer.effect(
+    AccountProvider,
+    Effect.gen(function* () {
+      const provider = yield* AccountProvider
+      const faults = yield* Faults
+
+      return AccountProvider.of({
+        find: Effect.fnUntraced(function* (id) {
+          const down = yield* Ref.get(faults)
+          if (down.includes("accounts")) return yield* new AccountProviderError({ cause: "down" })
+
+          return down.includes("account gone")
+            ? yield* Effect.succeedNone
+            : yield* provider.find(id)
+        }),
+      })
+    }),
+  ).pipe(Layer.provide(real))
+
+export const during = <A, E, R>(fault: string, effect: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(Faults, (faults) =>
+    Effect.acquireUseRelease(
+      Ref.set(faults, [fault]),
+      () => effect,
+      () => Ref.set(faults, []),
+    ),
+  )

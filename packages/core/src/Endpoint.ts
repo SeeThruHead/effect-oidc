@@ -1,0 +1,114 @@
+import { Context, Effect, Layer, Schema } from "effect"
+import type { ClaimSet } from "./Claims.ts"
+import { BrowserToken, InteractionId, SessionToken } from "./Ids.ts"
+import * as OAuthError from "./OAuthError.ts"
+import * as Registry from "./Registry.ts"
+
+export const Call = Schema.Struct({
+  parameters: Schema.Array(Schema.Tuple([Schema.String, Schema.String])),
+  carrier: Schema.Literals(["Query", "Body"]),
+  authorization: Schema.optionalKey(Schema.String),
+  session: Schema.optionalKey(SessionToken),
+  browser: Schema.optionalKey(BrowserToken),
+  body: Schema.optionalKey(Schema.Json),
+  proofs: Schema.Record(Schema.String, Schema.String),
+})
+export type Call = typeof Call.Type
+
+export const Scheme = Schema.Literals(["Basic", "Bearer"])
+export type Scheme = typeof Scheme.Type
+
+export const Reply = Schema.TaggedUnion({
+  Document: {
+    body: Schema.Json,
+    caching: Schema.Literals(["Public", "Never"]),
+  },
+  Created: { body: Schema.Json },
+  Empty: {},
+  Redirect: { location: Schema.String },
+  AutoSubmit: { action: Schema.String, fields: Schema.Record(Schema.String, Schema.String) },
+  Interact: { interaction: InteractionId },
+  Failed: {
+    code: Schema.String,
+    description: Schema.String,
+    standing: Schema.Literals([
+      "BadRequest",
+      "Unauthenticated",
+      "Unauthorized",
+      "Forbidden",
+      "Unavailable",
+    ]),
+    scheme: Scheme,
+  },
+  Refused: { code: Schema.String, description: Schema.String },
+})
+export type Reply = typeof Reply.Type
+
+export const SessionChange = Schema.TaggedUnion({
+  Keep: {},
+  Start: { session: SessionToken },
+  End: {},
+})
+export type SessionChange = typeof SessionChange.Type
+
+export const Answer = Schema.Struct({
+  reply: Reply,
+  session: SessionChange,
+  browser: Schema.optionalKey(BrowserToken),
+})
+export type Answer = typeof Answer.Type
+
+export type Method = "GET" | "POST" | "PUT" | "DELETE"
+
+export type Endpoint = {
+  readonly name: string
+  readonly path: string
+  readonly methods: ReadonlyArray<Method>
+  readonly handle: (call: Call) => Effect.Effect<Answer>
+}
+
+export const answer = (reply: Reply): Answer => ({ reply, session: { _tag: "Keep" } })
+
+export const document = (body: Schema.Json): Answer =>
+  answer({ _tag: "Document", body, caching: "Never" })
+
+export const published = (body: Schema.Json): Answer =>
+  answer({ _tag: "Document", body, caching: "Public" })
+
+export const failed =
+  (scheme: Scheme) =>
+  (error: OAuthError.OAuthError): Answer =>
+    answer({
+      _tag: "Failed",
+      code: OAuthError.codeOf(error),
+      description: error.description,
+      standing: OAuthError.standingOf(error),
+      scheme,
+    })
+
+export const refused = (error: OAuthError.OAuthError): Answer =>
+  answer({ _tag: "Refused", code: OAuthError.codeOf(error), description: error.description })
+
+export class Endpoints extends Context.Service<Endpoints, Registry.Registry<Endpoint>>()(
+  "@effect-oidc/core/Endpoints",
+) {
+  static readonly layer = Layer.effect(Endpoints, Registry.make<Endpoint>("Endpoints"))
+}
+
+export class Metadata extends Context.Service<
+  Metadata,
+  Registry.Registry<Effect.Effect<ClaimSet>>
+>()("@effect-oidc/core/Metadata") {
+  static readonly layer = Layer.effect(Metadata, Registry.make<Effect.Effect<ClaimSet>>("Metadata"))
+}
+
+export const install = Effect.fnUntraced(function* (
+  endpoint: Endpoint,
+  metadata: Effect.Effect<ClaimSet> = Effect.succeed({}),
+) {
+  const endpoints = yield* Endpoints
+  const contributions = yield* Metadata
+
+  yield* endpoints.add(endpoint.name, endpoint)
+  yield* contributions.add(endpoint.name, metadata)
+})

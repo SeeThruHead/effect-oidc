@@ -1,0 +1,83 @@
+import { type Account } from "@effect-oidc/core/AccountProvider"
+import { Client } from "@effect-oidc/core/Client"
+import { AccountId, ClientId, Scope } from "@effect-oidc/core/Ids"
+import { Secrets } from "@effect-oidc/core/Secrets"
+import { RedirectUri } from "@effect-oidc/core/Uris"
+import { Effect } from "effect"
+
+const scopes = ["openid", "profile", "email", "address", "phone", "offline_access"].map((name) =>
+  Scope.make(name),
+)
+
+type Registration = {
+  readonly id: string
+  readonly secret: string
+  readonly method: string
+}
+
+export const registrations: ReadonlyArray<Registration> = [
+  { id: "first", secret: "first-secret-for-the-suite-only", method: "client_secret_basic" },
+  { id: "second", secret: "second-secret-for-the-suite-only", method: "client_secret_basic" },
+  { id: "posted", secret: "posted-secret-for-the-suite-only", method: "client_secret_post" },
+]
+
+export const clientsFor = Effect.fnUntraced(function* (suite: string, alias: string) {
+  const secrets = yield* Secrets
+  const callback = `${suite}/test/a/${alias}/callback`
+
+  return yield* Effect.forEach(
+    registrations,
+    Effect.fnUntraced(function* ({ id, method, secret }) {
+      const hash = yield* secrets.hash(secret)
+
+      return Client.make({
+        id: ClientId.make(id),
+        name: `Conformance ${id}`,
+        application: "Web",
+        authentication: { _tag: "Confidential", method, secrets: [hash] },
+        redirectUris: [
+          RedirectUri.make(callback),
+          RedirectUri.make(`${callback}?dummy1=lorem&dummy2=ipsum`),
+        ],
+        grantTypes: ["authorization_code", "refresh_token"],
+        responseTypes: ["code"],
+        scopes,
+        consent: "Required",
+        pkce: "Optional",
+        idTokenAlgorithm: "RS256",
+        metadata: {},
+      })
+    }),
+  )
+})
+
+export const username = "foo"
+
+export const account: Account = {
+  id: AccountId.make(username),
+  claims: {
+    name: "Foo Example",
+    given_name: "Foo",
+    family_name: "Example",
+    middle_name: "Bar",
+    nickname: "foo",
+    preferred_username: "foo",
+    profile: "https://example.com/foo",
+    picture: "https://example.com/foo.png",
+    website: "https://example.com",
+    gender: "unspecified",
+    birthdate: "1990-01-01",
+    zoneinfo: "America/Toronto",
+    locale: "en-CA",
+    updated_at: 1_700_000_000,
+    email: "foo@example.com",
+    email_verified: true,
+    address: {
+      formatted: "1 Example Street, Toronto",
+      locality: "Toronto",
+      country: "CA",
+    },
+    phone_number: "+14165550100",
+    phone_number_verified: false,
+  },
+}

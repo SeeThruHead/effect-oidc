@@ -1,5 +1,5 @@
-import { redeem, revoke, rotate, use } from "@effect-oidc/core/Lifecycle"
-import { all, always, any, decide, not, on, type Decision } from "@effect-oidc/core/Rule"
+import { redeem, revoke, rotate, use, useRefresh } from "@effect-oidc/core/Lifecycle"
+import { all, any, decide, not, on, type Decision } from "@effect-oidc/core/Rule"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { atLeast, both, implies, instantiate, negate, same, type Instance } from "../src/Smt.ts"
@@ -141,6 +141,18 @@ layer(Solver.layer)("grant lifecycle, for every state and input", (it) => {
       ),
     )
 
+    it.effect("a refresh token reads as usable only while it could be rotated", () => {
+      const reading = instantiate(useRefresh, "first")
+
+      return proved(
+        [first],
+        same(
+          both(reading.is("Usable"), same(first.fact("grantClient"), first.fact("client"))),
+          first.is("Rotated"),
+        ),
+      )
+    })
+
     it.effect("a refresh token works only for its own client", () =>
       proved(
         [first],
@@ -154,7 +166,7 @@ layer(Solver.layer)("grant lifecycle, for every state and input", (it) => {
   })
 
   describe("revocation", () => {
-    const decisions = { redeem, rotate, revoke, use }
+    const decisions = { redeem, rotate, revoke, use, useRefresh }
 
     it.effect.each(Object.entries(decisions))(
       "%s never brings a revoked grant back",
@@ -204,7 +216,7 @@ layer(Solver.layer)("grant lifecycle, for every state and input", (it) => {
 
   describe("the proofs themselves", () => {
     it.effect.each(
-      Object.entries({ redeem, rotate, revoke, use }).flatMap(([name, decision]) =>
+      Object.entries({ redeem, rotate, revoke, use, useRefresh }).flatMap(([name, decision]) =>
         outcomesOf<string>(decision).map((outcome) => [name, outcome, decision] as const),
       ),
     )(
@@ -242,7 +254,6 @@ layer(Solver.layer)("grant lifecycle, for every state and input", (it) => {
         const facts = { yes: true, one: 1, two: 2, here: "a", there: "b" }
         const given = on<typeof facts>()
         const conditions = [
-          always,
           given.flag("yes"),
           not(given.flag("yes")),
           all(given.flag("yes"), given.less("one", "two")),

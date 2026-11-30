@@ -1,0 +1,45 @@
+import { Layer } from "effect"
+import { Authorization } from "./Authorization.ts"
+import { AuthorizationEndpoint } from "./AuthorizationEndpoint.ts"
+import { ClientAuthentication } from "./ClientAuthentication.ts"
+import { Consents } from "./Consents.ts"
+import { Discovery } from "./Discovery.ts"
+import { Endpoints, Metadata } from "./Endpoint.ts"
+import { Grants } from "./Grants.ts"
+import { IdTokens } from "./IdTokens.ts"
+import { Interactions } from "./Interactions.ts"
+import { ResponseModes } from "./ResponseMode.ts"
+import { Secrets } from "./Secrets.ts"
+import { Sessions } from "./Sessions.ts"
+import { GrantTypes, TokenEndpoint } from "./TokenEndpoint.ts"
+import { TokenIssuer } from "./TokenIssuer.ts"
+import { UserInfoEndpoint } from "./UserInfoEndpoint.ts"
+
+const registries = Layer.mergeAll(
+  Endpoints.layer,
+  Metadata.layer,
+  GrantTypes.layer,
+  ResponseModes.layer,
+)
+
+const state = Layer.mergeAll(Grants.layer, Sessions.layer, Consents.layer)
+
+const tokens = TokenIssuer.layer.pipe(Layer.provideMerge(IdTokens.layer))
+
+const flow = Layer.mergeAll(Interactions.layer, AuthorizationEndpoint.layer).pipe(
+  Layer.provideMerge(Authorization.layer),
+)
+
+const endpoints = Layer.mergeAll(
+  flow,
+  TokenEndpoint.layer,
+  UserInfoEndpoint.layer,
+  Discovery.layer,
+).pipe(Layer.provideMerge(ClientAuthentication.layer))
+
+export const layer = endpoints.pipe(
+  Layer.provideMerge(tokens),
+  Layer.provideMerge(state),
+  Layer.provideMerge(registries),
+  Layer.provideMerge(Secrets.layer),
+)

@@ -1,0 +1,105 @@
+import { Endpoints, type Answer, type Call, type Endpoint } from "@effect-oidc/core/Endpoint"
+import { BrowserToken, SessionToken } from "@effect-oidc/core/Ids"
+import { Effect, Layer, Option, Schema } from "effect"
+import { HttpRouter, HttpServerRequest, type HttpServerResponse } from "effect/http"
+import * as BrowserCookies from "./BrowserCookies.ts"
+import * as Replies from "./Replies.ts"
+
+const PROOF_HEADERS = ["dpop", "client-certificate"] as const
+
+const FORM = "application/x-www-form-urlencoded"
+
+type Pairs = ReadonlyArray<readonly [string, string]>
+
+const decodeSession = Schema.decodeUnknownOption(SessionToken)
+
+const decodeBrowser = Schema.decodeUnknownOption(BrowserToken)
+
+const queryOf = (request: HttpServerRequest.HttpServerRequest): Pairs => [
+  ...new URL(request.url, "http://localhost").searchParams.entries(),
+]
+
+const isForm = (request: HttpServerRequest.HttpServerRequest): boolean =>
+  (request.headers["content-type"] ?? "").toLowerCase().startsWith(FORM)
+
+const isJson = (request: HttpServerRequest.HttpServerRequest): boolean =>
+  (request.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")
+
+export const formOf = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
+  const text = yield* request.text
+  const pairs: Pairs = [...new URLSearchParams(text).entries()]
+
+  return pairs
+})
+
+const parametersOf = (request: HttpServerRequest.HttpServerRequest) =>
+  request.method === "POST" && isForm(request)
+    ? formOf(request)
+    : Effect.succeed(request.method === "POST" ? [] : queryOf(request))
+
+export const browserOf = (
+  request: HttpServerRequest.HttpServerRequest,
+): Pick<Call, "browser" | "session"> => ({
+  ...Option.match(decodeBrowser(request.cookies[BrowserCookies.browser]), {
+    onNone: () => ({}),
+    onSome: (browser) => ({ browser }),
+  }),
+  ...Option.match(decodeSession(request.cookies[BrowserCookies.session]), {
+    onNone: () => ({}),
+    onSome: (session) => ({ session }),
+  }),
+})
+
+const proofsOf = (request: HttpServerRequest.HttpServerRequest): Call["proofs"] =>
+  Object.fromEntries(
+    PROOF_HEADERS.flatMap((name) => {
+      const value = request.headers[name]
+
+      return value === undefined ? [] : [[name, value] as const]
+    }),
+  )
+
+export const callOf = Effect.fnUntraced(function* (request: HttpServerRequest.HttpServerRequest) {
+  const { authorization } = request.headers
+  const call: Call = {
+    parameters: yield* parametersOf(request),
+    carrier: request.method === "POST" ? "Body" : "Query",
+    proofs: proofsOf(request),
+    ...browserOf(request),
+    ...(authorization === undefined ? {} : { authorization }),
+    ...(isJson(request) ? { body: yield* request.json } : {}),
+  }
+
+  return call
+})
+
+export const respond = (answer: Answer, options: Options): HttpServerResponse.HttpServerResponse =>
+  BrowserCookies.apply(answer, Replies.responseTo(answer.reply, options))
+
+export type Options = Replies.Pages
+
+export const handle = (endpoint: Endpoint, options: Options) =>
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const call = yield* Effect.option(callOf(request))
+    if (Option.isNone(call)) return Replies.unreadable
+
+    const answer = yield* endpoint.handle(call.value)
+
+    return respond(answer, options)
+  }).pipe(Effect.withSpan(`Endpoint.${endpoint.name}`))
+
+export const layer = (options: Options) =>
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const router = yield* HttpRouter.HttpRouter
+      const endpoints = yield* Endpoints
+      const installed = yield* endpoints.all
+
+      yield* Effect.forEach(installed, (endpoint) =>
+        Effect.forEach(endpoint.methods, (method) =>
+          router.add(method, Replies.pathOf(endpoint.path), handle(endpoint, options)),
+        ),
+      )
+    }),
+  )

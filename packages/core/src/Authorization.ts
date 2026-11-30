@@ -1,0 +1,199 @@
+import { Array, Context, DateTime, Duration, Effect, Layer, Option } from "effect"
+import type { AuthorizationRequest, Prompt } from "./AuthorizationRequest.ts"
+import type { Client } from "./Client.ts"
+import { Consents } from "./Consents.ts"
+import { answer, type Answer } from "./Endpoint.ts"
+import type { CodeBinding } from "./Grant.ts"
+import { Grants } from "./Grants.ts"
+import { BrowserToken, InteractionId } from "./Ids.ts"
+import { Interaction, type Performed, type Question } from "./Interaction.ts"
+import {
+  ConsentRequired,
+  LoginRequired,
+  codeOf,
+  orServerError,
+  type OAuthError,
+} from "./OAuthError.ts"
+import { ProviderConfig } from "./ProviderConfig.ts"
+import { ResponseModes, type Fields, type Target } from "./ResponseMode.ts"
+import * as Rule from "./Rule.ts"
+import { Secrets } from "./Secrets.ts"
+import type { Session } from "./Sessions.ts"
+import * as SignInPolicy from "./SignInPolicy.ts"
+import { Subjects } from "./Subjects.ts"
+import * as Table from "./Table.ts"
+
+export type Attempt = {
+  readonly client: Client
+  readonly request: AuthorizationRequest
+  readonly performed: Performed
+  readonly browser: BrowserToken
+  readonly session: Option.Option<Session>
+}
+
+const isTooOld = (session: Session, maxAge: number | undefined, now: DateTime.Utc): boolean => {
+  if (maxAge === undefined) return false
+
+  return Duration.toSeconds(DateTime.distance(session.signIn.at, now)) > maxAge
+}
+
+const covers = (granted: ReadonlyArray<string>, asked: ReadonlyArray<string>): boolean =>
+  Array.difference(asked, granted).length === 0
+
+export class Authorization extends Context.Service<
+  Authorization,
+  {
+    readonly advance: (attempt: Attempt) => Effect.Effect<Answer>
+    readonly deny: (target: Target, error: OAuthError) => Effect.Effect<Answer>
+  }
+>()("@effect-oidc/core/Authorization") {
+  static readonly layer = Layer.effect(
+    Authorization,
+    Effect.gen(function* () {
+      const { issuer, lifetimes, sharedSession } = yield* ProviderConfig
+      const modes = yield* ResponseModes
+      const grants = yield* Grants
+      const consents = yield* Consents
+      const subjects = yield* Subjects
+      const secrets = yield* Secrets
+      const interactions = yield* Table.makeSecret("interactions", Interaction)
+
+      const respond = Effect.fnUntraced(function* (target: Target, fields: Fields) {
+        const mode = yield* modes
+          .find(target.mode)
+          .pipe(Effect.flatMap(Effect.fromOption), Effect.orDie)
+        const reply = yield* mode(target, {
+          ...fields,
+          ...(target.state === undefined ? {} : { state: target.state }),
+          iss: issuer,
+        })
+
+        return answer(reply)
+      })
+
+      const deny = (target: Target, error: OAuthError) =>
+        respond(target, { error: codeOf(error), error_description: error.description })
+
+      const ask = Effect.fnUntraced(function* (attempt: Attempt, question: Question) {
+        const id = yield* secrets.mint((text) => InteractionId.make(text))
+        const now = yield* DateTime.now
+        const browser = yield* secrets.hash(attempt.browser)
+        const expiresAt = DateTime.addDuration(now, lifetimes.interaction)
+
+        yield* interactions.insert(
+          id,
+          {
+            browser,
+            request: attempt.request,
+            performed: attempt.performed,
+            question,
+            expiresAt,
+          },
+          { expiresAt },
+        )
+
+        return answer({ _tag: "Interact", interaction: id })
+      })
+
+      const issue = Effect.fnUntraced(function* (attempt: Attempt, session: Session) {
+        const { client, request } = attempt
+        const { challenge, claims, nonce } = request
+        const binding: CodeBinding = {
+          redirectUri: request.target.redirectUri,
+          ...(challenge === undefined ? {} : { challenge }),
+        }
+        const grant = yield* grants.open({
+          client: client.id,
+          signIn: session.signIn,
+          session: session.id,
+          scopes: request.scopes,
+          binding,
+          ...(nonce === undefined ? {} : { nonce }),
+          ...(claims === undefined ? {} : { claims }),
+        })
+
+        const code = yield* grants.issueCode(grant)
+
+        return yield* respond(request.target, { code })
+      })
+
+      const usableSession = ({ performed, session }: Attempt): Option.Option<Session> =>
+        sharedSession || performed.login ? session : Option.none()
+
+      const consentCovers = Effect.fnUntraced(function* (
+        { client, performed, request }: Attempt,
+        session: Session,
+      ) {
+        if (performed.consent || client.consent === "Implicit") return true
+
+        const granted = yield* consents.granted({
+          account: session.signIn.account,
+          client: client.id,
+        })
+
+        return covers(granted, request.scopes)
+      })
+
+      const factsAbout = Effect.fnUntraced(function* (
+        attempt: Attempt,
+        session: Option.Option<Session>,
+      ) {
+        const { client, performed, request } = attempt
+        const now = yield* DateTime.now
+        const asked = (prompt: Prompt): boolean => request.prompts.includes(prompt)
+        const subject = yield* Effect.transposeOption(
+          Option.map(session, ({ signIn }) => subjects.of(client, signIn.account)),
+        )
+        const consented = yield* Effect.transposeOption(
+          Option.map(session, (current) => consentCovers(attempt, current)),
+        )
+        const hinted = Option.fromUndefinedOr(request.subject)
+        const facts: SignInPolicy.SignInFacts = {
+          signedIn: Option.isSome(session),
+          tooOld: Option.exists(session, (current) => isTooOld(current, request.maxAge, now)),
+          otherSubject: Option.exists(
+            Option.all([hinted, subject]),
+            ([wanted, actual]) => wanted !== actual,
+          ),
+          promptNone: asked("none"),
+          promptLogin: asked("login"),
+          promptSelect: asked("select_account"),
+          promptConsent: asked("consent"),
+          loginDone: performed.login,
+          selectDone: performed.select,
+          consentDone: performed.consent,
+          consentCovers: Option.getOrElse(consented, () => false),
+        }
+
+        return facts
+      })
+
+      const proceed = Effect.fnUntraced(function* (attempt: Attempt) {
+        const session = usableSession(attempt)
+        const facts = yield* factsAbout(attempt, session)
+        const { outcome } = Rule.decide(SignInPolicy.signIn, facts)
+        if (outcome === "LoginRequired")
+          return yield* new LoginRequired({ description: "the user must sign in" })
+        if (outcome === "ConsentRequired")
+          return yield* new ConsentRequired({ description: "the user must consent" })
+        if (outcome === "AskLogin" || Option.isNone(session))
+          return yield* ask(attempt, { _tag: "Login" })
+
+        const { account } = session.value.signIn
+        if (outcome === "AskAccount")
+          return yield* ask(attempt, { _tag: "Account", current: account })
+        if (outcome === "AskConsent") return yield* ask(attempt, { _tag: "Consent", account })
+
+        return yield* issue(attempt, session.value)
+      })
+
+      const advance = Effect.fn("Authorization.advance")(function* (attempt: Attempt) {
+        return yield* orServerError(proceed(attempt)).pipe(
+          Effect.catch((error) => deny(attempt.request.target, error)),
+        )
+      })
+
+      return Authorization.of({ advance, deny })
+    }),
+  )
+}

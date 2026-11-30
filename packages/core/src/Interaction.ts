@@ -1,0 +1,28 @@
+import { Schema } from "effect"
+import { AuthorizationRequest } from "./AuthorizationRequest.ts"
+import { AccountId, SecretHash } from "./Ids.ts"
+
+export const Performed = Schema.Struct({
+  login: Schema.Boolean,
+  select: Schema.Boolean,
+  consent: Schema.Boolean,
+})
+export type Performed = typeof Performed.Type
+
+export const nothingPerformed: Performed = { login: false, select: false, consent: false }
+
+export const Question = Schema.TaggedUnion({
+  Login: {},
+  Account: { current: AccountId },
+  Consent: { account: AccountId },
+})
+export type Question = typeof Question.Type
+
+export const Interaction = Schema.Struct({
+  browser: SecretHash,
+  request: AuthorizationRequest,
+  performed: Performed,
+  question: Question,
+  expiresAt: Schema.DateTimeUtc,
+})
+export type Interaction = typeof Interaction.Type

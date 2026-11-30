@@ -1,0 +1,82 @@
+import type { Client } from "@effect-oidc/core/Client"
+import type { Scope } from "@effect-oidc/core/Ids"
+import { escape } from "@effect-oidc/http/Html"
+import { Context, Layer } from "effect"
+
+export type SignInView = {
+  readonly client: Client
+  readonly action: string
+  readonly cancel: string
+  readonly loginHint: string
+  readonly keep: { readonly account: string; readonly action: string } | undefined
+  readonly problem: string | undefined
+}
+
+export type ConsentView = {
+  readonly client: Client
+  readonly account: string
+  readonly scopes: ReadonlyArray<Scope>
+  readonly action: string
+  readonly cancel: string
+}
+
+export type ErrorView = { readonly code: string; readonly description: string }
+
+const style = `
+:root { color-scheme: light dark; --accent: #3056d3; --back: #f4f5f7; --panel: #fff; --text: #16181d; --soft: #5b6270; --line: #d5d9e0 }
+@media (prefers-color-scheme: dark) { :root { --accent: #8aa5ff; --back: #14161a; --panel: #1d2026; --text: #eceef2; --soft: #a3aab8; --line: #363b45 } }
+* { box-sizing: border-box }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; background: var(--back); color: var(--text) }
+main { width: 100%; max-width: 24rem; padding: 2rem; background: var(--panel); border: 1px solid var(--line); border-radius: .75rem }
+h1 { margin: 0 0 .25rem; font-size: 1.25rem }
+p { margin: 0 0 1.25rem; color: var(--soft) }
+label { display: block; margin-bottom: 1rem; font-size: .875rem }
+input:not([type=checkbox]) { display: block; width: 100%; margin-top: .25rem; padding: .625rem; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: .5rem }
+button { width: 100%; padding: .625rem; margin-bottom: .5rem; font: inherit; cursor: pointer; border: 1px solid var(--line); border-radius: .5rem; background: transparent; color: inherit }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--panel) }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+[role=alert] { color: light-dark(#b3261e, #ff9a92) }
+ul { list-style: none; margin: 0 0 1.25rem; padding: 0 }
+`
+
+const page = (title: string, body: string): string =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title><style>${style}</style></head><body><main>${body}</main></body></html>`
+
+const button = (action: string, text: string): string =>
+  `<form method="post" action="${escape(action)}"><button>${escape(text)}</button></form>`
+
+const signIn = ({ action, cancel, client, keep, loginHint, problem }: SignInView): string =>
+  page(
+    "Sign in",
+    `<h1>Sign in</h1><p>to continue to ${escape(client.name)}</p>${
+      problem === undefined ? "" : `<p role="alert">${escape(problem)}</p>`
+    }${
+      keep === undefined ? "" : button(keep.action, `Continue as ${keep.account}`)
+    }<form method="post" action="${escape(action)}"><label>Username<input name="username" autocomplete="username" required autofocus value="${escape(loginHint)}"></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="main" id="sign-in">Sign in</button></form>${button(cancel, "Cancel")}`,
+  )
+
+const scopeItem = (scope: Scope): string =>
+  `<li><label><input type="checkbox" name="scope" value="${escape(scope)}" checked> ${escape(scope)}</label></li>`
+
+const consent = ({ account, action, cancel, client, scopes }: ConsentView): string =>
+  page(
+    "Allow access",
+    `<h1>Allow ${escape(client.name)}?</h1><p>It asks to use this from ${escape(account)}.</p><form method="post" action="${escape(action)}"><ul>${scopes.map(scopeItem).join("")}</ul><button class="main" id="allow">Allow</button></form>${button(cancel, "Deny")}`,
+  )
+
+const error = ({ code, description }: ErrorView): string =>
+  page(
+    "Something went wrong",
+    `<h1>Something went wrong</h1><p>${escape(description)}</p><p><code>${escape(code)}</code></p>`,
+  )
+
+export class Pages extends Context.Service<
+  Pages,
+  {
+    readonly signIn: (view: SignInView) => string
+    readonly consent: (view: ConsentView) => string
+    readonly error: (view: ErrorView) => string
+  }
+>()("@effect-oidc/ui-default/Pages") {
+  static readonly layer = Layer.succeed(Pages, Pages.of({ signIn, consent, error }))
+}

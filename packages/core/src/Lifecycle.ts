@@ -101,3 +101,17 @@ export const use: Decision<"Revoked" | "Expired" | "Usable"> = {
   otherwise: "Usable",
   set: {},
 }
+
+export type UseRefreshFacts = UseFacts & { readonly presented: number }
+
+const useRefreshOn = on<UseRefreshFacts>()
+
+export const useRefresh: Decision<"Revoked" | "Superseded" | "Expired" | "Usable"> = {
+  clauses: [
+    { when: not(useRefreshOn.flag("active")), outcome: "Revoked", set: {} },
+    { when: not(useRefreshOn.equal("presented", "generation")), outcome: "Superseded", set: {} },
+    { when: not(useRefreshOn.less("now", "expiresAt")), outcome: "Expired", set: {} },
+  ],
+  otherwise: "Usable",
+  set: {},
+}

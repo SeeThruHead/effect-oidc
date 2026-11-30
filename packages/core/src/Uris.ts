@@ -58,3 +58,23 @@ export const WebUrl = Schema.String.check(
   Schema.makeFilter(isWebUrl, { expected: "an https or loopback http URL without credentials" }),
 ).pipe(Schema.brand("WebUrl"))
 export type WebUrl = typeof WebUrl.Type
+
+const loopbackAddresses = new Set(["127.0.0.1", "[::1]"])
+
+const withoutLoopbackPort = (value: string): string => {
+  const url = new URL(value)
+  if (url.protocol !== "http:" || !loopbackAddresses.has(url.hostname)) return value
+
+  return `${url.protocol}//${url.hostname}${url.pathname}${url.search}`
+}
+
+export const matchesRedirectUri = (options: {
+  readonly registered: RedirectUri
+  readonly requested: RedirectUri
+  readonly native: boolean
+}): boolean => {
+  if (options.registered === options.requested) return true
+  if (!options.native) return false
+
+  return withoutLoopbackPort(options.registered) === withoutLoopbackPort(options.requested)
+}

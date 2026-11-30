@@ -1,0 +1,44 @@
+name: conformance
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/**"
+      - "apps/conformance/**"
+      - "bun.lock"
+      - ".gitea/workflows/conformance.yml"
+      - "!packages/tests/**"
+      - "!packages/proofs/**"
+      - "!**/*.md"
+  workflow_dispatch:
+
+concurrency:
+  group: conformance
+  cancel-in-progress: false
+
+jobs:
+  suite:
+    runs-on: sthdev
+    timeout-minutes: 40
+    env:
+      COMPOSE_PROJECT_NAME: effect-oidc-conformance-ci
+      SUITE_PORT: "18444"
+    defaults:
+      run:
+        working-directory: apps/conformance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: https://github.com/oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Start the OpenID Foundation suite and the provider
+        run: bun run suite:up
+      - name: Basic OP
+        run: bun run suite basic
+      - name: Config OP
+        run: bun run suite config
+      - name: Stop
+        if: always()
+        run: bun run suite:down

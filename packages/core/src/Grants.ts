@@ -1,0 +1,354 @@
+import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Grant, factsOf, withFacts, type CodeBinding, type SignIn } from "./Grant.ts"
+import {
+  AccessToken,
+  AuthorizationCode,
+  GrantId,
+  RefreshToken,
+  Scope,
+  type AccountId,
+  type ClientId,
+  type CodeVerifier,
+  type SessionId,
+} from "./Ids.ts"
+import type { ClaimsRequest } from "./Claims.ts"
+import * as Lifecycle from "./Lifecycle.ts"
+import { ProviderConfig } from "./ProviderConfig.ts"
+import * as Rule from "./Rule.ts"
+import { Secrets } from "./Secrets.ts"
+import * as Table from "./Table.ts"
+
+export class GrantsUnavailable extends Schema.TaggedError<
+  GrantsUnavailable,
+  { readonly brand: unique symbol }
+>()("GrantsUnavailable", { cause: Schema.Defect() }) {}
+
+export class GrantRefused extends Schema.TaggedError<
+  GrantRefused,
+  { readonly brand: unique symbol }
+>()("GrantRefused", { reason: Schema.String }) {}
+
+const CodeEntry = Schema.Struct({ grant: GrantId, expiresAt: Schema.DateTimeUtc })
+
+const RefreshEntry = Schema.Struct({
+  grant: GrantId,
+  generation: Schema.Int,
+  issuedAt: Schema.DateTimeUtc,
+  expiresAt: Schema.DateTimeUtc,
+})
+
+const AccessEntry = Schema.Struct({
+  grant: GrantId,
+  scopes: Schema.Array(Scope),
+  issuedAt: Schema.DateTimeUtc,
+  expiresAt: Schema.DateTimeUtc,
+})
+export type Access = typeof AccessEntry.Type
+
+export type NewGrant = {
+  readonly client: ClientId
+  readonly signIn: SignIn
+  readonly session?: SessionId
+  readonly scopes: ReadonlyArray<Scope>
+  readonly nonce?: string
+  readonly claims?: ClaimsRequest
+  readonly binding?: CodeBinding
+}
+
+export type AccessGrant = { readonly grant: Grant; readonly access: Access }
+
+export type RefreshGrant = {
+  readonly grant: Grant
+  readonly issuedAt: DateTime.Utc
+  readonly expiresAt: DateTime.Utc
+}
+
+const unavailable = Effect.mapError((cause: unknown) => new GrantsUnavailable({ cause }))
+
+const refusedUnless =
+  <Outcome extends string>(wanted: Outcome) =>
+  (outcome: Outcome): Effect.Effect<void, GrantRefused> =>
+    outcome === wanted ? Effect.void : Effect.suspend(() => new GrantRefused({ reason: outcome }))
+
+const unknownToken = new GrantRefused({ reason: "Unknown" })
+
+const isRefused = Schema.is(GrantRefused)
+
+const settle = <A, E>(
+  effect: Effect.Effect<A, E>,
+): Effect.Effect<A, GrantRefused | GrantsUnavailable> =>
+  Effect.mapError(effect, (error) =>
+    isRefused(error) ? error : new GrantsUnavailable({ cause: error }),
+  )
+
+const findOr = <A, E>(found: Effect.Effect<Option.Option<A>, E>) =>
+  Effect.flatMap(
+    unavailable(found),
+    Option.match({ onNone: () => Effect.fail(unknownToken), onSome: Effect.succeed }),
+  )
+
+const millis = DateTime.toEpochMillis
+
+export class Grants extends Context.Service<
+  Grants,
+  {
+    readonly open: (grant: NewGrant) => Effect.Effect<Grant, GrantsUnavailable>
+    readonly issueCode: (grant: Grant) => Effect.Effect<AuthorizationCode, GrantsUnavailable>
+    readonly redeem: (request: {
+      readonly code: AuthorizationCode
+      readonly client: ClientId
+      readonly redirectUri: string
+      readonly verifier: Option.Option<CodeVerifier>
+    }) => Effect.Effect<Grant, GrantRefused | GrantsUnavailable>
+    readonly issueRefreshToken: (grant: Grant) => Effect.Effect<RefreshToken, GrantsUnavailable>
+    readonly rotate: (request: {
+      readonly token: RefreshToken
+      readonly client: ClientId
+    }) => Effect.Effect<Grant, GrantRefused | GrantsUnavailable>
+    readonly granted: (
+      token: RefreshToken,
+    ) => Effect.Effect<Grant, GrantRefused | GrantsUnavailable>
+    readonly issueAccessToken: (
+      grant: Grant,
+      scopes: ReadonlyArray<Scope>,
+    ) => Effect.Effect<AccessToken, GrantsUnavailable>
+    readonly access: (
+      token: AccessToken,
+    ) => Effect.Effect<AccessGrant, GrantRefused | GrantsUnavailable>
+    readonly refresh: (
+      token: RefreshToken,
+    ) => Effect.Effect<RefreshGrant, GrantRefused | GrantsUnavailable>
+    readonly forgetAccessToken: (token: AccessToken) => Effect.Effect<void, GrantsUnavailable>
+    readonly revoke: (id: GrantId) => Effect.Effect<void, GrantsUnavailable>
+    readonly ofSession: (
+      session: SessionId,
+    ) => Effect.Effect<ReadonlyArray<Grant>, GrantsUnavailable>
+    readonly ofAccount: (
+      account: AccountId,
+    ) => Effect.Effect<ReadonlyArray<Grant>, GrantsUnavailable>
+  }
+>()("@effect-oidc/core/Grants") {
+  static readonly layer = Layer.effect(
+    Grants,
+    Effect.gen(function* () {
+      const { lifetimes } = yield* ProviderConfig
+      const secrets = yield* Secrets
+      const grants = yield* Table.make("grants", Grant)
+      const codes = yield* Table.makeSecret("codes", CodeEntry)
+      const refreshes = yield* Table.makeSecret("refresh-tokens", RefreshEntry)
+      const accesses = yield* Table.makeSecret("access-tokens", AccessEntry)
+
+      const retainedUntil = (from: DateTime.Utc) =>
+        DateTime.addDuration(
+          DateTime.addDuration(from, lifetimes.refreshToken),
+          lifetimes.accessToken,
+        )
+
+      const step = <Outcome extends string>(
+        id: GrantId,
+        decision: Rule.Decision<Outcome>,
+        factsFor: (grant: Grant) => Lifecycle.GrantFacts,
+      ) =>
+        Effect.flatMap(
+          grants.change(id, (grant) => {
+            const verdict = Rule.decide(decision, factsFor(grant))
+            const next = withFacts(grant, verdict.facts)
+
+            return { value: next, result: { outcome: verdict.outcome, grant: next } }
+          }),
+          Option.match({
+            onNone: () => Effect.fail(unknownToken),
+            onSome: Effect.succeed,
+          }),
+        )
+
+      const open = Effect.fn("Grants.open")(function* (wanted: NewGrant) {
+        const issuedAt = yield* DateTime.now
+        const id = yield* secrets.mintId((text) => GrantId.make(text))
+        const grant: Grant = {
+          ...wanted,
+          id,
+          issuedAt,
+          status: "Active",
+          code: "Unused",
+          generation: 0,
+        }
+        const tags = [
+          `account:${wanted.signIn.account}`,
+          ...(wanted.session === undefined ? [] : [`session:${wanted.session}`]),
+        ]
+
+        yield* grants.insert(id, grant, { tags, expiresAt: retainedUntil(issuedAt) })
+
+        return grant
+      }, unavailable)
+
+      const issueCode = Effect.fn("Grants.issueCode")(function* (grant: Grant) {
+        const now = yield* DateTime.now
+        const code = yield* secrets.mint((text) => AuthorizationCode.make(text))
+        const expiresAt = DateTime.addDuration(now, lifetimes.code)
+
+        yield* codes.insert(code, { grant: grant.id, expiresAt }, { expiresAt: retainedUntil(now) })
+
+        return code
+      }, unavailable)
+
+      const redeem = Effect.fn("Grants.redeem")(function* (request: {
+        readonly code: AuthorizationCode
+        readonly client: ClientId
+        readonly redirectUri: string
+        readonly verifier: Option.Option<CodeVerifier>
+      }) {
+        const entry = yield* findOr(codes.find(request.code))
+        const now = yield* DateTime.now
+        const verifierDigest = yield* secrets.hash(Option.getOrElse(request.verifier, () => ""))
+        const { outcome, grant } = yield* settle(
+          step(entry.grant, Lifecycle.redeem, (current) => ({
+            ...factsOf(current),
+            now: millis(now),
+            expiresAt: millis(entry.expiresAt),
+            client: request.client,
+            grantRedirectUri: current.binding?.redirectUri ?? "",
+            redirectUri: request.redirectUri,
+            challenged: current.binding?.challenge !== undefined,
+            verified: Option.isSome(request.verifier),
+            challenge: current.binding?.challenge ?? "",
+            verifierDigest,
+          })),
+        )
+
+        yield* refusedUnless<typeof outcome>("Redeemed")(outcome)
+
+        return grant
+      })
+
+      const issueRefreshToken = Effect.fn("Grants.issueRefreshToken")(function* (grant: Grant) {
+        const issuedAt = yield* DateTime.now
+        const token = yield* secrets.mint((text) => RefreshToken.make(text))
+        const expiresAt = DateTime.addDuration(grant.issuedAt, lifetimes.refreshToken)
+
+        yield* refreshes.insert(
+          token,
+          { grant: grant.id, generation: grant.generation, issuedAt, expiresAt },
+          { expiresAt },
+        )
+
+        return token
+      }, unavailable)
+
+      const granted = Effect.fn("Grants.granted")(function* (token: RefreshToken) {
+        const entry = yield* findOr(refreshes.find(token))
+
+        return yield* findOr(grants.find(entry.grant))
+      })
+
+      const rotate = Effect.fn("Grants.rotate")(function* (request: {
+        readonly token: RefreshToken
+        readonly client: ClientId
+      }) {
+        const entry = yield* findOr(refreshes.find(request.token))
+        const now = yield* DateTime.now
+        const { outcome, grant } = yield* settle(
+          step(entry.grant, Lifecycle.rotate, (current) => ({
+            ...factsOf(current),
+            now: millis(now),
+            expiresAt: millis(entry.expiresAt),
+            client: request.client,
+            presented: entry.generation,
+          })),
+        )
+
+        yield* refusedUnless<typeof outcome>("Rotated")(outcome)
+
+        return grant
+      })
+
+      const issueAccessToken = Effect.fn("Grants.issueAccessToken")(function* (
+        grant: Grant,
+        scopes: ReadonlyArray<Scope>,
+      ) {
+        const issuedAt = yield* DateTime.now
+        const token = yield* secrets.mint((text) => AccessToken.make(text))
+        const expiresAt = DateTime.addDuration(issuedAt, lifetimes.accessToken)
+
+        yield* accesses.insert(
+          token,
+          { grant: grant.id, scopes, issuedAt, expiresAt },
+          { expiresAt },
+        )
+
+        return token
+      }, unavailable)
+
+      const access = Effect.fn("Grants.access")(function* (token: AccessToken) {
+        const entry = yield* findOr(accesses.find(token))
+        const grant = yield* findOr(grants.find(entry.grant))
+
+        const now = yield* DateTime.now
+        const { outcome } = Rule.decide(Lifecycle.use, {
+          ...factsOf(grant),
+          now: millis(now),
+          expiresAt: millis(entry.expiresAt),
+        })
+
+        yield* refusedUnless<typeof outcome>("Usable")(outcome)
+
+        return { grant, access: entry }
+      })
+
+      const refresh = Effect.fn("Grants.refresh")(function* (token: RefreshToken) {
+        const entry = yield* findOr(refreshes.find(token))
+        const grant = yield* findOr(grants.find(entry.grant))
+
+        const now = yield* DateTime.now
+        const { outcome } = Rule.decide(Lifecycle.useRefresh, {
+          ...factsOf(grant),
+          now: millis(now),
+          expiresAt: millis(entry.expiresAt),
+          presented: entry.generation,
+        })
+
+        yield* refusedUnless<typeof outcome>("Usable")(outcome)
+
+        return { grant, issuedAt: entry.issuedAt, expiresAt: entry.expiresAt }
+      })
+
+      const forgetAccessToken = Effect.fn("Grants.forgetAccessToken")(function* (
+        token: AccessToken,
+      ) {
+        yield* accesses.remove(token)
+      }, unavailable)
+
+      const revoke = Effect.fn("Grants.revoke")(
+        function* (id: GrantId) {
+          yield* step(id, Lifecycle.revoke, (current) => ({
+            ...factsOf(current),
+            client: current.client,
+          }))
+        },
+        Effect.catchTag("GrantRefused", () => Effect.void),
+        unavailable,
+      )
+
+      const ofSession = (session: SessionId) => unavailable(grants.tagged(`session:${session}`))
+
+      const ofAccount = (account: AccountId) => unavailable(grants.tagged(`account:${account}`))
+
+      return Grants.of({
+        open,
+        issueCode,
+        redeem,
+        issueRefreshToken,
+        granted,
+        rotate,
+        issueAccessToken,
+        access,
+        refresh,
+        forgetAccessToken,
+        revoke,
+        ofSession,
+        ofAccount,
+      })
+    }),
+  )
+}

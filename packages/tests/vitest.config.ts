@@ -20,6 +20,7 @@ const shipped = [
   "revocation",
   "rpc",
   "session-management",
+  "smtp",
   "store-sql",
   "totp",
   "ui-default",

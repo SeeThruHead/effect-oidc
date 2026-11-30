@@ -29,6 +29,7 @@
     "@effect-oidc/revocation": "workspace:*",
     "@effect-oidc/rpc": "workspace:*",
     "@effect-oidc/session-management": "workspace:*",
+    "@effect-oidc/smtp": "workspace:*",
     "@effect-oidc/store-sql": "workspace:*",
     "@effect-oidc/totp": "workspace:*",
     "@effect-oidc/ui-default": "workspace:*",

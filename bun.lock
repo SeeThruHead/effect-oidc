@@ -494,6 +494,21 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/smtp": {
+      "name": "@effect-oidc/smtp",
+      "version": "0.0.0",
+      "dependencies": {
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/store-sql": {
       "name": "@effect-oidc/store-sql",
       "version": "0.0.0",
@@ -532,6 +547,7 @@
         "@effect-oidc/revocation": "workspace:*",
         "@effect-oidc/rpc": "workspace:*",
         "@effect-oidc/session-management": "workspace:*",
+        "@effect-oidc/smtp": "workspace:*",
         "@effect-oidc/store-sql": "workspace:*",
         "@effect-oidc/totp": "workspace:*",
         "@effect-oidc/ui-default": "workspace:*",
@@ -670,6 +686,8 @@
     "@effect-oidc/server": ["@effect-oidc/server@workspace:apps/server"],
 
     "@effect-oidc/session-management": ["@effect-oidc/session-management@workspace:packages/session-management"],
+
+    "@effect-oidc/smtp": ["@effect-oidc/smtp@workspace:packages/smtp"],
 
     "@effect-oidc/store-sql": ["@effect-oidc/store-sql@workspace:packages/store-sql"],
 

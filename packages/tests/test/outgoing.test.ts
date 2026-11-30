@@ -59,7 +59,11 @@ const Noting = Layer.effect(
     Connector.of({
       connect: ({ address, request }) =>
         Effect.as(
-          Ref.update(reached, (all) => [...all, NetAddress.formatIp(address)]),
+          Ref.update(reached, (all) => [
+            ...all,
+            NetAddress.formatIp(address),
+            ...["traceparent", "b3"].filter((name) => request.headers[name] !== undefined),
+          ]),
           HttpClientResponse.fromWeb(request, new Response("")),
         ),
     }),
@@ -77,7 +81,9 @@ const tried = Effect.fnUntraced(function* (url: string) {
   const { client } = yield* Outgoing
   const reached = yield* Reached
   yield* Ref.set(reached, [])
-  const isAnswered = yield* Effect.isSuccess(client.execute(HttpClientRequest.get(url)))
+  const isAnswered = yield* client
+    .execute(HttpClientRequest.get(url))
+    .pipe(Effect.isSuccess, Effect.withSpan("caller"))
   const addresses = yield* Ref.get(reached)
 
   return { isAnswered, addresses }

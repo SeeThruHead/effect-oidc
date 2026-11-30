@@ -27,6 +27,8 @@ const refused = (request: HttpClientRequest.HttpClientRequest, description: stri
     reason: new HttpClientError.TransportError({ request, description }),
   })
 
+const untraced = Effect.provideService(HttpClient.TracerPropagationEnabled, false)
+
 export type Options = { readonly allowed?: Networks }
 
 export class Outgoing extends Context.Service<
@@ -74,7 +76,7 @@ export class Outgoing extends Context.Service<
         )
 
         return Outgoing.of({
-          client: HttpClient.filterStatusOk(client),
+          client: client.pipe(HttpClient.filterStatusOk, HttpClient.transformResponse(untraced)),
           mayName: (url) => isSpoken(url) && Option.exists(hostOf(url), mayBe(allowed, url)),
         })
       }),

@@ -13,12 +13,16 @@ export class NoClientKeys extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("NoClientKeys", {}) {}
 
-const Settings = Schema.Struct({
+export const KeySource = Schema.Struct({
   jwks: Schema.optionalKey(Jwks.KeySet),
   jwks_uri: Schema.optionalKey(WebUrl),
 })
+export type KeySource = typeof KeySource.Type
 
-const decodeSettings = Schema.decodeUnknownOption(Settings)
+const decodeSource = Schema.decodeUnknownOption(KeySource)
+
+export const sourceOf = (client: Client): KeySource =>
+  Option.getOrElse(decodeSource(client.metadata), () => ({}))
 
 const decodeKeySet = Schema.decodeEffect(Schema.fromJsonString(Jwks.KeySet))
 
@@ -28,8 +32,8 @@ const holds = (keySet: Jwks.KeySet, kid: string | undefined): boolean =>
 export class ClientKeys extends Context.Service<
   ClientKeys,
   {
-    readonly of: (
-      client: Client,
+    readonly from: (
+      source: KeySource,
       kid: string | undefined,
     ) => Effect.Effect<Jwks.Jwks["Service"], DocumentUnavailable | NoClientKeys>
   }
@@ -55,24 +59,26 @@ export class ClientKeys extends Context.Service<
         return yield* Cache.refresh(cache, url)
       })
 
-      const keySetOf = Effect.fnUntraced(function* (client: Client, kid: string | undefined) {
-        const settings = decodeSettings(client.metadata)
-        if (Option.isNone(settings)) return yield* new NoClientKeys()
-
-        const { jwks, jwks_uri } = settings.value
+      const keySetIn = Effect.fnUntraced(function* (
+        { jwks, jwks_uri }: KeySource,
+        kid: string | undefined,
+      ) {
         if (jwks !== undefined) return jwks
         if (jwks_uri !== undefined) return yield* remote(jwks_uri, kid)
 
         return yield* new NoClientKeys()
       })
 
-      const of = Effect.fn("ClientKeys.of")(function* (client: Client, kid: string | undefined) {
-        const keySet = yield* keySetOf(client, kid)
+      const from = Effect.fn("ClientKeys.from")(function* (
+        source: KeySource,
+        kid: string | undefined,
+      ) {
+        const keySet = yield* keySetIn(source, kid)
 
         return yield* Jwks.makeLocal(keySet)
       })
 
-      return ClientKeys.of({ of })
+      return ClientKeys.of({ from })
     }),
   )
 }

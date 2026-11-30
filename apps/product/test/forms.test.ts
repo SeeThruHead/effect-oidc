@@ -22,6 +22,9 @@ const settings = decodeSettings({
   pkce: "Optional",
   consent: "Implicit",
   devices: true,
+  federated: [
+    { issuer: "https://platform.example", subject: "job", jwks_uri: "https://platform.example/k" },
+  ],
   access: { _tag: "Groups", groups: [group] },
 })
 

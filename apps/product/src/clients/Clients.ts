@@ -5,6 +5,7 @@ import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import * as Table from "@effect-oidc/core/Table"
 import { RedirectUri, WebUrl } from "@effect-oidc/core/Uris"
+import { FederatedIdentity } from "@effect-oidc/federated-credentials/FederatedCredentials"
 import { GRANT_TYPE } from "@effect-oidc/grant-device/Devices"
 import { ClientMetadata } from "@effect-oidc/registration/ClientMetadata"
 import { clientFrom } from "@effect-oidc/registration/RegisteredClient"
@@ -27,6 +28,7 @@ export const ClientSettings = Schema.Struct({
   pkce: Schema.Literals(["Required", "Optional"]),
   consent: Schema.Literals(["Required", "Implicit"]),
   devices: Schema.optionalKey(Schema.Literal(true)),
+  federated: Schema.optionalKey(Schema.NonEmptyArray(FederatedIdentity)),
   access: Schema.TaggedUnion({ Everyone: {}, Groups: { groups: Schema.Array(GroupId) } }),
 })
 export type ClientSettings = typeof ClientSettings.Type
@@ -69,6 +71,8 @@ const decodeStored = Schema.decodeUnknownOption(Stored)
 const decodeMetadata = Schema.decodeUnknownEffect(ClientMetadata)
 
 const encodeSettings = Schema.encodeEffect(Schema.toCodecJson(ClientSettings))
+
+const encodeFederated = Schema.encodeEffect(Schema.toCodecJson(Schema.Array(FederatedIdentity)))
 
 const isKnown = Schema.is(Schema.Union([ClientRefused, NoSuchClient]))
 
@@ -136,13 +140,19 @@ export class Clients extends Context.Service<
           const metadata = metadataFor(settings)
           const known = yield* decodeMetadata(metadata)
           const stored = yield* encodeSettings(settings)
+          const federated = yield* encodeFederated(settings.federated ?? [])
           const kept = settings.isPublic ? [] : held
 
           return acceptingEither(
             clientFrom({
               id,
               registration: {
-                given: { ...metadata, settings: stored, bcrypt_secrets: bcryptIn(kept) },
+                given: {
+                  ...metadata,
+                  settings: stored,
+                  bcrypt_secrets: bcryptIn(kept),
+                  federated_identities: federated,
+                },
                 known,
                 redirectUris: settings.redirectUris,
               },

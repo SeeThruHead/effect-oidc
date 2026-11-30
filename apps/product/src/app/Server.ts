@@ -7,6 +7,7 @@ import { ProviderConfig, standardScopes } from "@effect-oidc/core/ProviderConfig
 import { Records } from "@effect-oidc/core/Records"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import { Subjects } from "@effect-oidc/core/Subjects"
+import * as FederatedCredentials from "@effect-oidc/federated-credentials/FederatedCredentials"
 import * as AuthorizationCodeGrant from "@effect-oidc/grant-authorization-code/AuthorizationCodeGrant"
 import * as DeviceGrant from "@effect-oidc/grant-device/DeviceGrant"
 import * as RefreshTokenGrant from "@effect-oidc/grant-refresh-token/RefreshTokenGrant"
@@ -127,6 +128,7 @@ const Features = Layer.mergeAll(
   RevocationEndpoint.layer,
   IntrospectionEndpoint.layer(),
   ClientAssertion.layer,
+  FederatedCredentials.layer,
   PushedRequests.layer(),
   DeviceGrant.layer,
   ClientAccess.layer,

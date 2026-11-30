@@ -1,3 +1,4 @@
+import { FederatedIdentity } from "@effect-oidc/federated-credentials/FederatedCredentials"
 import { Effect, Schema } from "effect"
 import { Refused } from "../api/Contract.ts"
 import { ClientSettings } from "../clients/Clients.ts"
@@ -96,6 +97,15 @@ export const groupFrom = Effect.fn("Forms.groupFrom")(function* (fields: Fields)
 
 const decodeSettings = Schema.decodeUnknownEffect(ClientSettings)
 
+const Federated = Schema.fromJsonString(
+  Schema.toCodecJson(Schema.NonEmptyArray(FederatedIdentity)),
+  { space: 2 },
+)
+
+const decodeFederated = Schema.decodeEffect(Federated)
+
+const encodeFederated = Schema.encodeSync(Federated)
+
 const groupsIn = ({ access }: ClientSettings): ReadonlyArray<GroupId> =>
   access._tag === "Groups" ? access.groups : []
 
@@ -106,6 +116,7 @@ export const settingsFields = (settings: ClientSettings): Fields => [
   ["backchannelLogoutUri", settings.backchannelLogoutUri ?? ""],
   ["launchUri", settings.launchUri ?? ""],
   ["logoUri", settings.logoUri ?? ""],
+  ["federated", settings.federated === undefined ? "" : encodeFederated(settings.federated)],
   ["access", settings.access._tag],
   ...groupsIn(settings).map((group) => ["groups", group] as const),
   ...checked("isPublic", settings.isPublic),
@@ -114,13 +125,30 @@ export const settingsFields = (settings: ClientSettings): Fields => [
   ...checked("devices", settings.devices === true),
 ]
 
+const federatedFrom = Effect.fnUntraced(function* (fields: Fields) {
+  const text = trimmed(fields, "federated")
+  if (text === "") return {}
+  const federated = yield* decodeFederated(text).pipe(
+    Effect.mapError(
+      () =>
+        new Refused({
+          reason: "each trusted issuer needs an issuer, a subject, and jwks_uri or jwks",
+        }),
+    ),
+  )
+
+  return { federated }
+})
+
 const accessFrom = (fields: Fields) =>
   valueOf(fields, "access") === "Groups"
     ? { _tag: "Groups", groups: valuesOf(fields, "groups") }
     : { _tag: valueOf(fields, "access") }
 
 export const settingsFrom = Effect.fn("Forms.settingsFrom")(function* (fields: Fields) {
+  const federated = yield* federatedFrom(fields)
   const settings = decodeSettings({
+    ...federated,
     name: trimmed(fields, "name"),
     redirectUris: linesOf(fields, "redirectUris"),
     postLogoutRedirectUris: linesOf(fields, "postLogoutRedirectUris"),

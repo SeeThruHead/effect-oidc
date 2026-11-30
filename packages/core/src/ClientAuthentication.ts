@@ -66,6 +66,7 @@ export class ClientAuthentication extends Context.Service<
   ClientAuthentication,
   {
     readonly methods: Registry.Registry<Method>
+    readonly unlistedMethods: Registry.Registry<Method>
     readonly secretChecks: Registry.Registry<SecretCheck>
     readonly authenticate: (
       presented: Presented,
@@ -78,6 +79,8 @@ export class ClientAuthentication extends Context.Service<
       const clients = yield* ClientRegistry
       const secrets = yield* Secrets
       const methods = yield* Registry.make<Method>("ClientAuthentication")
+
+      const unlistedMethods = yield* Registry.make<Method>("ClientAuthentication.unlistedMethods")
 
       const secretChecks = yield* Registry.make<SecretCheck>("ClientAuthentication.secretChecks")
 
@@ -127,7 +130,8 @@ export class ClientAuthentication extends Context.Service<
       )
 
       const claimed = Effect.fnUntraced(function* (presented: Presented) {
-        const strong = Array.getSomes((yield* methods.all).map((method) => method.claim(presented)))
+        const all = [...(yield* methods.all), ...(yield* unlistedMethods.all)]
+        const strong = Array.getSomes(all.map((method) => method.claim(presented)))
         if (strong.length > 1)
           return yield* new InvalidRequest({ description: "more than one client authentication" })
 
@@ -155,7 +159,7 @@ export class ClientAuthentication extends Context.Service<
         return client.value
       })
 
-      return ClientAuthentication.of({ methods, secretChecks, authenticate })
+      return ClientAuthentication.of({ methods, unlistedMethods, secretChecks, authenticate })
     }),
   )
 }

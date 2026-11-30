@@ -105,6 +105,22 @@ const fill = Effect.gen(function* () {
       launch_url: "https://mixed.example/",
       backchannel_logout_url: "https://mixed.example/out",
     }),
+    app("federated", {
+      credentials: blob({
+        federatedIdentities: [
+          { issuer: "https://platform.example/", replayProtection: true },
+          {
+            issuer: "https://other.example",
+            subject: "job",
+            audience: "api://us",
+            publicKeys: [
+              { kty: "OKP", crv: "Ed25519", x: "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo" },
+            ],
+          },
+          { issuer: "http://lan" },
+        ],
+      }),
+    }),
     app("hashed", { credentials: blob({ secrets: [sha256, expired] }), skip_consent: 1 }),
     app("expired", {
       credentials: blob({ secrets: [expired] }),

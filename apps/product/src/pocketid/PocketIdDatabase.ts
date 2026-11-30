@@ -37,9 +37,19 @@ const StoredSecret = Schema.Struct({
 })
 export type StoredSecret = typeof StoredSecret.Type
 
+const StoredIdentity = Schema.Struct({
+  issuer: Schema.String,
+  subject: Schema.optionalKey(Schema.String),
+  audience: Schema.optionalKey(Schema.String),
+  jwks: Schema.optionalKey(Schema.String),
+  publicKeys: Schema.optionalKey(Schema.Array(Schema.Json)),
+  replayProtection: Schema.optionalKey(Schema.Boolean),
+})
+export type StoredIdentity = typeof StoredIdentity.Type
+
 const Credentials = Schema.Struct({
   secrets: Schema.optionalKey(Schema.NullOr(Schema.Array(StoredSecret))),
-  federatedIdentities: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.Json))),
+  federatedIdentities: Schema.optionalKey(Schema.NullOr(Schema.Array(StoredIdentity))),
 })
 
 export const PocketUser = Schema.Struct({

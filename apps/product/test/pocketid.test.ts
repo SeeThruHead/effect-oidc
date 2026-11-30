@@ -108,7 +108,7 @@ layer(Moved)("moving from Pocket ID", (it) => {
       const first = yield* importPocketId()
       const again = yield* importPocketId()
 
-      assert.deepInclude(first, { users: 2, groups: 1, passkeys: 2, clients: 5 })
+      assert.deepInclude(first, { users: 2, groups: 1, passkeys: 2, clients: 6 })
       assert.deepInclude(again, { users: 0, groups: 0, passkeys: 0, clients: 0 })
       assert.includeMembers(
         [...first.notes],
@@ -121,6 +121,7 @@ layer(Moved)("moving from Pocket ID", (it) => {
           "app mixed lost the address https://mixed.example/*: it must be exact and secure",
           "app mixed lost the address http://lan/cb: it must be exact and secure",
           "app mixed had a logo; set its address again",
+          "app federated lost an issuer it trusted: its keys or address cannot be used here",
           "app expired has no usable secret; make it a new one",
           "app expired had a logo; set its address again",
           "app expired lost an address to return to after signing out",
@@ -181,6 +182,35 @@ layer(Moved)("moving from Pocket ID", (it) => {
       ])
 
       assert.deepStrictEqual(answers, [true, true, false, true, true, false, false, false])
+    }),
+  )
+
+  it.effect("keeps the issuers an app trusts, with what Pocket ID took for granted", () =>
+    Effect.gen(function* () {
+      yield* importPocketId()
+      const clients = yield* Clients
+      const views = yield* clients.list
+      const trusted = views.find(({ id }) => id === "federated")?.settings.federated ?? []
+
+      assert.deepStrictEqual(
+        trusted.map(({ audience, issuer, jwks, jwks_uri, single_use, subject }) => [
+          issuer,
+          subject,
+          audience,
+          single_use,
+          jwks_uri ?? jwks?.keys.length,
+        ]),
+        [
+          [
+            "https://platform.example/",
+            "federated",
+            undefined,
+            true,
+            "https://platform.example/.well-known/jwks.json",
+          ],
+          ["https://other.example", "job", "api://us", undefined, 1],
+        ],
+      )
     }),
   )
 

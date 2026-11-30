@@ -17,6 +17,7 @@
     "@effect-oidc/client-assertion": "workspace:*",
     "@effect-oidc/client-documents": "workspace:*",
     "@effect-oidc/core": "workspace:*",
+    "@effect-oidc/federated-credentials": "workspace:*",
     "@effect-oidc/grant-authorization-code": "workspace:*",
     "@effect-oidc/grant-device": "workspace:*",
     "@effect-oidc/grant-refresh-token": "workspace:*",

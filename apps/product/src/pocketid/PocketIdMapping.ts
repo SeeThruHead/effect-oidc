@@ -1,5 +1,6 @@
 import { SecretHash } from "@effect-oidc/core/Ids"
 import { RedirectUri, WebUrl } from "@effect-oidc/core/Uris"
+import { FederatedIdentity } from "@effect-oidc/federated-credentials/FederatedCredentials"
 import { Array, DateTime, HashMap, Option, Result, Schema } from "effect"
 import { Base64Url, Hex } from "effect/encoding"
 import { ClientSettings } from "../clients/Clients.ts"
@@ -11,6 +12,7 @@ import type {
   PocketClient,
   PocketGroup,
   PocketUser,
+  StoredIdentity,
   StoredSecret,
 } from "./PocketIdDatabase.ts"
 
@@ -19,6 +21,8 @@ export type KnownGroups = HashMap.HashMap<string, GroupId>
 const decodeProfile = Schema.decodeUnknownEffect(Profile)
 
 const decodeSettings = Schema.decodeUnknownEffect(ClientSettings)
+
+const decodeIdentity = Schema.decodeUnknownOption(Schema.toCodecJson(FederatedIdentity))
 
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json))
 
@@ -106,6 +110,29 @@ const isInexactUri = (uri: string): boolean => !isExactUri(uri)
 const optional = (key: "backchannelLogoutUri" | "launchUri", url: string | null | undefined) =>
   isWebUrl(url) ? { [key]: url } : {}
 
+const storedIdentities = (client: PocketClient): ReadonlyArray<StoredIdentity> =>
+  client.credentials?.federatedIdentities ?? []
+
+const given = (key: string, value: string | undefined) =>
+  (value ?? "") === "" ? {} : { [key]: value }
+
+const keysFrom = ({ issuer, jwks, publicKeys }: StoredIdentity) =>
+  (publicKeys ?? []).length > 0
+    ? { jwks: { keys: publicKeys } }
+    : { jwks_uri: jwks || `${issuer.replace(/\/+$/, "")}/.well-known/jwks.json` }
+
+const identityFrom = (client: PocketClient) => (stored: StoredIdentity) =>
+  decodeIdentity({
+    issuer: stored.issuer,
+    subject: stored.subject || client.id,
+    ...given("audience", stored.audience),
+    ...(stored.replayProtection === true ? { single_use: true } : {}),
+    ...keysFrom(stored),
+  })
+
+const identitiesOf = (client: PocketClient) =>
+  Array.getSomes(storedIdentities(client).map(identityFrom(client)))
+
 export const settingsFor = (contents: Contents, client: PocketClient, known: KnownGroups) =>
   decodeSettings({
     name: client.name ?? client.id,
@@ -113,6 +140,10 @@ export const settingsFor = (contents: Contents, client: PocketClient, known: Kno
     postLogoutRedirectUris: (client.logout_callback_urls ?? []).filter(isExactUri),
     ...optional("backchannelLogoutUri", client.backchannel_logout_url),
     ...optional("launchUri", client.launch_url),
+    ...Option.match(Array.head(identitiesOf(client)), {
+      onNone: () => ({}),
+      onSome: () => ({ federated: identitiesOf(client) }),
+    }),
     isPublic: client.is_public,
     pkce: client.pkce_enabled ? "Required" : "Optional",
     consent: (client.skip_consent ?? false) ? "Implicit" : "Required",
@@ -128,8 +159,14 @@ export const retirementOf = (client: PocketClient): string | undefined => {
   return client.client_type === "cimd" ? "it describes itself in a document" : undefined
 }
 
-const isWithoutSecret = (client: PocketClient, secrets: ReadonlyArray<HeldSecret>): boolean =>
-  !client.is_public && secrets.length === 0
+const isWithoutSecret = (client: PocketClient, secrets: ReadonlyArray<HeldSecret>): boolean => {
+  if (client.is_public || secrets.length > 0) return false
+
+  return identitiesOf(client).length === 0
+}
+
+const hasLostIdentity = (client: PocketClient): boolean =>
+  identitiesOf(client).length < storedIdentities(client).length
 
 const hasLogo = ({ dark_image_type, image_type }: PocketClient): boolean =>
   [image_type, dark_image_type].some((type) => (type ?? "") !== "")
@@ -144,7 +181,7 @@ export const lossesOf = (
     [isWithoutSecret(client, secrets), "has no usable secret; make it a new one"],
     [client.requires_reauthentication ?? false, "asked for a fresh sign-in every time"],
     [client.requires_pushed_authorization_requests ?? false, "required pushed requests"],
-    [(client.credentials?.federatedIdentities ?? []).length > 0, "used federated credentials"],
+    [hasLostIdentity(client), "lost an issuer it trusted: its keys or address cannot be used here"],
     [hasLogo(client), "had a logo; set its address again"],
     [
       (client.logout_callback_urls ?? []).some(isInexactUri),

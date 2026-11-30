@@ -8,6 +8,7 @@ import { CredentialId } from "@effect-oidc/webauthn/Ids"
 import { Passkeys, RegistrationAnswer, RegistrationOptions } from "@effect-oidc/webauthn/Passkeys"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { SignInLog } from "../access/SignInLog.ts"
 import { ApiKeyId, ApiKeyName } from "../account/ApiKeys.ts"
 import { SelfService } from "../account/SelfService.ts"
 import { shownOncePage } from "../admin/AdminPages.ts"
@@ -69,6 +70,7 @@ export const layer = Layer.effectDiscard(
     const passkeys = yield* Passkeys
     const passwords = yield* Passwords
     const self = yield* SelfService
+    const signInLog = yield* SignInLog
     const startOwnSession = yield* makeStartOwnSession
     const users = yield* Users
     const visitors = yield* Visitors
@@ -101,7 +103,7 @@ export const layer = Layer.effectDiscard(
       if (Option.isNone(enabled)) return yield* new SignedOut()
 
       const from = yield* seen
-      yield* auditLog.append({ _tag: "LinkUsed", purpose }, account, from)
+      yield* signInLog.record({ _tag: "LinkUsed", purpose }, account, from)
 
       return yield* startOwnSession(account, USED_LINK)
     })

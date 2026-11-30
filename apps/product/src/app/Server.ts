@@ -35,6 +35,7 @@ import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { RateLimiter } from "effect/persistence"
 import * as ClientAccess from "../access/ClientAccess.ts"
 import { PasskeySignIn } from "../access/PasskeySignIn.ts"
+import { SignInLog } from "../access/SignInLog.ts"
 import { SignOut } from "../access/SignOut.ts"
 import { ApiKeys } from "../account/ApiKeys.ts"
 import { SelfService } from "../account/SelfService.ts"
@@ -54,6 +55,7 @@ import * as KeyRoutes from "../keys/KeyRoutes.ts"
 import { SigningKeys } from "../keys/SigningKeys.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
+import { Notices } from "../mail/Notices.ts"
 import * as AccountRoutes from "../pages/AccountRoutes.ts"
 import * as BrandingRoutes from "../pages/BrandingRoutes.ts"
 import * as PasswordRoutes from "../pages/PasswordRoutes.ts"
@@ -150,7 +152,7 @@ const Features = Layer.mergeAll(
 )
 
 const mailLayer = ({ from, host, port, security }: MailSettings, greeting: string) =>
-  LinkMail.layer(from).pipe(
+  Layer.mergeAll(LinkMail.layer(from), Notices.layer(from)).pipe(
     Layer.provide(Mailer.layer({ greeting, security })),
     Layer.provide(BunSocket.layerNet({ host, port, openTimeout: CONNECT_TIMEOUT })),
   )
@@ -158,7 +160,7 @@ const mailLayer = ({ from, host, port, security }: MailSettings, greeting: strin
 const Mail = Layer.unwrap(
   Effect.map(Settings, ({ mail, rpId }) =>
     Option.match(mail, {
-      onNone: () => LinkMail.layerOff,
+      onNone: () => Layer.mergeAll(LinkMail.layerOff, Notices.layerOff),
       onSome: (settings) => mailLayer(settings, rpId),
     }),
   ),
@@ -209,7 +211,12 @@ const Behaviour = Layer.mergeAll(
   SigningUp,
   Provisioned,
   Synced,
-).pipe(Layer.provide(SignOut.layer), Layer.provideMerge(Mail), Layer.provideMerge(PasswordSignIn))
+).pipe(
+  Layer.provide(SignOut.layer),
+  Layer.provideMerge(SignInLog.layer),
+  Layer.provideMerge(Mail),
+  Layer.provideMerge(PasswordSignIn),
+)
 
 export const layerCore = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer, Behaviour).pipe(
   Layer.provideMerge(Provider.layer),

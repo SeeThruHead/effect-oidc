@@ -3,6 +3,7 @@ import { Context, Effect, Layer, Option, Schema } from "effect"
 import { AuditLog, type Seen } from "../audit/AuditLog.ts"
 import type { User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
+import { SignInLog } from "./SignInLog.ts"
 
 const decodeAnswer = Schema.decodeUnknownEffect(Schema.fromJsonString(SignInAnswer))
 
@@ -30,6 +31,7 @@ export class PasskeySignIn extends Context.Service<
     Effect.gen(function* () {
       const audit = yield* AuditLog
       const passkeys = yield* Passkeys
+      const signInLog = yield* SignInLog
       const users = yield* Users
 
       const find = Effect.fnUntraced(
@@ -56,7 +58,7 @@ export class PasskeySignIn extends Context.Service<
 
       const recordFor = Effect.fn("PasskeySignIn.recordFor")(
         function* (user: User, seen: Seen) {
-          yield* audit.append({ _tag: "SignedIn", method: "passkey" }, user.id, seen)
+          yield* signInLog.record({ _tag: "SignedIn", method: "passkey" }, user.id, seen)
         },
         Effect.mapError((cause) => new PasskeySignInFailed({ cause })),
       )

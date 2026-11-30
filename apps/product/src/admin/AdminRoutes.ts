@@ -9,6 +9,7 @@ import { AuditLog } from "../audit/AuditLog.ts"
 import { Clients, type NewSecret } from "../clients/Clients.ts"
 import { Groups } from "../groups/Groups.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
+import { Notices } from "../mail/Notices.ts"
 import { displayName, GroupId } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
 import { makeAdminGuard } from "./AdminGuard.ts"
@@ -52,6 +53,7 @@ export const layer = Layer.effectDiscard(
     const clients = yield* Clients
     const groups = yield* Groups
     const linkMail = yield* LinkMail
+    const notices = yield* Notices
     const users = yield* Users
     const { by, change, frame, view } = yield* makeAdminGuard
 
@@ -134,6 +136,14 @@ export const layer = Layer.effectDiscard(
     const mailPerson = Effect.gen(function* () {
       const { id } = yield* personPath
       yield* admin.mailInvite(id)
+
+      return goTo(`/admin/people/${encodeURIComponent(id)}`)
+    })
+
+    const testMail = Effect.gen(function* () {
+      const { id } = yield* personPath
+      const user = yield* admin.person(id)
+      yield* notices.test(user)
 
       return goTo(`/admin/people/${encodeURIComponent(id)}`)
     })
@@ -329,6 +339,7 @@ export const layer = Layer.effectDiscard(
     yield* change("/admin/people/:id", savePerson)
     yield* change("/admin/people/:id/link", invitePerson)
     yield* change("/admin/people/:id/mail", mailPerson)
+    yield* change("/admin/people/:id/test-mail", testMail)
     yield* change("/admin/people/:id/sign-out", signOutPerson)
     yield* change("/admin/people/:id/remove", removePerson)
     yield* view("/admin/groups", showGroups(untouched(blankWithClaims)))

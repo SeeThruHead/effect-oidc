@@ -33,6 +33,7 @@ export const passingTables: ReadonlyArray<string> = [
   "logouts",
   "mail-outbox",
   "mail-sent",
+  "notice-outbox",
   "one-time-links",
   "passkey-challenges",
   "pushed-requests",

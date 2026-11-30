@@ -80,7 +80,9 @@ export const personPage = (
   },
 ): string => {
   const path = personPath(view.user)
-  const mail = view.canMail ? Layout.action(`${path}/mail`, "Email a sign-in link") : ""
+  const mail = view.canMail
+    ? `${Layout.action(`${path}/mail`, "Email a sign-in link")}${Layout.action(`${path}/test-mail`, "Send a test mail")}`
+    : ""
 
   return Layout.layout(
     view.frame,

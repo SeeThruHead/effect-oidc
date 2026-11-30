@@ -8,6 +8,7 @@ import { Passkeys, SignInOptions } from "@effect-oidc/webauthn/Passkeys"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { NOT_RECOGNISED, PasskeySignIn, USED_PASSKEY } from "../access/PasskeySignIn.ts"
+import { SignInLog } from "../access/SignInLog.ts"
 import { valueOf } from "../admin/Forms.ts"
 import { NotAllowed } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
@@ -38,6 +39,7 @@ export const layer = Layer.effectDiscard(
     const pages = yield* Pages
     const passkeys = yield* Passkeys
     const passwords = yield* Passwords
+    const signInLog = yield* SignInLog
     const signIns = yield* PasskeySignIn
     const startOwnSession = yield* makeStartOwnSession
     const users = yield* Users
@@ -64,14 +66,11 @@ export const layer = Layer.effectDiscard(
 
     const tried = Effect.fnUntraced(function* (attempt: Attempt, from: Seen) {
       const verified = yield* passwords.check(attempt)
-      const account = Option.map(verified, ({ user }) => user.id)
-      yield* audit.append(
-        Option.isSome(verified)
-          ? { _tag: "SignedIn", method: "password" }
-          : { _tag: "SignInFailed", reason: "password" },
-        Option.getOrUndefined(account),
-        from,
-      )
+      yield* Option.match(verified, {
+        onNone: () => audit.append({ _tag: "SignInFailed", reason: "password" }, undefined, from),
+        onSome: ({ user }) =>
+          signInLog.record({ _tag: "SignedIn", method: "password" }, user.id, from),
+      })
 
       return verified
     })

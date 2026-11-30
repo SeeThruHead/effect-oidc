@@ -8,7 +8,12 @@ tasks:
     inputs: ["**/*", /package.json, /tsconfig.base.json, "/packages/*/package.json"]
   test:
     command: bun run test
-    inputs: ["**/*", /package.json, /tsconfig.base.json, "/packages/*/package.json"]
+    inputs:
+      - "**/*"
+      - /package.json
+      - /tsconfig.base.json
+      - /packages/*/package.json
+      - /packages/*/src/**/*
   format:
     command: bun run format:check
     inputs: ["**/*", /.oxfmtrc.json]

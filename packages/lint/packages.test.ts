@@ -25,6 +25,23 @@ it.effect.each(shipped)(
   }),
 )
 
+const modulesOf = (name: string): ReadonlyArray<string> =>
+  [...new Bun.Glob("*.ts").scanSync(`../${name}/src`)]
+    .filter((file) => file !== "index.ts")
+    .map((file) => file.replace(/\.ts$/, ""))
+
+const lineFor = (module: string): string => `export * as ${module} from "./${module}.ts"\n`
+
+it.effect.each(shipped.map((path) => path.split("/")[0] ?? ""))(
+  "%s has an entry point with every module",
+  Effect.fn(function* (name) {
+    const index = yield* Effect.promise(() => Bun.file(`../${name}/src/index.ts`).text())
+    const lines = index.split(/(?<=\n)/)
+
+    assert.sameMembers(lines, modulesOf(name).map(lineFor))
+  }),
+)
+
 it("finds the shipped packages", () => {
   assert.includeMembers(shipped, ["core/package.json", "http/package.json"])
 })

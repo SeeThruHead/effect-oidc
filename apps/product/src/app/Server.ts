@@ -25,6 +25,11 @@ import { BunCrypto } from "@effect/platform-bun"
 import { Duration, Effect, Layer, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import * as ClientAccess from "../access/ClientAccess.ts"
+import { PasskeySignIn } from "../access/PasskeySignIn.ts"
+import { SignOut } from "../access/SignOut.ts"
+import { SelfService } from "../account/SelfService.ts"
+import { Administration } from "../admin/Administration.ts"
+import * as AdminRoutes from "../admin/AdminRoutes.ts"
 import * as Api from "../api/Api.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { Clients, layerBcrypt } from "../clients/Clients.ts"
@@ -109,7 +114,11 @@ const Features = Layer.mergeAll(
   Layer.provide(FetchHttpClient.layer),
 )
 
-export const layerCore = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer).pipe(
+const Actions = Layer.mergeAll(Administration.layer, SelfService.layer, PasskeySignIn.layer).pipe(
+  Layer.provide(SignOut.layer),
+)
+
+export const layerCore = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer, Actions).pipe(
   Layer.provideMerge(Provider.layer),
   Layer.provideMerge(layerFoundation),
 )
@@ -146,6 +155,7 @@ export const layer = Layer.mergeAll(
   LogoutRoutes.layer,
   SignInRoutes.layer,
   AccountRoutes.layer,
+  AdminRoutes.layer,
   Api.layer,
   Health,
   Home,

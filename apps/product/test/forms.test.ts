@@ -1,0 +1,117 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect, Schema } from "effect"
+import * as Forms from "../src/admin/Forms.ts"
+import { ClientSettings } from "../src/clients/Clients.ts"
+import { GroupName } from "../src/groups/Groups.ts"
+import type { Refused } from "../src/api/Contract.ts"
+import { GroupId } from "../src/users/User.ts"
+import { profile } from "./Domain.ts"
+
+const group = GroupId.make("01a22baa-1952-74b8-b6da-b73d7bbfada1")
+
+const decodeSettings = Schema.decodeUnknownSync(ClientSettings)
+
+const settings = decodeSettings({
+  name: "Sprocket",
+  redirectUris: ["https://app.example/cb", "https://app.example/other"],
+  postLogoutRedirectUris: ["https://app.example/out"],
+  backchannelLogoutUri: "https://app.example/back",
+  launchUri: "https://app.example/",
+  logoUri: "https://app.example/logo.png",
+  isPublic: false,
+  pkce: "Optional",
+  consent: "Implicit",
+  access: { _tag: "Groups", groups: [group] },
+})
+
+const bare = decodeSettings({
+  name: "Bare",
+  redirectUris: ["com.example.app:/cb"],
+  postLogoutRedirectUris: [],
+  isPublic: true,
+  pkce: "Required",
+  consent: "Required",
+  access: { _tag: "Everyone" },
+})
+
+const without = (fields: Forms.Fields, name: string): Forms.Fields =>
+  fields.filter(([key]) => key !== name)
+
+const replaced = (fields: Forms.Fields, name: string, value: string): Forms.Fields => [
+  ...without(fields, name),
+  [name, value],
+]
+
+describe("a form", () => {
+  it.effect.each([
+    profile("ada", { admin: true, groups: [group], claims: { team: "engines", n: [1, {}] } }),
+    profile("bob", { emailVerified: false, disabled: true, claims: {} }),
+  ])(
+    "gives back the person it was filled with",
+    Effect.fnUntraced(function* (person) {
+      const read = yield* Forms.profileFrom(Forms.profileFields(person))
+
+      assert.deepStrictEqual(read, person)
+    }),
+  )
+
+  it.effect.each([settings, bare])(
+    "gives back the app it was filled with",
+    Effect.fnUntraced(function* (app) {
+      assert.deepStrictEqual(yield* Forms.settingsFrom(Forms.settingsFields(app)), app)
+    }),
+  )
+
+  it.effect("gives back the group it was filled with", () =>
+    Effect.gen(function* () {
+      const crew = { name: GroupName.make("crew"), claims: { a: true } }
+
+      assert.deepStrictEqual(yield* Forms.groupFrom(Forms.groupFields(crew)), crew)
+    }),
+  )
+
+  it.effect("takes empty claims and an empty email as none", () =>
+    Effect.gen(function* () {
+      const fields = Forms.profileFields(profile("ada"))
+      const read = yield* Forms.profileFrom(
+        replaced(replaced(fields, "claims", "  "), "email", " "),
+      )
+
+      assert.deepStrictEqual(read.claims, {})
+      assert.notProperty(read, "email")
+    }),
+  )
+
+  it.effect.each([
+    [
+      "a bad username",
+      Forms.profileFrom(replaced(Forms.profileFields(profile("ada")), "username", "A b")),
+    ],
+    [
+      "claims that are not an object",
+      Forms.profileFrom(replaced(Forms.profileFields(profile("ada")), "claims", "[]")),
+    ],
+    ["a group without a name", Forms.groupFrom([])],
+    [
+      "no callback address",
+      Forms.settingsFrom(without(Forms.settingsFields(settings), "redirectUris")),
+    ],
+    [
+      "an insecure callback",
+      Forms.settingsFrom(
+        replaced(Forms.settingsFields(settings), "redirectUris", "http://app.example/cb"),
+      ),
+    ],
+    [
+      "nobody chosen to use it",
+      Forms.settingsFrom(without(Forms.settingsFields(settings), "access")),
+    ],
+  ] as const)(
+    "refuses %s",
+    Effect.fnUntraced(function* ([, reading]) {
+      const isRead = yield* Effect.isSuccess(Effect.asVoid<unknown, Refused, never>(reading))
+
+      assert.isFalse(isRead)
+    }),
+  )
+})

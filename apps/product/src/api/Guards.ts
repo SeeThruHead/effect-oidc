@@ -2,7 +2,6 @@ import { SessionToken } from "@effect-oidc/core/Ids"
 import * as BrowserCookies from "@effect-oidc/http/BrowserCookies"
 import { Effect, Layer, Option, Schema } from "effect"
 import { Cookies, type Headers } from "effect/http"
-import { Settings } from "../app/Settings.ts"
 import { Visitors, type SignedIn } from "../pages/Visitors.ts"
 import {
   AdminsOnly,
@@ -15,13 +14,9 @@ import {
 
 const decodeSession = Schema.decodeUnknownOption(SessionToken)
 
-const makeGuard = Effect.gen(function* () {
-  const { origin } = yield* Settings
-  const visitors = yield* Visitors
-
-  return Effect.fn("Guards.personFrom")(function* (headers: Headers.Headers) {
-    if (headers["origin"] !== origin) return yield* new NotAllowed()
-
+const makeGuard = Effect.map(Visitors, (visitors) =>
+  Effect.fn("Guards.personFrom")(function* (headers: Headers.Headers) {
+    yield* visitors.checkOrigin(headers)
     const cookies = Cookies.parseHeader(headers["cookie"] ?? "")
     const token = decodeSession(cookies[BrowserCookies.session])
     if (Option.isNone(token)) return yield* new NotSignedIn()
@@ -33,8 +28,8 @@ const makeGuard = Effect.gen(function* () {
           error._tag === "SignedOut" ? new NotSignedIn() : new Unavailable(),
         ),
       )
-  })
-})
+  }),
+)
 
 const person = ({ session, user }: SignedIn) => CurrentPerson.of({ user, session: session.id })
 

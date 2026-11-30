@@ -209,10 +209,16 @@ nothing under `packages/` imports from `apps/` or from any UI framework (lint an
 ## The product (milestone 7)
 
 A complete self-hosted provider in a Docker image, to replace Pocket ID in Shane's homelab. That move is the end test:
-every client there signs in through it. `apps/product` is the server and `apps/product-web` the admin and account client.
-The client is Spar, which stays inside that app. Sign-in and consent keep working without it through `ui-default`'s
-pages with product branding, so a broken client build never locks people out of their apps. The plain image of milestone
-6 is `apps/server`: no admin, no product features.
+every client there signs in through it. It is one app, `apps/product`, and its admin and account pages are server-rendered
+forms like the sign-in pages. Spar was the first choice, but it is not published, so it would have to be vendored; a form
+needs no client script beyond the passkey one, keeps the strict content security policy, and is a pure function of the
+request. The same actions are RPCs at `/api/rpc`, so a richer client can be added beside the pages: the rules live in two
+services, `Administration` and `SelfService`, that both callers use. The plain image of milestone 6 is `apps/server`: no
+admin, no product features.
+
+A form's fields are read from and written to one list of pairs per entity, so a refused form comes back as it was typed.
+A change needs the session cookie and proof that it came from the product's own pages: `Sec-Fetch-Site`, or `Origin`
+where a script sends it, because `Referrer-Policy: no-referrer` hides the origin of a plain form.
 
 | Area              | Matching Pocket ID                                                                                                                    | Beyond it                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |

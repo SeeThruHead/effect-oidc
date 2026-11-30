@@ -2,6 +2,7 @@ import { AccountId, ClientId } from "@effect-oidc/core/Ids"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import * as Table from "@effect-oidc/core/Table"
 import { Context, DateTime, Duration, Effect, Layer, Order, Schema } from "effect"
+import { GroupId } from "../users/User.ts"
 
 const ALL = "all"
 
@@ -18,6 +19,8 @@ export const AuditEvent = Schema.TaggedUnion({
   LinkUsed: { purpose: Schema.String },
   SignedOutEverywhere: {},
   AccountChanged: { by: AccountId },
+  AppChanged: { client: ClientId },
+  GroupChanged: { group: GroupId },
 })
 export type AuditEvent = typeof AuditEvent.Type
 

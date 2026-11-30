@@ -15,12 +15,28 @@ export class NotSignedIn extends Schema.TaggedError<
 export class NotAllowed extends Schema.TaggedError<NotAllowed, { readonly brand: unique symbol }>()(
   "NotAllowed",
   {},
-) {}
+) {
+  override get message() {
+    return "you may not do this from here"
+  }
+
+  get problemPage() {
+    return { code: "not_allowed", status: 403 }
+  }
+}
 
 export class Refused extends Schema.TaggedError<Refused, { readonly brand: unique symbol }>()(
   "Refused",
   { reason: Schema.String },
-) {}
+) {
+  override get message() {
+    return this.reason
+  }
+
+  get problemPage() {
+    return { code: "refused", status: 400 }
+  }
+}
 
 export class Unavailable extends Schema.TaggedError<
   Unavailable,

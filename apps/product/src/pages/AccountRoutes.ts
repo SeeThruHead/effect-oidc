@@ -1,5 +1,5 @@
-import { Grants } from "@effect-oidc/core/Grants"
-import { Sessions, type Session } from "@effect-oidc/core/Sessions"
+import { GrantId, SessionId } from "@effect-oidc/core/Ids"
+import { Sessions } from "@effect-oidc/core/Sessions"
 import { formOf, respond } from "@effect-oidc/http/HttpEndpoints"
 import { HttpOptions } from "@effect-oidc/http/HttpOptions"
 import { Pages } from "@effect-oidc/ui-default/Pages"
@@ -8,10 +8,12 @@ import { CredentialId } from "@effect-oidc/webauthn/Ids"
 import { Passkeys, RegistrationAnswer, RegistrationOptions } from "@effect-oidc/webauthn/Passkeys"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { SelfService } from "../account/SelfService.ts"
+import { valueOf } from "../admin/Forms.ts"
 import { Settings } from "../app/Settings.ts"
-import { AuditLog, type AuditEvent } from "../audit/AuditLog.ts"
+import { AuditLog } from "../audit/AuditLog.ts"
 import { LinkToken, OneTimeLinks } from "../links/OneTimeLinks.ts"
-import { displayName, type User } from "../users/User.ts"
+import { displayName, Profile, type User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
 import { accountPage, linkPage, policy } from "./ProductPages.ts"
 import { SignedOut, Visitors } from "./Visitors.ts"
@@ -20,39 +22,53 @@ const linkPath = HttpRouter.schemaPathParams(Schema.Struct({ token: LinkToken })
 
 const passkeyPath = HttpRouter.schemaPathParams(Schema.Struct({ id: CredentialId }))
 
+const sessionPath = HttpRouter.schemaPathParams(Schema.Struct({ id: SessionId }))
+
+const grantPath = HttpRouter.schemaPathParams(Schema.Struct({ grant: GrantId }))
+
 const decodeAnswer = Schema.decodeUnknownEffect(Schema.fromJsonString(RegistrationAnswer))
+
+const decodeNames = Schema.decodeUnknownEffect(
+  Schema.Struct({ firstName: Profile.fields.firstName, lastName: Profile.fields.lastName }),
+)
 
 const NOT_ADDED = "That passkey could not be added. Try again."
 
 const back = HttpServerResponse.redirect("/account", { status: 303 })
 
+const toSignIn = HttpServerResponse.redirect("/sign-in", { status: 303 })
+
 const USED_LINK = ["otp"]
 
-const answerIn = (pairs: ReadonlyArray<readonly [string, string]>): string =>
-  pairs.find(([key]) => key === "answer")?.[1] ?? ""
+const SHOWN_EVENTS = 25
+
+const posted = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
     const { appName } = yield* Settings
-    const audit = yield* AuditLog
-    const grants = yield* Grants
+    const auditLog = yield* AuditLog
     const links = yield* OneTimeLinks
     const options = yield* HttpOptions
     const pages = yield* Pages
     const passkeys = yield* Passkeys
+    const self = yield* SelfService
     const sessions = yield* Sessions
     const users = yield* Users
     const visitors = yield* Visitors
     const route = Problems.shown(pages)
 
-    const me = Effect.flatMap(HttpServerRequest.HttpServerRequest, visitors.signedIn)
+    const signedIn = Effect.flatMap(HttpServerRequest.HttpServerRequest, visitors.signedIn)
 
-    const record = Effect.fnUntraced(function* (event: AuditEvent, user: User) {
-      const request = yield* HttpServerRequest.HttpServerRequest
+    const me = Effect.map(signedIn, ({ user }) => user)
 
-      yield* audit.append(event, user.id, visitors.seen(request))
-    })
+    const seen = Effect.map(HttpServerRequest.HttpServerRequest, visitors.seen)
+
+    const change = <E extends { readonly _tag: string; readonly message: string }, R>(
+      path: HttpRouter.PathInput,
+      handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+    ) => router.add("POST", path, route(Effect.andThen(visitors.fromOurPages, handler)))
 
     const showLink = Effect.gen(function* () {
       const { token } = yield* linkPath
@@ -68,8 +84,9 @@ export const layer = Layer.effectDiscard(
       if (Option.isNone(enabled)) return yield* new SignedOut()
 
       const at = yield* DateTime.now
+      const from = yield* seen
       const started = yield* sessions.start({ account, at, amr: USED_LINK })
-      yield* record({ _tag: "LinkUsed", purpose }, enabled.value)
+      yield* auditLog.append({ _tag: "LinkUsed", purpose }, account, from)
 
       return respond(
         {
@@ -81,19 +98,30 @@ export const layer = Layer.effectDiscard(
     })
 
     const account = Effect.fnUntraced(function* (problem: string | undefined, status: number) {
-      const { user } = yield* me
-      const own = yield* passkeys.ofAccount(user.id)
-      const open = yield* sessions.ofAccount(user.id)
+      const { session, user } = yield* signedIn
+      const own = yield* Effect.all({
+        passkeys: self.passkeys(user),
+        sessions: self.sessions({ user, session: session.id }),
+        apps: self.apps(user),
+        audit: self.audit(user),
+      })
+      const page = accountPage({
+        ...own,
+        audit: own.audit.slice(0, SHOWN_EVENTS),
+        frame: { appName, isAdmin: user.admin, current: "/account" },
+        user,
+        problem,
+      })
 
-      return Problems.html(
-        accountPage({ user, passkeys: own, sessions: open.length, problem }),
-        status,
-        policy,
-      )
+      return Problems.html(page, status, policy)
     })
 
+    const showAccount = Effect.catchTag(account(undefined, 200), "SignedOut", () =>
+      Effect.succeed(toSignIn),
+    )
+
     const startPasskey = Effect.gen(function* () {
-      const { user } = yield* me
+      const user = yield* me
       const started = yield* passkeys.startRegistration({
         account: user.id,
         username: user.username,
@@ -110,39 +138,62 @@ export const layer = Layer.effectDiscard(
     })
 
     const addPasskey = Effect.gen(function* () {
-      const request = yield* HttpServerRequest.HttpServerRequest
-      const { user } = yield* me
-      const pairs = yield* formOf(request)
-      const added = yield* register(user, answerIn(pairs)).pipe(
+      const user = yield* me
+      const fields = yield* posted
+      const added = yield* register(user, valueOf(fields, "answer")).pipe(
         Effect.asSome,
         Effect.catchTag(["CeremonyRefused", "SchemaError"], () => Effect.succeedNone),
       )
       if (Option.isNone(added)) return yield* account(NOT_ADDED, 400)
-      yield* record({ _tag: "PasskeyAdded", name: added.value.name }, user)
+
+      const { name } = added.value
+      const from = yield* seen
+      yield* auditLog.append({ _tag: "PasskeyAdded", name }, user.id, from)
 
       return back
     })
 
     const removePasskey = Effect.gen(function* () {
-      const { user } = yield* me
+      const user = yield* me
       const { id } = yield* passkeyPath
-      yield* passkeys.remove(user.id, id)
-      yield* record({ _tag: "PasskeyRemoved", name: id }, user)
+      const from = yield* seen
+      yield* self.removePasskey(user, id, from)
 
       return back
     })
 
-    const endAll = Effect.fnUntraced(function* (user: User) {
-      const open: ReadonlyArray<Session> = yield* sessions.ofAccount(user.id)
-      const given = yield* grants.ofAccount(user.id)
-      yield* Effect.forEach(open, sessions.end, { discard: true })
-      yield* Effect.forEach(given, ({ id }) => grants.revoke(id), { discard: true })
+    const saveNames = Effect.gen(function* () {
+      const user = yield* me
+      const fields = yield* posted
+      const names = yield* decodeNames({
+        firstName: valueOf(fields, "firstName").trim(),
+        lastName: valueOf(fields, "lastName").trim(),
+      })
+      yield* self.rename(user, names)
+
+      return back
+    })
+
+    const endSession = Effect.gen(function* () {
+      const user = yield* me
+      const { id } = yield* sessionPath
+      yield* self.endSession(user, id)
+
+      return back
+    })
+
+    const revokeApp = Effect.gen(function* () {
+      const user = yield* me
+      const { grant } = yield* grantPath
+      yield* self.revokeApp(user, grant)
+
+      return back
     })
 
     const signOutEverywhere = Effect.gen(function* () {
-      const { user } = yield* me
-      yield* endAll(user)
-      yield* record({ _tag: "SignedOutEverywhere" }, user)
+      const user = yield* me
+      const from = yield* seen
+      yield* self.signOutEverywhere(user, from)
 
       return respond(
         { reply: { _tag: "LoggedOut", frames: [] }, session: { _tag: "End" } },
@@ -151,11 +202,14 @@ export const layer = Layer.effectDiscard(
     })
 
     yield* router.add("GET", "/link/:token", route(showLink))
-    yield* router.add("POST", "/link/:token", route(useLink))
-    yield* router.add("GET", "/account", route(account(undefined, 200)))
-    yield* router.add("POST", "/account/passkeys/options", route(startPasskey))
-    yield* router.add("POST", "/account/passkeys", route(addPasskey))
-    yield* router.add("POST", "/account/passkeys/:id/remove", route(removePasskey))
-    yield* router.add("POST", "/account/sign-out-everywhere", route(signOutEverywhere))
+    yield* change("/link/:token", useLink)
+    yield* router.add("GET", "/account", route(showAccount))
+    yield* change("/account/names", saveNames)
+    yield* change("/account/passkeys/options", startPasskey)
+    yield* change("/account/passkeys", addPasskey)
+    yield* change("/account/passkeys/:id/remove", removePasskey)
+    yield* change("/account/sessions/:id/end", endSession)
+    yield* change("/account/apps/:grant/revoke", revokeApp)
+    yield* change("/account/sign-out-everywhere", signOutEverywhere)
   }),
 )

@@ -1,0 +1,201 @@
+import type { AccountId, ClientId } from "@effect-oidc/core/Ids"
+import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
+import { Context, Duration, Effect, Layer, Option, Redacted, type Schema } from "effect"
+import { SignOut } from "../access/SignOut.ts"
+import { answering } from "../api/Answering.ts"
+import { Refused, type Unavailable } from "../api/Contract.ts"
+import { Settings } from "../app/Settings.ts"
+import { AuditLog, fromInside, type AuditEvent } from "../audit/AuditLog.ts"
+import {
+  Clients,
+  type ClientError,
+  type ClientSettings,
+  type ClientView,
+  type NewSecret,
+} from "../clients/Clients.ts"
+import { Groups, type Group, type GroupName } from "../groups/Groups.ts"
+import { OneTimeLinks } from "../links/OneTimeLinks.ts"
+import { claimsOf } from "../users/Accounts.ts"
+import type { GroupId, Profile, User } from "../users/User.ts"
+import { NoSuchUser, Users } from "../users/Users.ts"
+
+const INVITE_LIFETIME = Duration.days(2)
+
+type Done<A> = Effect.Effect<A, Refused | Unavailable>
+
+export class Administration extends Context.Service<
+  Administration,
+  {
+    readonly person: (id: AccountId) => Done<User>
+    readonly createPerson: (by: AccountId, profile: Profile) => Done<User>
+    readonly updatePerson: (by: AccountId, id: AccountId, profile: Profile) => Done<User>
+    readonly removePerson: (by: AccountId, id: AccountId) => Done<void>
+    readonly invite: (id: AccountId) => Done<Redacted.Redacted>
+    readonly signOut: (id: AccountId) => Done<void>
+    readonly previewClaims: (id: AccountId) => Done<Schema.JsonObject>
+    readonly createGroup: (by: AccountId, name: GroupName, claims: Schema.JsonObject) => Done<Group>
+    readonly updateGroup: (by: AccountId, group: Group) => Done<void>
+    readonly removeGroup: (by: AccountId, id: GroupId) => Done<void>
+    readonly createClient: (by: AccountId, settings: ClientSettings) => Done<NewSecret>
+    readonly updateClient: (
+      by: AccountId,
+      id: ClientId,
+      settings: ClientSettings,
+    ) => Done<ClientView>
+    readonly newSecret: (by: AccountId, id: ClientId) => Done<NewSecret>
+    readonly dropOldSecrets: (by: AccountId, id: ClientId) => Done<ClientView>
+    readonly removeClient: (by: AccountId, id: ClientId) => Done<void>
+  }
+>()("@effect-oidc/product/Administration") {
+  static readonly layer = Layer.effect(
+    Administration,
+    Effect.gen(function* () {
+      const { issuer } = yield* Settings
+      const audit = yield* AuditLog
+      const clients = yield* Clients
+      const groups = yield* Groups
+      const links = yield* OneTimeLinks
+      const passkeys = yield* Passkeys
+      const signOuts = yield* SignOut
+      const users = yield* Users
+
+      const record = (event: AuditEvent, account: AccountId) =>
+        audit.append(event, account, fromInside)
+
+      const existing = Effect.fnUntraced(function* (id: AccountId) {
+        const found = yield* users.find(id)
+        if (Option.isNone(found)) return yield* new NoSuchUser()
+
+        return found.value
+      })
+
+      const keepsAnAdmin = Effect.fnUntraced(function* (leaving: AccountId) {
+        const everyone = yield* users.list
+        const others = everyone.filter(
+          ({ admin, disabled, id }) => admin && !disabled && id !== leaving,
+        )
+        if (others.length === 0)
+          return yield* new Refused({ reason: "somebody has to stay an admin" })
+      })
+
+      const createPerson = Effect.fn("Administration.createPerson")(function* (
+        by: AccountId,
+        profile: Profile,
+      ) {
+        const user = yield* users.create(profile)
+        yield* record({ _tag: "AccountChanged", by }, user.id)
+
+        return user
+      }, answering)
+
+      const updatePerson = Effect.fn("Administration.updatePerson")(function* (
+        by: AccountId,
+        id: AccountId,
+        profile: Profile,
+      ) {
+        if (!profile.admin || profile.disabled) yield* keepsAnAdmin(id)
+        const user = yield* users.update(id, profile)
+        if (profile.disabled) yield* signOuts.everywhere(id)
+        yield* record({ _tag: "AccountChanged", by }, id)
+
+        return user
+      }, answering)
+
+      const removePerson = Effect.fn("Administration.removePerson")(function* (
+        by: AccountId,
+        id: AccountId,
+      ) {
+        yield* keepsAnAdmin(id)
+        yield* signOuts.everywhere(id)
+        const own = yield* passkeys.ofAccount(id)
+        yield* Effect.forEach(own, (passkey) => passkeys.remove(id, passkey.id), { discard: true })
+        yield* users.remove(id)
+        yield* record({ _tag: "AccountChanged", by }, id)
+      }, answering)
+
+      const invite = Effect.fn("Administration.invite")(function* (id: AccountId) {
+        const user = yield* existing(id)
+        const token = yield* links.make(user.id, "invite", INVITE_LIFETIME)
+        yield* record({ _tag: "LinkMade", purpose: "invite" }, user.id)
+
+        return Redacted.make(`${issuer}/link/${token}`)
+      }, answering)
+
+      const signOut = Effect.fn("Administration.signOut")(function* (id: AccountId) {
+        yield* signOuts.everywhere(id)
+        yield* record({ _tag: "SignedOutEverywhere" }, id)
+      }, answering)
+
+      const previewClaims = Effect.fn("Administration.previewClaims")(function* (id: AccountId) {
+        const user = yield* existing(id)
+        const own = yield* groups.among(user.groups)
+
+        return claimsOf(user, own)
+      }, answering)
+
+      const recordGroup = (by: AccountId, group: GroupId) =>
+        record({ _tag: "GroupChanged", group }, by)
+
+      const createGroup = Effect.fn("Administration.createGroup")(function* (
+        by: AccountId,
+        name: GroupName,
+        claims: Schema.JsonObject,
+      ) {
+        const group = yield* groups.create(name, claims)
+        yield* recordGroup(by, group.id)
+
+        return group
+      }, answering)
+
+      const updateGroup = Effect.fn("Administration.updateGroup")(function* (
+        by: AccountId,
+        group: Group,
+      ) {
+        yield* groups.update(group)
+        yield* recordGroup(by, group.id)
+      }, answering)
+
+      const removeGroup = Effect.fn("Administration.removeGroup")(function* (
+        by: AccountId,
+        id: GroupId,
+      ) {
+        yield* groups.remove(id)
+        yield* recordGroup(by, id)
+      }, answering)
+
+      const changeClient = <A>(
+        by: AccountId,
+        client: ClientId,
+        change: Effect.Effect<A, ClientError>,
+      ) => answering(Effect.tap(change, record({ _tag: "AppChanged", client }, by)))
+
+      const createClient = Effect.fn("Administration.createClient")(function* (
+        by: AccountId,
+        settings: ClientSettings,
+      ) {
+        const made = yield* clients.create(settings)
+        yield* record({ _tag: "AppChanged", client: made.view.id }, by)
+
+        return made
+      }, answering)
+
+      return Administration.of({
+        person: (id) => answering(existing(id)),
+        createPerson,
+        updatePerson,
+        removePerson,
+        invite,
+        signOut,
+        previewClaims,
+        createGroup,
+        updateGroup,
+        removeGroup,
+        createClient,
+        updateClient: (by, id, settings) => changeClient(by, id, clients.update(id, settings)),
+        newSecret: (by, id) => changeClient(by, id, clients.newSecret(id)),
+        dropOldSecrets: (by, id) => changeClient(by, id, clients.dropOldSecrets(id)),
+        removeClient: (by, id) => changeClient(by, id, clients.remove(id)),
+      })
+    }),
+  )
+}

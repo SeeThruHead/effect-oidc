@@ -1,8 +1,10 @@
 import type { SessionToken } from "@effect-oidc/core/Ids"
 import { Sessions, type Session, type SessionsUnavailable } from "@effect-oidc/core/Sessions"
 import { browserOf } from "@effect-oidc/http/HttpEndpoints"
+import type { Origin } from "@effect-oidc/webauthn/Ids"
 import { Context, Effect, Layer, Option, Schema } from "effect"
-import { HttpServerRequest } from "effect/http"
+import { HttpServerRequest, type Headers } from "effect/http"
+import { NotAllowed } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
 import type { Seen } from "../audit/AuditLog.ts"
 import type { User } from "../users/User.ts"
@@ -23,12 +25,20 @@ export class SignedOut extends Schema.TaggedError<SignedOut, { readonly brand: u
   }
 }
 
+const isFromOurPages = (headers: Headers.Headers, origin: Origin): boolean => {
+  if (headers["sec-fetch-site"] === "same-origin") return true
+
+  return headers["origin"] === origin
+}
+
 export type SignedIn = { readonly user: User; readonly session: Session }
 
 export class Visitors extends Context.Service<
   Visitors,
   {
     readonly seen: (request: HttpServerRequest.HttpServerRequest) => Seen
+    readonly checkOrigin: (headers: Headers.Headers) => Effect.Effect<void, NotAllowed>
+    readonly fromOurPages: Effect.Effect<void, NotAllowed, HttpServerRequest.HttpServerRequest>
     readonly holding: (
       token: SessionToken,
     ) => Effect.Effect<SignedIn, SignedOut | SessionsUnavailable | UsersUnavailable>
@@ -40,7 +50,7 @@ export class Visitors extends Context.Service<
   static readonly layer = Layer.effect(
     Visitors,
     Effect.gen(function* () {
-      const { trustProxy } = yield* Settings
+      const { origin, trustProxy } = yield* Settings
       const sessions = yield* Sessions
       const users = yield* Users
 
@@ -76,7 +86,15 @@ export class Visitors extends Context.Service<
         return yield* holding(token)
       })
 
-      return Visitors.of({ seen, holding, signedIn })
+      const checkOrigin = Effect.fn("Visitors.checkOrigin")(function* (headers: Headers.Headers) {
+        if (!isFromOurPages(headers, origin)) return yield* new NotAllowed()
+      })
+
+      const fromOurPages = Effect.flatMap(HttpServerRequest.HttpServerRequest, ({ headers }) =>
+        checkOrigin(headers),
+      )
+
+      return Visitors.of({ seen, checkOrigin, fromOurPages, holding, signedIn })
     }),
   )
 }

@@ -1,37 +1,32 @@
 import { InteractionId } from "@effect-oidc/core/Ids"
 import { Interactions, type Visit } from "@effect-oidc/core/Interactions"
+import { Sessions } from "@effect-oidc/core/Sessions"
 import { browserOf, formOf, respond } from "@effect-oidc/http/HttpEndpoints"
 import { HttpOptions } from "@effect-oidc/http/HttpOptions"
 import { Pages } from "@effect-oidc/ui-default/Pages"
 import * as Problems from "@effect-oidc/ui-default/Problems"
-import { Passkeys, SignInAnswer, SignInOptions } from "@effect-oidc/webauthn/Passkeys"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Passkeys, SignInOptions } from "@effect-oidc/webauthn/Passkeys"
+import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { AuditLog } from "../audit/AuditLog.ts"
-import { Users } from "../users/Users.ts"
+import { NOT_RECOGNISED, PasskeySignIn, USED_PASSKEY } from "../access/PasskeySignIn.ts"
+import { valueOf } from "../admin/Forms.ts"
+import { Settings } from "../app/Settings.ts"
 import * as PasskeyScript from "./PasskeyScript.ts"
+import { ownSignInPage, policy } from "./ProductPages.ts"
 import { Visitors } from "./Visitors.ts"
 
 const decodePath = HttpRouter.schemaPathParams(Schema.Struct({ id: InteractionId }))
 
-const decodeAnswer = Schema.decodeUnknownEffect(Schema.fromJsonString(SignInAnswer))
-
-const NOT_RECOGNISED = "That passkey was not recognised. Try another one."
-
-const USED_PASSKEY = ["hwk", "user"]
-
-const fieldOf = (pairs: ReadonlyArray<readonly [string, string]>, name: string): string =>
-  pairs.find(([key]) => key === name)?.[1] ?? ""
-
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
-    const audit = yield* AuditLog
+    const { appName } = yield* Settings
     const interactions = yield* Interactions
     const options = yield* HttpOptions
     const pages = yield* Pages
     const passkeys = yield* Passkeys
-    const users = yield* Users
+    const sessions = yield* Sessions
+    const signIns = yield* PasskeySignIn
     const visitors = yield* Visitors
     const route = Problems.shown(pages)
 
@@ -48,36 +43,27 @@ export const layer = Layer.effectDiscard(
       return visiting
     })
 
-    const start = Effect.gen(function* () {
-      yield* Effect.flatMap(visit, interactions.show)
-      const started = yield* passkeys.startSignIn
+    const challenge = Effect.flatMap(
+      passkeys.startSignIn,
+      HttpServerResponse.schemaJson(SignInOptions),
+    )
 
-      return yield* HttpServerResponse.schemaJson(SignInOptions)(started)
-    })
-
-    const holderOf = Effect.fnUntraced(function* (text: string) {
-      const answer = yield* decodeAnswer(text)
-      const passkey = yield* passkeys.signIn(answer)
-      const user = yield* users.find(passkey.account)
-
-      return Option.filter(user, ({ disabled }) => !disabled)
-    })
-
-    const recognised = (text: string) =>
-      holderOf(text).pipe(
-        Effect.catchTag(["CeremonyRefused", "SchemaError"], () => Effect.succeedNone),
-      )
-
-    const finish = Effect.gen(function* () {
+    const presented = Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest
+      const fields = yield* formOf(request)
+      const seen = visitors.seen(request)
+      const holder = yield* signIns.holderOf(valueOf(fields, "answer"), seen)
+
+      return Option.map(holder, (user) => ({ user, seen }))
+    })
+
+    const startForApp = Effect.andThen(Effect.flatMap(visit, interactions.show), challenge)
+
+    const finishForApp = Effect.gen(function* () {
       const visiting = yield* visit
       const shown = yield* interactions.show(visiting)
-      const pairs = yield* formOf(request)
-      const seen = visitors.seen(request)
-      const holder = yield* recognised(fieldOf(pairs, "answer"))
-      if (Option.isNone(holder)) {
-        yield* audit.append({ _tag: "SignInFailed", reason: "passkey" }, undefined, seen)
-
+      const proven = yield* presented
+      if (Option.isNone(proven))
         return Problems.html(
           pages.signIn({
             client: shown.client,
@@ -91,17 +77,41 @@ export const layer = Layer.effectDiscard(
           401,
           pages.policy,
         )
-      }
 
-      const account = holder.value.id
-      const answer = yield* interactions.signIn(visiting, { account, amr: USED_PASSKEY })
-      yield* audit.append({ _tag: "SignedIn", method: "passkey" }, account, seen)
+      const { seen, user } = proven.value
+      const answer = yield* interactions.signIn(visiting, { account: user.id, amr: USED_PASSKEY })
+      yield* signIns.recordFor(user, seen)
 
       return respond(answer, options)
     })
 
-    yield* router.add("POST", "/interaction/:id/passkey-options", route(start))
-    yield* router.add("POST", "/interaction/:id/passkey", route(finish))
+    const showOwn = (problem: string | undefined, status: number) =>
+      Problems.html(ownSignInPage(appName, problem), status, policy)
+
+    const finishOwn = Effect.gen(function* () {
+      yield* visitors.fromOurPages
+      const proven = yield* presented
+      if (Option.isNone(proven)) return showOwn(NOT_RECOGNISED, 401)
+
+      const { seen, user } = proven.value
+      const at = yield* DateTime.now
+      const started = yield* sessions.start({ account: user.id, at, amr: USED_PASSKEY })
+      yield* signIns.recordFor(user, seen)
+
+      return respond(
+        {
+          reply: { _tag: "Redirect", location: "/account" },
+          session: { _tag: "Start", session: started.token, id: started.session.id },
+        },
+        options,
+      )
+    })
+
+    yield* router.add("POST", "/interaction/:id/passkey-options", route(startForApp))
+    yield* router.add("POST", "/interaction/:id/passkey", route(finishForApp))
+    yield* router.add("GET", "/sign-in", showOwn(undefined, 200))
+    yield* router.add("POST", "/sign-in/passkey-options", route(challenge))
+    yield* router.add("POST", "/sign-in/passkey", route(finishOwn))
     yield* router.add(
       "GET",
       PasskeyScript.PATH,

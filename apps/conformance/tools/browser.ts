@@ -46,6 +46,30 @@ const signsInAgain = authorize([
   complete,
 ])
 
+const declines = authorize([
+  {
+    task: "Decline",
+    match: `${OP}/interaction*`,
+    commands: [["click", "xpath", "//button[text()='Cancel']"]],
+  },
+  complete,
+])
+
+const opensTwice = [
+  {
+    match: `${OP}/authorize*`,
+    "match-limit": 1,
+    tasks: [
+      {
+        task: "Only look at the sign-in page",
+        match: `${OP}/interaction*`,
+        commands: [["wait", "id", "sign-in", 10]],
+      },
+    ],
+  },
+  ...signsIn,
+]
+
 const seesError = authorize([
   {
     task: "Expect an error page",
@@ -149,6 +173,15 @@ export const override = {
       { browser: seesSignIn },
     ]),
   ),
+  ...Object.fromEntries(
+    ["fapi2-security-profile-final", "fapi2-message-signing-final"].flatMap((profile) => [
+      [`${profile}-user-rejects-authentication`, { browser: declines }],
+      [
+        `${profile}-par-ensure-reused-request-uri-prior-to-auth-completion-succeeds`,
+        { browser: opensTwice },
+      ],
+    ]),
+  ),
   "oidcc-prompt-login": { browser: signsInAgain },
   "oidcc-max-age-1": { browser: signsInAgain },
   "oidcc-ensure-registered-redirect-uri": { browser: seesError },
@@ -157,5 +190,7 @@ export const override = {
   "oidcc-redirect-uri-query-added": { browser: seesError },
   "oidcc-redirect-uri-query-mismatch": { browser: seesError },
 }
+
+export const resourceUrl = `${OP}/userinfo`
 
 export const discoveryUrl = `${OP}/.well-known/openid-configuration`

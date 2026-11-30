@@ -3,6 +3,7 @@ import { AccessTokenFormats } from "./AccessTokenFormats.ts"
 import {
   Authorization,
   AuthorizationChecks,
+  AuthorizationCompletions,
   AuthorizationDemands,
   AuthorizationFields,
 } from "./Authorization.ts"
@@ -39,6 +40,7 @@ const registries = Layer.mergeAll(
   AuthorizationFields.layer,
   AuthorizationChecks.layer,
   AuthorizationDemands.layer,
+  AuthorizationCompletions.layer,
   Continuations.layer,
   RequestResolution.layer,
   RequestExtensions.layer,

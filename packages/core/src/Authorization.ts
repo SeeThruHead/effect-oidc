@@ -14,6 +14,7 @@ import {
   LoginRequired,
   codeOf,
   orServerError,
+  type InvalidRequestUri,
   type OAuthError,
   type ServerError,
 } from "./OAuthError.ts"
@@ -75,6 +76,22 @@ export class AuthorizationDemands extends Context.Service<
   )
 }
 
+export type AuthorizationCompletion = (completed: {
+  readonly client: Client
+  readonly request: AuthorizationRequest
+  readonly session: Session
+}) => Effect.Effect<void, AccessDenied | InvalidRequestUri | ServerError>
+
+export class AuthorizationCompletions extends Context.Service<
+  AuthorizationCompletions,
+  Registry.Registry<AuthorizationCompletion>
+>()("@effect-oidc/core/AuthorizationCompletions") {
+  static readonly layer = Layer.effect(
+    AuthorizationCompletions,
+    Registry.make<AuthorizationCompletion>("AuthorizationCompletions"),
+  )
+}
+
 const tooWeak = new AccessDenied({ description: "this app asks for a stronger sign-in" })
 
 export class AuthorizationFields extends Context.Service<
@@ -121,6 +138,7 @@ export class Authorization extends Context.Service<
       const types = yield* ResponseTypes
       const extraFields = yield* AuthorizationFields
       const checks = yield* AuthorizationChecks
+      const completions = yield* AuthorizationCompletions
       const demands = yield* AuthorizationDemands
       const requestExtensions = yield* RequestExtensions
       const continuations = yield* Continuations
@@ -194,6 +212,10 @@ export class Authorization extends Context.Service<
 
       const issue = Effect.fnUntraced(function* (attempt: Attempt, session: Session) {
         const { client, request } = attempt
+        const all = yield* completions.all
+        yield* Effect.forEach(all, (complete) => complete({ client, request, session }), {
+          discard: true,
+        })
         const { challenge, claims, extensions, nonce } = request
         const binding: CodeBinding = {
           redirectUri: request.target.redirectUri,

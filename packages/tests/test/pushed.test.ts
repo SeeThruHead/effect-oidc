@@ -79,6 +79,43 @@ layer(siteWith())("a pushed request", (it) => {
     }),
   )
 
+  it.effect("can be opened again until somebody finishes, and then it is spent for all", () =>
+    Effect.gen(function* () {
+      const ada = yield* visitor
+      const grace = yield* visitor
+      const { request_uri } = yield* pushed(ada)
+      const first = yield* authorize(ada, request_uri)
+      const again = yield* authorize(ada, request_uri)
+      const elsewhere = yield* authorize(grace, request_uri)
+      const credentials = { username: "ada", password: "right" }
+      yield* TestClock.adjust("5 minutes")
+      const done = yield* ada.post(`${interactionOf(again)}/sign-in`, credentials)
+      const late = yield* ada.post(`${interactionOf(first)}/sign-in`, credentials)
+      const other = yield* grace.post(`${interactionOf(elsewhere)}/sign-in`, credentials)
+
+      assert.notStrictEqual(codeIn(done), "")
+      assert.deepStrictEqual(
+        [late, other].map((reply) => reply.location.searchParams.get("error")),
+        ["invalid_request_uri", "invalid_request_uri"],
+      )
+    }),
+  )
+
+  it.effect("cannot be named by an app that asks directly", () =>
+    Effect.gen(function* () {
+      const ada = yield* visitor
+      const secrets = yield* Secrets
+      const { request_uri } = yield* pushed(ada)
+      const key = yield* secrets.hash(request_uri.slice(PUSHED.length))
+      const parameters = { ...request, client_id: "web", "effect-oidc:pushed": key }
+      const asked = yield* ada.get(`/authorize?${new URLSearchParams(parameters).toString()}`)
+      yield* ada.post(`${interactionOf(asked)}/sign-in`, { username: "ada", password: "right" })
+      const reply = yield* authorize(ada, request_uri)
+
+      assert.notStrictEqual(codeIn(reply), "")
+    }),
+  )
+
   it.effect("lasts a minute, and only for the client that pushed it", () =>
     Effect.gen(function* () {
       const ada = yield* visitor

@@ -32,6 +32,7 @@ services:
       SUITE_ALIAS: effect-oidc
       PORT: "9443"
       FEATURES: "${FEATURES:-}"
+      FAPI_KEYS: .data/fapi-keys.json
       TLS_CERTIFICATE: .data/op.crt
       TLS_KEY: .data/op.key
     ports: ["127.0.0.1:${OP_PORT}:9443"]

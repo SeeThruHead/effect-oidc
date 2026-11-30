@@ -4,6 +4,7 @@ import { AccountId, ClientId, Scope } from "@effect-oidc/core/Ids"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import { RedirectUri } from "@effect-oidc/core/Uris"
 import { Effect } from "effect"
+import * as FapiKeys from "./FapiKeys.ts"
 
 const scopes = ["openid", "profile", "email", "address", "phone", "offline_access"].map((name) =>
   Scope.make(name),
@@ -54,6 +55,32 @@ export const clientsFor = Effect.fnUntraced(function* (suite: string, alias: str
     }),
   )
 })
+
+export const fapiClientsFor = (
+  suite: string,
+  alias: string,
+  keys: FapiKeys.FapiKeys,
+  profile: string,
+): ReadonlyArray<Client> =>
+  FapiKeys.names.map((name) =>
+    Client.make({
+      id: ClientId.make(`fapi-${name}`),
+      name: `Conformance ${name}`,
+      application: "Web",
+      authentication: { _tag: "Confidential", method: "private_key_jwt", secrets: [] },
+      redirectUris: [
+        RedirectUri.make(`${suite}/test/a/${alias}/callback`),
+        RedirectUri.make(`${suite}/test/a/${alias}/callback?dummy1=lorem&dummy2=ipsum`),
+      ],
+      grantTypes: ["authorization_code", "refresh_token"],
+      responseTypes: ["code"],
+      scopes,
+      consent: "Required",
+      pkce: "Required",
+      idTokenAlgorithm: "PS256",
+      metadata: { security_profile: profile, jwks: { keys: [FapiKeys.published(keys[name])] } },
+    }),
+  )
 
 export const username = "foo"
 

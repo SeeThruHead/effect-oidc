@@ -1,6 +1,6 @@
 import { BunRuntime, BunServices } from "@effect/platform-bun"
 import { Config, Effect, FileSystem, Schema } from "effect"
-import { configuration, plans } from "./plans.ts"
+import { configurationFor, plans } from "./plans.ts"
 import { SuiteApi, type Module } from "./SuiteApi.ts"
 
 class SuiteFailed extends Schema.TaggedError<SuiteFailed, { readonly brand: unique symbol }>()(
@@ -34,6 +34,7 @@ const program = Effect.gen(function* () {
   const suite = yield* SuiteApi
 
   yield* suite.ready
+  const configuration = yield* configurationFor(plan)
   const created = yield* suite.createPlan(plan, plans[plan] ?? {}, configuration)
   yield* Effect.logInfo(`plan ${created.id}, ${created.modules.length} modules`)
 

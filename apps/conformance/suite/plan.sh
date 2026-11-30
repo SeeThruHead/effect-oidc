@@ -4,4 +4,9 @@ cd "$(dirname "$0")/.."
 export SUITE_VERSION="${SUITE_VERSION:-release-v5.3.5}"
 export OP_URL="https://127.0.0.1:${OP_PORT:-19443}"
 export SUITE_API="https://127.0.0.1:${SUITE_PORT:-18443}"
-PLAN="oidcc-$1-certification-test-plan" OUTPUT="../../conformance-results/$1.json" bun tools/suite.ts
+export FAPI_KEYS=.data/fapi-keys.json
+case "$1" in
+  fapi2-*) plan="$1-final-test-plan" ;;
+  *) plan="oidcc-$1-certification-test-plan" ;;
+esac
+PLAN="$plan" OUTPUT="../../conformance-results/$1.json" bun tools/suite.ts

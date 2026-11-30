@@ -15,6 +15,10 @@ import { Records } from "@effect-oidc/core/Records"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import { Subjects } from "@effect-oidc/core/Subjects"
 import { Issuer } from "@effect-oidc/core/Uris"
+import * as Dpop from "@effect-oidc/dpop/Dpop"
+import * as Fapi from "@effect-oidc/fapi/Fapi"
+import * as Jarm from "@effect-oidc/jarm/Jarm"
+import * as PushedRequests from "@effect-oidc/par/PushedRequests"
 import * as AuthorizationCodeGrant from "@effect-oidc/grant-authorization-code/AuthorizationCodeGrant"
 import * as RefreshTokenGrant from "@effect-oidc/grant-refresh-token/RefreshTokenGrant"
 import * as HttpEndpoints from "@effect-oidc/http/HttpEndpoints"
@@ -29,11 +33,12 @@ import { Authenticator } from "@effect-oidc/ui-default/Authenticator"
 import * as InteractionRoutes from "@effect-oidc/ui-default/InteractionRoutes"
 import * as LogoutRoutes from "@effect-oidc/ui-default/LogoutRoutes"
 import { Pages } from "@effect-oidc/ui-default/Pages"
-import { BunCrypto, BunHttpServer, BunRuntime } from "@effect/platform-bun"
+import { BunCrypto, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
 import { Config, Duration, Effect, Layer, Option, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { Jwk } from "effect/jose"
-import { account, clientsFor, username } from "./Fixtures.ts"
+import * as FapiKeys from "./FapiKeys.ts"
+import { account, clientsFor, fapiClientsFor, username } from "./Fixtures.ts"
 
 const settings = Config.all({
   issuer: Config.schema(Issuer, "ISSUER"),
@@ -44,6 +49,9 @@ const settings = Config.all({
   key: Config.String("TLS_KEY"),
   enabled: Config.String("FEATURES").pipe(Config.withDefault("")),
 })
+
+const CIPHERS =
+  "TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384"
 
 const selfSigned: BunFetchRequestInit = { tls: { rejectUnauthorized: false } }
 
@@ -64,7 +72,7 @@ const AnyPassword = Layer.succeed(
 const Keys = Layer.unwrap(
   Effect.map(Jwk.generateSecret("dir"), (wrappingKey) =>
     RotatingKeys.layer({
-      algorithms: ["RS256", "ES256"],
+      algorithms: ["RS256", "ES256", "PS256"],
       wrappingKey,
       announceFor: Duration.hours(1),
       rotateEvery: Duration.days(30),
@@ -95,9 +103,30 @@ const server = Effect.gen(function* () {
 
   const dynamic = features.includes("dynamic")
 
-  const Clients = Layer.unwrap(
+  const signing = features.includes("fapi-message-signing")
+
+  const fapi = signing || features.includes("fapi")
+
+  const Ordinary = Layer.unwrap(
     Effect.map(clientsFor(suite, alias), ClientRegistry.layerStaticAndRecords),
   )
+
+  const Profiled = Fapi.layer.pipe(
+    Layer.provide(
+      Layer.unwrap(
+        Effect.gen(function* () {
+          const path = yield* Config.String("FAPI_KEYS")
+          const keys = yield* FapiKeys.read(path)
+          const profile = signing ? "fapi2-message-signing" : "fapi2"
+
+          return ClientRegistry.layerStatic(fapiClientsFor(suite, alias, keys, profile))
+        }),
+      ),
+    ),
+    Layer.provide(BunServices.layer),
+  )
+
+  const Clients = fapi ? Profiled : Ordinary
 
   const Foundation = Layer.mergeAll(
     Clients,
@@ -133,6 +162,24 @@ const server = Effect.gen(function* () {
     Layer.provide(ClientDocuments.layer({ mayFetch: () => true })),
   )
 
+  const FapiFeatures = Layer.mergeAll(
+    PushedRequests.layer({ required: true }),
+    Dpop.layer({ algorithms: Fapi.algorithms, required: true }),
+    Jarm.layer,
+    ClientAssertion.layer({ algorithms: Fapi.algorithms, audience: "IssuerOnly" }),
+    signing
+      ? RequestObject.layer({
+          outside: "Ignored",
+          algorithms: Fapi.algorithms,
+          longest: Fapi.longestRequest,
+          required: true,
+        })
+      : Layer.empty,
+  ).pipe(
+    Layer.provide(ClientKeys.layer),
+    Layer.provide(ClientDocuments.layer({ mayFetch: () => true })),
+  )
+
   const Features = Layer.mergeAll(
     AuthorizationCodeGrant.layer,
     RefreshTokenGrant.layer,
@@ -140,6 +187,7 @@ const server = Effect.gen(function* () {
     IntrospectionEndpoint.layer(),
     SingleLogout,
     dynamic ? Dynamic : Layer.empty,
+    fapi ? FapiFeatures : Layer.empty,
   ).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(SelfSigned))
 
   const Core = Features.pipe(Layer.provideMerge(Provider.layer), Layer.provideMerge(Foundation))
@@ -160,7 +208,7 @@ const server = Effect.gen(function* () {
       BunHttpServer.layer({
         port,
         hostname: "0.0.0.0",
-        tls: { cert: Bun.file(certificate), key: Bun.file(key) },
+        tls: { cert: Bun.file(certificate), key: Bun.file(key), ciphers: CIPHERS },
       }),
     ),
   )

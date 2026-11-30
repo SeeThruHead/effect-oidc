@@ -41,7 +41,7 @@ const authorize = (tasks: ReadonlyArray<Task>) => [{ match: `${OP}/authorize*`, 
 const signsIn = authorize([login([]), consent, complete])
 
 const signsInAgain = authorize([
-  login([["wait", "xpath", "//*", 10, "Sign in", "update-image-placeholder-optional"]]),
+  login([["wait", "xpath", "//*", 10, "[Ss]ign in", "update-image-placeholder-optional"]]),
   consent,
   complete,
 ])

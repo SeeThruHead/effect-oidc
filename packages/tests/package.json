@@ -30,7 +30,9 @@
     "@effect-oidc/rpc": "workspace:*",
     "@effect-oidc/session-management": "workspace:*",
     "@effect-oidc/store-sql": "workspace:*",
+    "@effect-oidc/totp": "workspace:*",
     "@effect-oidc/ui-default": "workspace:*",
+    "@effect-oidc/webauthn": "workspace:*",
     "effect": "4.1.7"
   },
   "devDependencies": {

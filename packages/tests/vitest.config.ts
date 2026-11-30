@@ -21,7 +21,9 @@ const shipped = [
   "rpc",
   "session-management",
   "store-sql",
+  "totp",
   "ui-default",
+  "webauthn",
 ]
 
 export default defineConfig({

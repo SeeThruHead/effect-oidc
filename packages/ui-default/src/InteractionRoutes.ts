@@ -61,6 +61,7 @@ export const layer = Layer.effectDiscard(
         action: pathTo(visit.interaction, "/sign-in"),
         cancel: pathTo(visit.interaction, "/deny"),
         loginHint: shown.request.loginHint ?? "",
+        again: shown.question._tag === "Login" ? shown.question.current : undefined,
         keep:
           shown.question._tag === "Account"
             ? { account: shown.question.current, action: pathTo(visit.interaction, "/keep") }

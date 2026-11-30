@@ -206,10 +206,10 @@ export class Authorization extends Context.Service<
           return yield* new LoginRequired({ description: "the user must sign in" })
         if (outcome === "ConsentRequired")
           return yield* new ConsentRequired({ description: "the user must consent" })
-        if (outcome === "AskLogin" || Option.isNone(session))
-          return yield* ask(attempt, { _tag: "Login" })
+        if (Option.isNone(session)) return yield* ask(attempt, { _tag: "Login" })
 
         const { account } = session.value.signIn
+        if (outcome === "AskLogin") return yield* ask(attempt, { _tag: "Login", current: account })
         if (outcome === "AskAccount")
           return yield* ask(attempt, { _tag: "Account", current: account })
         if (outcome === "AskConsent") return yield* ask(attempt, { _tag: "Consent", account })

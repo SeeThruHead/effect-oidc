@@ -12,7 +12,7 @@ export type Performed = typeof Performed.Type
 export const nothingPerformed: Performed = { login: false, select: false, consent: false }
 
 export const Question = Schema.TaggedUnion({
-  Login: {},
+  Login: { current: Schema.optionalKey(AccountId) },
   Account: { current: AccountId },
   Consent: { account: AccountId },
 })

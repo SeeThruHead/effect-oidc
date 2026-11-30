@@ -246,6 +246,21 @@ layer(siteLayer())("authorization", (it) => {
       }),
     )
 
+    it.effect("says it is a second sign-in, and whose, only when it is", () =>
+      Effect.gen(function* () {
+        const ada = yield* visitor
+        const first = yield* ada.get(authorizeUrl({ prompt: "login" }))
+        const firstPage = yield* ada.get(interactionOf(first))
+        yield* signIn(ada)
+        const second = yield* ada.get(authorizeUrl({ prompt: "login" }))
+        const secondPage = yield* ada.get(interactionOf(second))
+
+        assert.notInclude(firstPage.body, "again")
+        assert.include(secondPage.body, "Please sign in again")
+        assert.include(secondPage.body, "You are signed in as ada")
+      }),
+    )
+
     it.effect("prompt=select_account offers the current account", () =>
       Effect.gen(function* () {
         const ada = yield* visitor

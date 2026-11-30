@@ -232,6 +232,9 @@ pages with product branding, so a broken client build never locks people out of 
 The import keeps client ids, secrets (they are hashed there with bcrypt, so verifying them needs a bcrypt check written
 in Effect), users, groups and passkeys. A passkey belongs to its host name, so the move keeps the host.
 
+The room for a person to prove themselves again is in the core question itself: an interaction that interrupts an
+existing session carries whose session it is, so a page can say so.
+
 ## Certification
 
 The suite (`openid/conformance-suite`, pinned) runs in Docker on the STHDEV runner against `apps/conformance`. Targets,

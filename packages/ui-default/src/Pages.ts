@@ -10,6 +10,7 @@ export type SignInView = {
   readonly action: string
   readonly cancel: string
   readonly loginHint: string
+  readonly again: string | undefined
   readonly keep: { readonly account: string; readonly action: string } | undefined
   readonly problem: string | undefined
 }
@@ -87,15 +88,23 @@ const page = (title: string, body: string): string =>
 const button = (action: string, text: string): string =>
   `<form method="post" action="${escape(action)}"><button>${escape(text)}</button></form>`
 
-const signIn = ({ action, cancel, client, keep, loginHint, problem }: SignInView): string =>
-  page(
+const heading = ({ again, client }: SignInView): string =>
+  again === undefined
+    ? `<h1>Sign in</h1><p>to continue to ${escape(client.name)}</p>`
+    : `<h1>Please sign in again</h1><p>You are signed in as ${escape(again)}. ${escape(client.name)} asks you to confirm it is still you.</p>`
+
+const signIn = (view: SignInView): string => {
+  const { action, cancel, client, keep, loginHint, problem } = view
+
+  return page(
     "Sign in",
-    `${logo(client)}<h1>Sign in</h1><p>to continue to ${escape(client.name)}</p>${
+    `${logo(client)}${heading(view)}${
       problem === undefined ? "" : `<p role="alert">${escape(problem)}</p>`
     }${
       keep === undefined ? "" : button(keep.action, `Continue as ${keep.account}`)
     }<form method="post" action="${escape(action)}"><label>Username<input name="username" autocomplete="username" required autofocus value="${escape(loginHint)}"></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="main" id="sign-in">Sign in</button></form>${button(cancel, "Cancel")}${terms(client)}`,
   )
+}
 
 const scopeItem = (scope: Scope): string =>
   `<li><label><input type="checkbox" name="scope" value="${escape(scope)}" checked> ${escape(scope)}</label></li>`

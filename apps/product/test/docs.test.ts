@@ -6,6 +6,8 @@ const SETTING = /"((?:OIDC|OTEL)_[A-Z_]+|PORT)"/g
 
 const ROW = /^\| `((?:OIDC|OTEL)_[A-Z_]+|PORT)`/gm
 
+const MODULE = /`([a-z-]+\/[A-Z]\w+)`/g
+
 const root = new URL("../../../", import.meta.url).pathname
 
 const namesIn = (text: string, pattern: RegExp): ReadonlyArray<string> =>
@@ -26,6 +28,26 @@ layer(BunServices.layer)("the product's documentation", (it) => {
       const read = sorted(texts.flatMap((text) => namesIn(text, SETTING)))
 
       assert.deepStrictEqual(sorted(namesIn(page, ROW)), read)
+    }),
+  )
+
+  it.effect("names only layers there are, and every package", () =>
+    Effect.gen(function* () {
+      const files = yield* FileSystem.FileSystem
+      const page = yield* files.readFileString(`${root}docs/features.md`)
+      const packages = yield* files.readDirectory(`${root}packages`)
+      const shipped = Array.difference(packages, ["core", "lint", "proofs", "tests"])
+      const modules = namesIn(page, MODULE)
+      const missing = yield* Effect.filter(modules, (name) =>
+        Effect.map(
+          files.exists(`${root}packages/${name.replace("/", "/src/")}.ts`),
+          (exists) => !exists,
+        ),
+      )
+      const unnamed = shipped.filter((name) => !new RegExp(`\`${name}[\`/]`).test(page))
+
+      assert.deepStrictEqual(missing, [])
+      assert.deepStrictEqual(unnamed, [])
     }),
   )
 })

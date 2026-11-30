@@ -1,0 +1,73 @@
+# Features
+
+Every feature is a layer beside `Provider.layer`. Leave it out and the feature is absent: no endpoint, no line in the
+discovery document, no rule. Some are also off for each client until its metadata asks for them.
+
+## For people signing in
+
+| Feature                               | Layer                                                     | A client's metadata                                             |
+| ------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------- |
+| Authorization codes                   | `grant-authorization-code/AuthorizationCodeGrant`         | `authorization_code` in `grant_types`                           |
+| Implicit and hybrid responses         | `implicit/Implicit`, with the flows to allow              | `response_types`                                                |
+| Refresh tokens                        | `grant-refresh-token/RefreshTokenGrant`                   | `refresh_token` in `grant_types`                                |
+| Devices without a browser             | `grant-device/DeviceGrant`, and `ui-default/DeviceRoutes` | `urn:ietf:params:oauth:grant-type:device_code` in `grant_types` |
+| Pushed requests                       | `par/PushedRequests`                                      | `require_pushed_authorization_requests` to accept nothing else  |
+| Request objects                       | `request-object/RequestObject`                            | `jwks` or `jwks_uri`, `request_uris`                            |
+| A different subject for each site     | `pairwise/Pairwise`                                       | `subject_type`, `sector_identifier_uri`                         |
+| Sign in again when the sign-in is old | in core                                                   | `default_max_age`; the stricter of it and the request's counts  |
+| Passkeys                              | `webauthn/Passkeys`                                       |                                                                 |
+| One-time codes                        | `totp/Totp`, plain functions                              |                                                                 |
+| Sign-in and consent pages             | `ui-default`, with a `Theme`, or your own                 | `logo_uri`, `logo_dark_uri`, `policy_uri`, `tos_uri`            |
+
+## For apps
+
+| Feature                                 | Layer                                               | A client's metadata                                           |
+| --------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------- |
+| Tokens for the app itself               | `grant-client-credentials/ClientCredentialsGrant`   | `client_credentials` in `grant_types`, and scopes of its own  |
+| A signed assertion instead of a secret  | `client-assertion/ClientAssertion`                  | `private_key_jwt`, `jwks` or `jwks_uri`                       |
+| A token of the app's own platform       | `federated-credentials/FederatedCredentials`        | `federated_identities`                                        |
+| Apps that register themselves           | `registration/RegistrationEndpoint`                 |                                                               |
+| Shorter tokens                          | in core                                             | `access_token_lifetime`, `refresh_token_lifetime`, in seconds |
+| Is this token good?                     | `introspection/IntrospectionEndpoint`               |                                                               |
+| Give a token up                         | `revocation/RevocationEndpoint`                     |                                                               |
+| Keys and documents fetched for a client | `client-documents`, which refuses private addresses |                                                               |
+
+## Signing out
+
+| Feature                            | Layer                                          | A client's metadata         |
+| ---------------------------------- | ---------------------------------------------- | --------------------------- |
+| An app asks to sign the person out | `logout/EndSessionEndpoint` on `logout/Logout` | `post_logout_redirect_uris` |
+| Apps are told, server to server    | `logout-backchannel/BackChannelLogout`         | `backchannel_logout_uri`    |
+| Apps are told, in the browser      | `logout-frontchannel/FrontChannelLogout`       | `frontchannel_logout_uri`   |
+| Apps can watch the session         | `session-management/SessionManagement`         |                             |
+
+## Serving and storing
+
+| What                                     | Package         |
+| ---------------------------------------- | --------------- |
+| Routes for whatever is installed         | `http`          |
+| The core endpoints as an `HttpApi`       | `http-api`      |
+| RPC groups for administration            | `rpc`           |
+| State on any `effect/sql` client, backup | `store-sql`     |
+| Signing keys that rotate                 | `keys-rotating` |
+| Mail                                     | `smtp`          |
+| A directory                              | `ldap`          |
+| Sending people and groups to an app      | `scim`          |
+
+## Adding your own
+
+A layer adds to the registry that fits. Each is a service in `core`.
+
+| Registry                               | To add                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| `Endpoints`, `Metadata`                | an endpoint, and its part of the discovery document                      |
+| `GrantTypes`                           | a grant at the token endpoint                                            |
+| `ResponseTypes`, `ResponseModes`       | what an authorization answers with, and how it travels                   |
+| `RequestResolution`                    | another way for a request to arrive                                      |
+| `AuthorizationChecks`                  | who may use a client; a person who may not is refused                    |
+| `AuthorizationDemands`                 | what a session must be for a client; one that falls short signs in again |
+| `AuthorizationFields`                  | something more in the answer                                             |
+| `Continuations`                        | something else to do once a person agrees, such as releasing a device    |
+| `ClientAuthentication.methods`         | a way for a client to prove itself, advertised and open to registration  |
+| `ClientAuthentication.unlistedMethods` | one that is neither                                                      |
+| `ClientAuthentication.secretChecks`    | another kind of stored secret                                            |

@@ -10,23 +10,31 @@ import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { NOT_RECOGNISED, PasskeySignIn, USED_PASSKEY } from "../access/PasskeySignIn.ts"
 import { valueOf } from "../admin/Forms.ts"
+import { NotAllowed } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
+import { LinkMail } from "../mail/LinkMail.ts"
+import { Email } from "../users/User.ts"
+import { Users } from "../users/Users.ts"
 import * as PasskeyScript from "./PasskeyScript.ts"
-import { ownSignInPage, policy } from "./ProductPages.ts"
+import { linkSentPage, ownSignInPage, policy } from "./ProductPages.ts"
 import { Visitors } from "./Visitors.ts"
+
+const decodeEmail = Schema.decodeOption(Email)
 
 const decodePath = HttpRouter.schemaPathParams(Schema.Struct({ id: InteractionId }))
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
-    const { appName } = yield* Settings
+    const { appName, emailSignIn } = yield* Settings
     const interactions = yield* Interactions
+    const linkMail = yield* LinkMail
     const options = yield* HttpOptions
     const pages = yield* Pages
     const passkeys = yield* Passkeys
     const sessions = yield* Sessions
     const signIns = yield* PasskeySignIn
+    const users = yield* Users
     const visitors = yield* Visitors
     const route = Problems.shown(pages)
 
@@ -85,8 +93,30 @@ export const layer = Layer.effectDiscard(
       return respond(answer, options)
     })
 
+    const byEmail = emailSignIn && linkMail.isOn
+
     const showOwn = (problem: string | undefined, status: number) =>
-      Problems.html(ownSignInPage(appName, problem), status, policy)
+      Problems.html(ownSignInPage({ appName, problem, byEmail }), status, policy)
+
+    const sendLinkTo = Effect.fnUntraced(function* (address: string) {
+      const email = decodeEmail(address.trim())
+      if (Option.isNone(email)) return
+
+      const found = yield* users.withEmail(email.value)
+      if (Option.isSome(found))
+        yield* linkMail.request({ account: found.value.id, purpose: "sign-in" })
+    })
+
+    const mailLink = Effect.gen(function* () {
+      yield* visitors.fromOurPages
+      if (!byEmail) return yield* new NotAllowed()
+
+      const request = yield* HttpServerRequest.HttpServerRequest
+      const fields = yield* formOf(request)
+      yield* sendLinkTo(valueOf(fields, "email"))
+
+      return Problems.html(linkSentPage(appName), 200)
+    })
 
     const finishOwn = Effect.gen(function* () {
       yield* visitors.fromOurPages
@@ -112,6 +142,7 @@ export const layer = Layer.effectDiscard(
     yield* router.add("GET", "/sign-in", showOwn(undefined, 200))
     yield* router.add("POST", "/sign-in/passkey-options", route(challenge))
     yield* router.add("POST", "/sign-in/passkey", route(finishOwn))
+    yield* router.add("POST", "/sign-in/email", route(mailLink))
     yield* router.add(
       "GET",
       PasskeyScript.PATH,

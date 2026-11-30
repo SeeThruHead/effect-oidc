@@ -53,17 +53,29 @@ export const linkPage = (action: string, appName: string): string =>
     `<h1>Sign in to ${escape(appName)}</h1><p>This link works once.</p><form method="post" action="${escape(action)}"><button class="main" id="use-link">Continue</button></form>`,
   )
 
-export const ownSignInPage = (appName: string, problem: string | undefined): string =>
+const emailForm = `<form method="post" action="/sign-in/email"><label>Email<input name="email" type="email" required autocomplete="email"></label><button id="email-link">Email me a link instead</button></form>`
+
+export const ownSignInPage = (view: {
+  readonly appName: string
+  readonly problem: string | undefined
+  readonly byEmail: boolean
+}): string =>
   page(
     "Sign in",
-    `<h1>Sign in to ${escape(appName)}</h1>${passkeyForm({
+    `<h1>Sign in to ${escape(view.appName)}</h1>${passkeyForm({
       kind: "sign-in",
       action: "/sign-in/passkey",
       optionsUrl: "/sign-in/passkey-options",
       fields: "",
       submit: "Sign in with a passkey",
-      problem,
-    })}${scriptTag}`,
+      problem: view.problem,
+    })}${view.byEmail ? emailForm : ""}${scriptTag}`,
+  )
+
+export const linkSentPage = (appName: string): string =>
+  page(
+    "Check your mail",
+    `<h1>Check your mail</h1><p>If that address belongs to someone at ${escape(appName)}, a sign-in link is on its way. It works once, for 15 minutes.</p>`,
   )
 
 const day = (at: DateTime.Utc): string => DateTime.formatIsoDateUtc(at)

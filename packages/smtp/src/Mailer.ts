@@ -104,11 +104,8 @@ export class Mailer extends Context.Service<
             yield* Effect.ignore(server.say("QUIT", "QUIT", 221))
           },
           Effect.scoped,
-          Effect.timeoutOrElse({
-            duration: TIMEOUT,
-            orElse: () =>
-              Effect.fail(new SmtpBroken({ step: "sending", cause: "it took too long" })),
-          }),
+          Effect.timeout(TIMEOUT),
+          Effect.catchTag("TimeoutError", (cause) => new SmtpBroken({ step: "sending", cause })),
         )
 
         return Mailer.of({ send })

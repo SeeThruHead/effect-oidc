@@ -17,12 +17,13 @@ import * as FrontChannelLogout from "@effect-oidc/logout-frontchannel/FrontChann
 import { EndSessionEndpoint } from "@effect-oidc/logout/EndSessionEndpoint"
 import { Logout } from "@effect-oidc/logout/Logout"
 import * as RevocationEndpoint from "@effect-oidc/revocation/RevocationEndpoint"
+import { Mailer } from "@effect-oidc/smtp/Mailer"
 import { Authenticator } from "@effect-oidc/ui-default/Authenticator"
 import * as InteractionRoutes from "@effect-oidc/ui-default/InteractionRoutes"
 import * as LogoutRoutes from "@effect-oidc/ui-default/LogoutRoutes"
 import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
-import { BunCrypto } from "@effect/platform-bun"
-import { Duration, Effect, Layer, Redacted } from "effect"
+import { BunCrypto, BunSocket } from "@effect/platform-bun"
+import { Duration, Effect, Layer, Option, Redacted } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import * as ClientAccess from "../access/ClientAccess.ts"
 import { PasskeySignIn } from "../access/PasskeySignIn.ts"
@@ -35,6 +36,7 @@ import { AuditLog } from "../audit/AuditLog.ts"
 import { Clients, layerBcrypt } from "../clients/Clients.ts"
 import { Groups } from "../groups/Groups.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
+import { LinkMail } from "../mail/LinkMail.ts"
 import * as AccountRoutes from "../pages/AccountRoutes.ts"
 import * as ProductPages from "../pages/ProductPages.ts"
 import * as SignInRoutes from "../pages/SignInRoutes.ts"
@@ -43,9 +45,12 @@ import * as Accounts from "../users/Accounts.ts"
 import { Users } from "../users/Users.ts"
 import * as Bootstrap from "./Bootstrap.ts"
 import * as Database from "./Database.ts"
+import type { MailSettings } from "./MailSettings.ts"
 import { Settings } from "./Settings.ts"
 
 const PURGE_EVERY = Duration.hours(1)
+
+const MAIL_TIMEOUT = Duration.seconds(10)
 
 const Keys = Layer.unwrap(
   Effect.map(Settings, ({ wrappingKey }) =>
@@ -114,8 +119,24 @@ const Features = Layer.mergeAll(
   Layer.provide(FetchHttpClient.layer),
 )
 
+const mailLayer = ({ from, host, port, security }: MailSettings, greeting: string) =>
+  LinkMail.layer(from).pipe(
+    Layer.provide(Mailer.layer({ greeting, security })),
+    Layer.provide(BunSocket.layerNet({ host, port, openTimeout: MAIL_TIMEOUT })),
+  )
+
+const Mail = Layer.unwrap(
+  Effect.map(Settings, ({ mail, rpId }) =>
+    Option.match(mail, {
+      onNone: () => LinkMail.layerOff,
+      onSome: (settings) => mailLayer(settings, rpId),
+    }),
+  ),
+)
+
 const Actions = Layer.mergeAll(Administration.layer, SelfService.layer, PasskeySignIn.layer).pipe(
   Layer.provide(SignOut.layer),
+  Layer.provideMerge(Mail),
 )
 
 export const layerCore = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer, Actions).pipe(

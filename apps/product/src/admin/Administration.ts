@@ -15,6 +15,7 @@ import {
 } from "../clients/Clients.ts"
 import { Groups, type Group, type GroupName } from "../groups/Groups.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
+import { LinkMail } from "../mail/LinkMail.ts"
 import { claimsOf } from "../users/Accounts.ts"
 import type { GroupId, Profile, User } from "../users/User.ts"
 import { NoSuchUser, Users } from "../users/Users.ts"
@@ -31,6 +32,7 @@ export class Administration extends Context.Service<
     readonly updatePerson: (by: AccountId, id: AccountId, profile: Profile) => Done<User>
     readonly removePerson: (by: AccountId, id: AccountId) => Done<void>
     readonly invite: (id: AccountId) => Done<Redacted.Redacted>
+    readonly mailInvite: (id: AccountId) => Done<void>
     readonly signOut: (id: AccountId) => Done<void>
     readonly previewClaims: (id: AccountId) => Done<Schema.JsonObject>
     readonly createGroup: (by: AccountId, name: GroupName, claims: Schema.JsonObject) => Done<Group>
@@ -54,6 +56,7 @@ export class Administration extends Context.Service<
       const audit = yield* AuditLog
       const clients = yield* Clients
       const groups = yield* Groups
+      const linkMail = yield* LinkMail
       const links = yield* OneTimeLinks
       const passkeys = yield* Passkeys
       const signOuts = yield* SignOut
@@ -121,6 +124,15 @@ export class Administration extends Context.Service<
         return Redacted.make(`${issuer}/link/${token}`)
       }, answering)
 
+      const mailInvite = Effect.fn("Administration.mailInvite")(function* (id: AccountId) {
+        const user = yield* existing(id)
+        if (!linkMail.isOn) return yield* new Refused({ reason: "mail is not set up here" })
+        if (user.email === undefined)
+          return yield* new Refused({ reason: "this person has no email address" })
+
+        yield* linkMail.request({ account: id, purpose: "invite" })
+      }, answering)
+
       const signOut = Effect.fn("Administration.signOut")(function* (id: AccountId) {
         yield* signOuts.everywhere(id)
         yield* record({ _tag: "SignedOutEverywhere" }, id)
@@ -185,6 +197,7 @@ export class Administration extends Context.Service<
         updatePerson,
         removePerson,
         invite,
+        mailInvite,
         signOut,
         previewClaims,
         createGroup,

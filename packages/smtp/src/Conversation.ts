@@ -1,4 +1,4 @@
-import { Effect, Option, Ref, Schema, type Scope } from "effect"
+import { Effect, Option, Predicate, Ref, Schema, type Scope } from "effect"
 import { Socket } from "effect/socket"
 
 const LONGEST_REPLY = 16_384
@@ -62,7 +62,7 @@ export const open = (socket: Socket.Socket): Effect.Effect<Conversation, SmtpBro
     const buffer = yield* Ref.make("")
 
     const textOf = (chunk: Uint8Array | string): string =>
-      typeof chunk === "string" ? chunk : decoder.decode(chunk)
+      Predicate.isString(chunk) ? chunk : decoder.decode(chunk)
 
     const pull = Effect.gen(function* () {
       const chunks = yield* reader.pull

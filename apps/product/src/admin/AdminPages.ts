@@ -76,9 +76,11 @@ export const personPage = (
     readonly user: User
     readonly groups: ReadonlyArray<Group>
     readonly claims: Schema.JsonObject
+    readonly canMail: boolean
   },
 ): string => {
   const path = personPath(view.user)
+  const mail = view.canMail ? Layout.action(`${path}/mail`, "Email a sign-in link") : ""
 
   return Layout.layout(
     view.frame,
@@ -95,7 +97,7 @@ export const personPage = (
       Layout.section("What apps are told", `<pre>${escape(encodeClaims(view.claims))}</pre>`) +
       Layout.section(
         "Actions",
-        `<div class="actions">${Layout.action(`${path}/link`, "Make a sign-in link")}${Layout.action(`${path}/sign-out`, "Sign out everywhere")}${Layout.action(`${path}/remove`, "Remove this person", "danger")}</div>`,
+        `<div class="actions">${Layout.action(`${path}/link`, "Make a sign-in link")}${mail}${Layout.action(`${path}/sign-out`, "Sign out everywhere")}${Layout.action(`${path}/remove`, "Remove this person", "danger")}</div>`,
       ),
   )
 }

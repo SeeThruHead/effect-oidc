@@ -142,7 +142,7 @@ describe("sending mail", () => {
       const { exit } = yield* Fiber.join(fiber)
       if (exit._tag === "Success") return assert.fail("it should have given up")
 
-      assert.include(exit.failure.message, "it took too long")
+      assert.include(exit.failure, { _tag: "SmtpBroken", step: "sending" })
     }),
   )
 })

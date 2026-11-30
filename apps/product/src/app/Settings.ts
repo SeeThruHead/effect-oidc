@@ -1,18 +1,12 @@
 import { Issuer } from "@effect-oidc/core/Uris"
+import { HeaderText } from "@effect-oidc/smtp/Mail"
 import { Origin, RpId } from "@effect-oidc/webauthn/Ids"
-import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
+import { Config, Context, Effect, FileSystem, Layer, Option, Redacted } from "effect"
 import { Username } from "../users/User.ts"
+import { readMailSettings, type MailSettings } from "./MailSettings.ts"
+import { SettingsInvalid } from "./SettingsInvalid.ts"
 
 const DEFAULT_PORT = 8080
-
-export class SettingsInvalid extends Schema.TaggedError<
-  SettingsInvalid,
-  { readonly brand: unique symbol }
->()("SettingsInvalid", { setting: Schema.String, cause: Schema.Defect() }) {
-  override get message() {
-    return `${this.setting} cannot be used: ${String(this.cause)}`
-  }
-}
 
 export class Settings extends Context.Service<
   Settings,
@@ -20,7 +14,7 @@ export class Settings extends Context.Service<
     readonly issuer: Issuer
     readonly origin: Origin
     readonly rpId: RpId
-    readonly appName: string
+    readonly appName: HeaderText
     readonly adminName: Username
     readonly port: number
     readonly database: string
@@ -28,6 +22,8 @@ export class Settings extends Context.Service<
     readonly wrappingKey: Redacted.Redacted
     readonly trustProxy: boolean
     readonly otlp: Option.Option<string>
+    readonly mail: Option.Option<MailSettings>
+    readonly emailSignIn: boolean
   }
 >()("@effect-oidc/product/Settings") {
   static readonly layer = Layer.effect(
@@ -43,12 +39,17 @@ export class Settings extends Context.Service<
       const wrappingKey = yield* files
         .readFileString(keyFile)
         .pipe(Effect.mapError((cause) => new SettingsInvalid({ setting: keyFile, cause })))
+      const appName = yield* Config.schema(HeaderText, "OIDC_APP_NAME").pipe(
+        Config.withDefault(HeaderText.make("Sign in")),
+      )
 
       return Settings.of({
         issuer,
         origin: Origin.make(url.origin),
         rpId: RpId.make(url.hostname),
-        appName: yield* Config.String("OIDC_APP_NAME").pipe(Config.withDefault("Sign in")),
+        appName,
+        mail: yield* readMailSettings(appName),
+        emailSignIn: yield* Config.Boolean("OIDC_EMAIL_SIGN_IN").pipe(Config.withDefault(false)),
         adminName: yield* Config.schema(Username, "OIDC_ADMIN").pipe(
           Config.withDefault(Username.make("admin")),
         ),

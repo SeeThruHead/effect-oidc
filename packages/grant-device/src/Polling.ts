@@ -1,3 +1,4 @@
+import type { ClaimSet } from "@effect-oidc/core/Claims"
 import type { Client } from "@effect-oidc/core/Client"
 import type { Presented } from "@effect-oidc/core/ClientAuthentication"
 import { Grants } from "@effect-oidc/core/Grants"
@@ -31,7 +32,10 @@ export type Asked = {
   readonly presented: Presented
   readonly seen: Option.Option<GrantId>
   readonly poll: Effect.Effect<Outcome, ServerError>
+  readonly pushedWith?: ClaimSet
 }
+
+const pushing = ({ pushedWith }: Asked) => (pushedWith === undefined ? {} : { pushedWith })
 
 export const makeExchange = Effect.gen(function* () {
   const grants = yield* Grants
@@ -55,7 +59,7 @@ export const makeExchange = Effect.gen(function* () {
 
       const { grant, plan } = yield* Effect.fromOption(planned)
 
-      return yield* tokens.issue({ client: asked.client, grant, plan })
+      return yield* tokens.issue({ client: asked.client, grant, plan, ...pushing(asked) })
     },
     Effect.catchTag(["GrantRefused", "AccountGone", "NoSuchElementError"], () =>
       Effect.fail(invalidGrant),

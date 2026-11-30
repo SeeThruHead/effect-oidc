@@ -26,6 +26,7 @@ export const passingTables: ReadonlyArray<string> = [
   "access-tokens",
   "ciba-approvals",
   "ciba-outbox",
+  "ciba-pushes",
   "ciba-requests",
   "client-assertions",
   "code-setups",

@@ -5,7 +5,14 @@ import { AccountProvider, releasedClaims } from "./AccountProvider.ts"
 import { type ClaimSet, pick, requestedClaims } from "./Claims.ts"
 import type { Client } from "./Client.ts"
 import type { Grant } from "./Grant.ts"
-import { ClientId, SessionId, Subject, type AccessToken, type AuthorizationCode } from "./Ids.ts"
+import {
+  ClientId,
+  SessionId,
+  Subject,
+  type AccessToken,
+  type AuthorizationCode,
+  type RefreshToken,
+} from "./Ids.ts"
 import { KeyStore } from "./KeyStore.ts"
 import { InvalidRequest } from "./OAuthError.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
@@ -60,15 +67,21 @@ const defined = (values: Readonly<Record<string, Schema.Json | undefined>>): Cla
     ),
   )
 
+const REFRESH_HASH = "urn:openid:params:jwt:claim:rt_hash"
+
+export type Signed = {
+  readonly client: Client
+  readonly grant: Grant
+  readonly accessToken?: AccessToken
+  readonly code?: AuthorizationCode
+  readonly refreshToken?: RefreshToken
+  readonly claims?: ClaimSet
+}
+
 export class IdTokens extends Context.Service<
   IdTokens,
   {
-    readonly sign: (options: {
-      readonly client: Client
-      readonly grant: Grant
-      readonly accessToken?: AccessToken
-      readonly code?: AuthorizationCode
-    }) => Effect.Effect<string, AccountGone | IdTokenUnavailable>
+    readonly sign: (signed: Signed) => Effect.Effect<string, AccountGone | IdTokenUnavailable>
     readonly verifyHint: (hint: string) => Effect.Effect<VerifiedHint, InvalidRequest>
   }
 >()("@effect-oidc/core/IdTokens") {
@@ -87,12 +100,7 @@ export class IdTokens extends Context.Service<
         text === undefined ? Effect.undefined : secrets.halfHash(digest, text)
 
       const sign = Effect.fn("IdTokens.sign")(
-        function* (options: {
-          readonly client: Client
-          readonly grant: Grant
-          readonly accessToken?: AccessToken
-          readonly code?: AuthorizationCode
-        }) {
+        function* (options: Signed) {
           const { client, grant } = options
           const { signIn } = grant
           if (signIn === undefined) return yield* new AccountGone()
@@ -107,6 +115,7 @@ export class IdTokens extends Context.Service<
           const hashes = {
             at_hash: yield* hashOf(digest, options.accessToken),
             c_hash: yield* hashOf(digest, options.code),
+            [REFRESH_HASH]: yield* hashOf(digest, options.refreshToken),
           }
           const alone = options.accessToken === undefined && options.code === undefined
           const names = [
@@ -115,6 +124,7 @@ export class IdTokens extends Context.Service<
           ]
           const claims = {
             ...pick(account.value.claims, names),
+            ...options.claims,
             ...defined({
               nonce: grant.generation === 0 ? grant.nonce : undefined,
               acr: signIn.acr,

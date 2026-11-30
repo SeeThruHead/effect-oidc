@@ -7,6 +7,8 @@ import { AccountId, ClientId } from "@effect-oidc/core/Ids"
 import { Records } from "@effect-oidc/core/Records"
 import * as CoreProvider from "@effect-oidc/core/Provider"
 import { RequestExtensions } from "@effect-oidc/core/RequestExtensions"
+import { InvalidDpopProof } from "@effect-oidc/core/OAuthError"
+import { TokenRules } from "@effect-oidc/core/TokenRules"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import * as AuthorizationCodeGrant from "@effect-oidc/grant-authorization-code/AuthorizationCodeGrant"
 import * as HttpEndpoints from "@effect-oidc/http/HttpEndpoints"
@@ -20,6 +22,7 @@ import { Pages } from "@effect-oidc/ui-default/Pages"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
 import { Context, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
+import { Digest } from "effect/crypto"
 import { Jwk } from "effect/jose"
 import { TestClock } from "effect/testing"
 import { Site, visitor, type Visitor } from "../support/Browser.ts"
@@ -27,6 +30,7 @@ import * as Failing from "../support/Failing.ts"
 import {
   basic,
   bearer,
+  claimsOf,
   interactionOf,
   passTime,
   signIn,
@@ -87,6 +91,21 @@ const TestApprovers = Layer.effect(
 
 const till: Partial<Provider.ClientFields> = { grantTypes: [GRANT_TYPE, "refresh_token"] }
 
+const pushing = {
+  backchannel_token_delivery_mode: "push",
+  backchannel_client_notification_endpoint: NOTIFY,
+}
+
+const Unlucky = Layer.effectDiscard(
+  Effect.flatMap(TokenRules, (rules) =>
+    rules.add("unlucky", ({ client }) =>
+      client.id === "unlucky"
+        ? Effect.fail(new InvalidDpopProof({ description: "never" }))
+        : Effect.succeed({}),
+    ),
+  ),
+)
+
 const Clients = Layer.unwrap(
   Effect.gen(function* () {
     const { jwk } = yield* Asked
@@ -100,6 +119,12 @@ const Clients = Layer.unwrap(
           backchannel_token_delivery_mode: "ping",
           backchannel_client_notification_endpoint: NOTIFY,
         },
+      }),
+      yield* webClient("pushed", secret, { ...till, metadata: pushing }),
+      yield* webClient("unlucky", secret, { ...till, metadata: pushing }),
+      yield* webClient("bound", secret, {
+        ...till,
+        metadata: { ...pushing, dpop_bound_access_tokens: true },
       }),
       yield* webClient("web", secret),
       yield* webClient("open", secret, {
@@ -123,7 +148,7 @@ const Passwords = Layer.succeed(
   }),
 )
 
-const featuresWith = (signedRequests: boolean) =>
+const featuresWith = (full: boolean) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const faults = Layer.succeed(Failing.Faults, yield* Failing.Faults)
@@ -132,8 +157,12 @@ const featuresWith = (signedRequests: boolean) =>
 
       return Layer.mergeAll(
         AuthorizationCodeGrant.layer,
-        CibaGrant.layer.pipe(Layer.provide(TestApprovers), Layer.provide(asked)),
-        signedRequests ? RequestObject.layer() : Layer.empty,
+        (full ? CibaGrant.layer({ push: true }) : CibaGrant.layer()).pipe(
+          Layer.provide(TestApprovers),
+          Layer.provide(asked),
+        ),
+        full ? RequestObject.layer() : Layer.empty,
+        Unlucky,
       ).pipe(
         Layer.provide(ClientKeys.layer),
         Layer.provide(ClientDocuments.layer),
@@ -153,8 +182,8 @@ const featuresWith = (signedRequests: boolean) =>
     Layer.provide(BunCrypto.layer),
   )
 
-const siteWith = (signedRequests: boolean) => {
-  const features = featuresWith(signedRequests)
+const siteWith = (full: boolean) => {
+  const features = featuresWith(full)
   type Served = Layer.Success<typeof features>
 
   return Layer.unwrap(
@@ -173,6 +202,8 @@ const siteWith = (signedRequests: boolean) => {
 const decodeStarted = Schema.decodeUnknownEffect(
   Schema.Struct({ auth_req_id: Schema.String, expires_in: Schema.Int, interval: Schema.Int }),
 )
+
+const decodeTold = Schema.decodeEffect(Schema.fromJsonString(Schema.JsonObject))
 
 const ask = (by: Visitor, changes: Readonly<Record<string, string>> = {}, client = "till") =>
   by.post(
@@ -503,6 +534,153 @@ layer(siteWith(true))("a request answered on the person's own device", (it) => {
     )
   })
 
+  describe("of an app its tokens are pushed to", () => {
+    const token = { client_notification_token: "tell-me" }
+
+    const wanted = { scope: "openid email offline_access", ...token }
+
+    const toldOf = Effect.fnUntraced(function* (id: string) {
+      const { received } = yield* Receiver.Receiver
+      const all = yield* Ref.get(received)
+
+      return yield* Effect.forEach(
+        all.filter(({ body, url }) => url === NOTIFY && body.includes(id)),
+        ({ body }) => decodeTold(body),
+      )
+    })
+
+    it.effect("pushes them once, with an ID token that ties them together", () =>
+      Effect.gen(function* () {
+        const shop = yield* visitor
+        const ada = yield* visitor
+        const secrets = yield* Secrets
+        const { auth_req_id } = yield* started(shop, wanted, "pushed")
+        yield* allowed(ada)
+        yield* passTime(20)
+        const told = yield* toldOf(auth_req_id)
+        const [pushed = {}] = told
+        const tokens = yield* tokensIn(pushed)
+        const claims = yield* claimsOf(tokens.id_token)
+        const info = yield* shop.get("/userinfo", bearer(tokens.access_token))
+        const hashes = yield* Effect.forEach(
+          [tokens.access_token, tokens.refresh_token ?? ""],
+          (text) => secrets.halfHash(Digest.sha256, text),
+        )
+        const polled = yield* poll(shop, auth_req_id, "pushed")
+
+        assert.lengthOf(told, 1)
+        assert.include(pushed, { auth_req_id, token_type: "Bearer" })
+        assert.include(info.json, { email: "ada@example.com" })
+        assert.include(claims, {
+          "urn:openid:params:jwt:claim:auth_req_id": auth_req_id,
+          "urn:openid:params:jwt:claim:rt_hash": hashes[1],
+          at_hash: hashes[0],
+        })
+        assert.include(polled.json, { error: "unauthorized_client" })
+      }),
+    )
+
+    it.effect("pushes no hash of a refresh token it does not push", () =>
+      Effect.gen(function* () {
+        const shop = yield* visitor
+        const ada = yield* visitor
+        const { auth_req_id } = yield* started(shop, token, "pushed")
+        yield* allowed(ada)
+        yield* passTime(1)
+        const [pushed = {}] = yield* toldOf(auth_req_id)
+        const tokens = yield* tokensIn(pushed)
+        const claims = yield* claimsOf(tokens.id_token)
+
+        assert.notProperty(claims, "urn:openid:params:jwt:claim:rt_hash")
+        assert.notProperty(pushed, "refresh_token")
+      }),
+    )
+
+    it.effect("says once that the person said no, or nothing", () =>
+      Effect.gen(function* () {
+        const shop = yield* visitor
+        const ada = yield* visitor
+        const refused = yield* started(shop, wanted, "pushed")
+        const page = yield* signedIn(ada)
+        yield* ada.post(`${interactionOf(page)}/deny`, {})
+        const ignored = yield* started(shop, wanted, "pushed")
+        yield* passTime(20)
+        const no = yield* toldOf(refused.auth_req_id)
+        const nothing = yield* toldOf(ignored.auth_req_id)
+
+        assert.deepStrictEqual(no, [{ auth_req_id: refused.auth_req_id, error: "access_denied" }])
+        assert.deepStrictEqual(nothing, [
+          { auth_req_id: ignored.auth_req_id, error: "expired_token" },
+        ])
+      }),
+    )
+
+    it.effect("says that tokens could not be made", () =>
+      Effect.gen(function* () {
+        const shop = yield* visitor
+        const ada = yield* visitor
+        const { auth_req_id } = yield* started(shop, wanted, "unlucky")
+        yield* allowed(ada)
+        yield* passTime(20)
+        const told = yield* toldOf(auth_req_id)
+
+        assert.deepStrictEqual(told, [{ auth_req_id, error: "transaction_failed" }])
+      }),
+    )
+
+    it.effect("tries the same tokens again for a moment, and never makes others", () =>
+      Effect.gen(function* () {
+        const shop = yield* visitor
+        const ada = yield* visitor
+        const { statuses } = yield* Receiver.Receiver
+        const { auth_req_id } = yield* started(shop, wanted, "pushed")
+        yield* Ref.set(statuses, 500)
+        yield* allowed(ada)
+        yield* passTime(1)
+        yield* passTime(5)
+        yield* Ref.set(statuses, 200)
+        yield* passTime(20)
+        const told = yield* toldOf(auth_req_id)
+        const made = new Set(told.map((body) => body["access_token"]))
+
+        assert.lengthOf(told, 3)
+        assert.strictEqual(made.size, 1)
+      }),
+    )
+
+    it.effect("waits while storage is down", () =>
+      Effect.gen(function* () {
+        const shop = yield* visitor
+        const ada = yield* visitor
+        const { auth_req_id } = yield* started(shop, wanted, "pushed")
+        const page = yield* signedIn(ada)
+        const agreed = ada.post(`${interactionOf(page)}/consent`, { scope: "openid" })
+        const moment = TestClock.withLive(Effect.sleep("10 millis"))
+        yield* during("find grants", Effect.andThen(agreed, moment))
+        const before = yield* toldOf(auth_req_id)
+        yield* passTime(5)
+        const after = yield* toldOf(auth_req_id)
+
+        assert.lengthOf(before, 0)
+        assert.lengthOf(after, 1)
+        assert.property(after[0], "access_token")
+      }),
+    )
+
+    it.effect("is not for one that wants them bound to a key, or is gone by then", () =>
+      Effect.gen(function* () {
+        const shop = yield* visitor
+        const bound = yield* ask(shop, wanted, "bound")
+        const { auth_req_id } = yield* started(shop, wanted, "pushed")
+        yield* during("no clients", passTime(20))
+        const told = yield* toldOf(auth_req_id)
+
+        assert.include(bound.json, { error: "unauthorized_client" })
+        assert.deepStrictEqual(told, [])
+      }),
+    )
+  })
+
   describe("when storage is down", () => {
     it.effect("is not started, and cannot be answered or polled", () =>
       Effect.gen(function* () {
@@ -544,7 +722,7 @@ layer(siteWith(true))("a request answered on the person's own device", (it) => {
 
       assert.deepInclude(discovery.json, {
         backchannel_authentication_endpoint: `${Provider.issuer}/backchannel_authentication`,
-        backchannel_token_delivery_modes_supported: ["poll", "ping"],
+        backchannel_token_delivery_modes_supported: ["poll", "ping", "push"],
       })
       assert.strictEqual(answered.status, 200)
     }),
@@ -573,13 +751,20 @@ layer(Unknown)("a notice for an app that is gone", (it) => {
   )
 })
 
-layer(siteWith(false))("a provider without signed requests", (it) => {
-  it.effect("refuses one", () =>
+layer(siteWith(false))("a provider without signed requests or pushing", (it) => {
+  it.effect("refuses an app that wants either", () =>
     Effect.gen(function* () {
       const shop = yield* visitor
+      const pushed = yield* ask(shop, { client_notification_token: "tell-me" }, "pushed")
+      const discovery = yield* shop.get("/.well-known/openid-configuration")
+
       const reply = yield* ask(shop, { request: "a.b.c" })
       const plain = yield* ask(shop)
 
+      assert.include(pushed.json, { error: "unauthorized_client" })
+      assert.deepInclude(discovery.json, {
+        backchannel_token_delivery_modes_supported: ["poll", "ping"],
+      })
       assert.include(reply.json, { error: "invalid_request" })
       assert.strictEqual(plain.status, 200)
     }),

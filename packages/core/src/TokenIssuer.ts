@@ -1,5 +1,6 @@
 import { Array, Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { AccessTokenFormats } from "./AccessTokenFormats.ts"
+import type { ClaimSet } from "./Claims.ts"
 import type { Client } from "./Client.ts"
 import { isBoundAsAsked } from "./ClientDemands.ts"
 import { tokenLifetimes } from "./ClientLifetimes.ts"
@@ -47,10 +48,17 @@ type Issue = {
   readonly plan: TokenPlan
   readonly refreshToken?: "Kept" | "New"
   readonly until?: DateTime.Utc
+  readonly pushedWith?: ClaimSet
 }
 
 const includes = (scopes: ReadonlyArray<Scope>, name: string): boolean =>
   scopes.some((scope) => scope === name)
+
+const pushedClaims = ({ pushedWith }: Issue, refreshToken: RefreshToken | undefined) => {
+  if (pushedWith === undefined) return {}
+
+  return { claims: pushedWith, ...(refreshToken === undefined ? {} : { refreshToken }) }
+}
 
 const boundElsewhere = new InvalidGrant({ description: "the grant is bound to another key" })
 
@@ -128,6 +136,19 @@ export class TokenIssuer extends Context.Service<
         })
       })
 
+      const refreshFor = Effect.fnUntraced(function* (options: Issue) {
+        const { client, grant, plan: planned } = options
+        const isKept = options.refreshToken === "Kept"
+        if (isKept || !includes(grant.scopes, "offline_access")) return {}
+
+        const token = yield* grants.issueRefreshToken(grant, {
+          lifetime: tokenLifetimes(client, lifetimes).refreshToken,
+          bound: client.authentication._tag === "Public" ? planned.access.bound : {},
+        })
+
+        return { refresh_token: token }
+      })
+
       const issue = Effect.fn("TokenIssuer.issue")(function* (options: Issue) {
         const { client, grant, plan: planned } = options
         const own = tokenLifetimes(client, lifetimes)
@@ -139,18 +160,17 @@ export class TokenIssuer extends Context.Service<
           expires_in: Duration.toSeconds(own.accessToken),
           scope: planned.access.scopes,
         }
-        const identified: TokenResponse = includes(planned.scopes, "openid")
-          ? { ...response, id_token: yield* idTokens.sign({ client, grant, accessToken }) }
-          : response
-        const isKept = options.refreshToken === "Kept"
-        if (isKept || !includes(grant.scopes, "offline_access")) return identified
+        const refreshed = yield* refreshFor(options)
+        if (!includes(planned.scopes, "openid")) return { ...response, ...refreshed }
 
-        const refreshToken = yield* grants.issueRefreshToken(grant, {
-          lifetime: own.refreshToken,
-          bound: client.authentication._tag === "Public" ? planned.access.bound : {},
+        const idToken = yield* idTokens.sign({
+          client,
+          grant,
+          accessToken,
+          ...pushedClaims(options, refreshed.refresh_token),
         })
 
-        return { ...identified, refresh_token: refreshToken }
+        return { ...response, ...refreshed, id_token: idToken }
       })
 
       return TokenIssuer.of({ plan, issueAccess, issue })

@@ -27,7 +27,10 @@ type Entry<A> = {
 type Claimed<A> = { readonly won: boolean; readonly entry: Entry<A> }
 
 export type Outbox<A> = {
-  readonly add: (payloads: ReadonlyArray<A>) => Effect.Effect<void, OutboxUnavailable>
+  readonly add: (
+    payloads: ReadonlyArray<A>,
+    dueAt?: DateTime.Utc,
+  ) => Effect.Effect<void, OutboxUnavailable>
   readonly drain: Effect.Effect<void, OutboxUnavailable>
   readonly start: Effect.Effect<void, never, Scope.Scope>
 }
@@ -65,20 +68,22 @@ export const make = Effect.fnUntraced(function* <A, E>(options: {
   )
   const woken = yield* Queue.sliding<void>(1)
 
-  const insert = Effect.fnUntraced(function* (payload: A) {
-    const now = yield* DateTime.now
+  const insert = Effect.fnUntraced(function* (payload: A, dueAt: DateTime.Utc) {
     const id = yield* secrets.mintId((text) => text)
 
     yield* table.insert(
       id,
-      { id, attempts: 0, dueAt: now, payload },
-      { tags: [PENDING], expiresAt: DateTime.addDuration(now, RETAINED) },
+      { id, attempts: 0, dueAt, payload },
+      { tags: [PENDING], expiresAt: DateTime.addDuration(dueAt, RETAINED) },
     )
   })
 
   const add = Effect.fn("Outbox.add")(
-    function* (payloads: ReadonlyArray<A>) {
-      yield* Effect.forEach(payloads, insert, { discard: true })
+    function* (payloads: ReadonlyArray<A>, dueAt?: DateTime.Utc) {
+      const now = yield* DateTime.now
+      yield* Effect.forEach(payloads, (payload) => insert(payload, dueAt ?? now), {
+        discard: true,
+      })
       yield* Queue.offer(woken, undefined)
     },
     Effect.mapError((cause) => new OutboxUnavailable({ cause })),

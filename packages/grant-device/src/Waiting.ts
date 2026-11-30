@@ -4,7 +4,7 @@ import { AccountId, ClientId, GrantId, Scope, SecretHash } from "@effect-oidc/co
 import { Extensions } from "@effect-oidc/core/RequestExtensions"
 import * as Rule from "@effect-oidc/core/Rule"
 import * as Table from "@effect-oidc/core/Table"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { DateTime, Duration, Effect, Option, Schema } from "effect"
 import * as DeviceLifecycle from "./DeviceLifecycle.ts"
 import type { Outcome } from "./Polling.ts"
 
@@ -14,7 +14,13 @@ export const Waiting = Schema.Struct({
   scopes: Schema.Array(Scope),
   extensions: Extensions.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   account: Schema.optionalKey(AccountId),
-  notice: Schema.optionalKey(Schema.Struct({ id: Schema.String, token: Schema.String })),
+  notice: Schema.optionalKey(
+    Schema.Struct({
+      id: Schema.String,
+      token: Schema.String,
+      mode: Schema.Literals(["ping", "push"]),
+    }),
+  ),
   expiresAt: Schema.DateTimeUtc,
   interval: Schema.Int,
   nextPollAt: Schema.Int,
@@ -25,6 +31,8 @@ export const Waiting = Schema.Struct({
 export type Waiting = typeof Waiting.Type
 
 export const INTERVAL_SECONDS = 5
+
+const REMEMBERED = Duration.minutes(5)
 
 export const unanswered = {
   interval: INTERVAL_SECONDS,
@@ -67,6 +75,12 @@ export const make = Effect.fnUntraced(function* (name: string) {
     const now = yield* DateTime.now
 
     return Option.filter(found, isOpenAt(now))
+  })
+
+  const isUnanswered = Effect.fnUntraced(function* (key: string) {
+    const found = yield* table.find(key)
+
+    return Option.exists(found, ({ denied, grant }) => grant === undefined && !denied)
   })
 
   const approved = Effect.fnUntraced(function* (key: string, client: ClientId) {
@@ -141,8 +155,11 @@ export const make = Effect.fnUntraced(function* (name: string) {
 
   return {
     insert: (waiting: Waiting) =>
-      table.insert(waiting.key, waiting, { expiresAt: waiting.expiresAt }),
+      table.insert(waiting.key, waiting, {
+        expiresAt: DateTime.addDuration(waiting.expiresAt, REMEMBERED),
+      }),
     open,
+    isUnanswered,
     approved,
     poll,
     approve,

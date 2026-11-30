@@ -1,5 +1,6 @@
 import { allowsGrant, type Client } from "@effect-oidc/core/Client"
 import { ClientAuthentication } from "@effect-oidc/core/ClientAuthentication"
+import { isBoundAsAsked } from "@effect-oidc/core/ClientDemands"
 import * as Endpoint from "@effect-oidc/core/Endpoint"
 import { IdTokens } from "@effect-oidc/core/IdTokens"
 import type { Scope } from "@effect-oidc/core/Ids"
@@ -22,8 +23,11 @@ import * as Polling from "@effect-oidc/grant-device/Polling"
 import { INTERVAL_SECONDS } from "@effect-oidc/grant-device/Waiting"
 import { Duration, Effect, Layer, Option, Predicate, Schema } from "effect"
 import { Approvers, type Hint } from "./Approvers.ts"
-import { AuthReqId, Backchannel, GRANT_TYPE } from "./Backchannel.ts"
-import { Pings, addressOf } from "./Pings.ts"
+import { AuthReqId, Backchannel, GRANT_TYPE, type Notice } from "./Backchannel.ts"
+import { modeOf } from "./Delivery.ts"
+import { Pings } from "./Pings.ts"
+import { Pushes } from "./Pushes.ts"
+import { Requests } from "./Requests.ts"
 
 const PATH = "/backchannel_authentication"
 
@@ -65,152 +69,173 @@ const messageIn = Effect.fnUntraced(function* (parameters: Parameters.Parameters
   return yield* new InvalidBindingMessage({ description: "it cannot be shown as it is" })
 })
 
-const noticeTokenFor = Effect.fnUntraced(function* (client: Client, token: string | undefined) {
-  if (Option.isNone(addressOf(client))) return
+const noticeFor = Effect.fnUntraced(function* (client: Client, token: string | undefined) {
+  const mode = modeOf(client)
+  if (mode === "poll") return
   if (token === undefined)
     return yield* new InvalidRequest({ description: "client_notification_token is required" })
 
-  return token
+  const notice: Notice = { mode, token }
+
+  return notice
 })
 
-const Endpoints = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const { issuer } = yield* ProviderConfig
-    const approvers = yield* Approvers
-    const authentication = yield* ClientAuthentication
-    const backchannel = yield* Backchannel
-    const extensions = yield* RequestExtensions
-    const grantTypes = yield* GrantTypes
-    const idTokens = yield* IdTokens
-    const known = yield* Scopes
-    const redeem = yield* Polling.makeExchange
-    const resolution = yield* RequestResolution
+const mayAsk = (client: Client): boolean =>
+  client.authentication._tag === "Confidential" && allowsGrant(client, GRANT_TYPE)
 
-    const resolved = Effect.fnUntraced(function* (client: Client, given: Parameters.Parameters) {
-      const opening = yield* resolution.find(REQUEST_OBJECT)
-      if (Option.isSome(opening)) return yield* opening.value(client, given, given)
-      if (given["request"] === undefined) return given
+const mayBeTold = (client: Client, push: boolean): boolean =>
+  modeOf(client) !== "push" || (push && isBoundAsAsked(client, {}))
 
-      return yield* new InvalidRequest({ description: "request objects are not supported" })
-    })
+export type Options = { readonly push?: boolean }
 
-    const scopesFor = Effect.fnUntraced(function* (client: Client, asked: string) {
-      const names = words(asked)
-      const scopeNames = yield* known.names
-      const scopes = client.scopes
-        .filter((scope) => names.includes(scope) && scopeNames.includes(scope))
-        .filter((scope) => isKept(client, scope))
-      if (!scopes.some((scope) => scope === "openid"))
-        return yield* new InvalidScope({ description: "the openid scope is required" })
+const endpoints = ({ push = false }: Options) =>
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const { issuer } = yield* ProviderConfig
+      const approvers = yield* Approvers
+      const authentication = yield* ClientAuthentication
+      const backchannel = yield* Backchannel
+      const extensions = yield* RequestExtensions
+      const grantTypes = yield* GrantTypes
+      const idTokens = yield* IdTokens
+      const known = yield* Scopes
+      const redeem = yield* Polling.makeExchange
+      const resolution = yield* RequestResolution
 
-      return scopes
-    })
+      const resolved = Effect.fnUntraced(function* (client: Client, given: Parameters.Parameters) {
+        const opening = yield* resolution.find(REQUEST_OBJECT)
+        if (Option.isSome(opening)) return yield* opening.value(client, given, given)
+        if (given["request"] === undefined) return given
 
-    const subjectIn = Effect.fnUntraced(function* (client: Client, token: string) {
-      const verified = yield* idTokens.verifyHint(token)
-      if (verified.client !== client.id)
-        return yield* new InvalidRequest({ description: "the ID token is another client's" })
-
-      const hint: Hint = { _tag: "Subject", subject: verified.subject }
-
-      return hint
-    })
-
-    const hintIn = Effect.fnUntraced(function* (client: Client, parameters: Parameters.Parameters) {
-      const given = hintNames.filter((name) => parameters[name] !== undefined)
-      if (given.length !== 1)
-        return yield* new InvalidRequest({ description: "one hint is required" })
-
-      const { id_token_hint, login_hint } = parameters
-      if (id_token_hint !== undefined) return yield* subjectIn(client, id_token_hint)
-      if (login_hint === undefined)
-        return yield* new InvalidRequest({ description: "login_hint_token is not supported" })
-
-      const hint: Hint = { _tag: "Login", text: login_hint }
-
-      return hint
-    })
-
-    const personFor = Effect.fnUntraced(function* (
-      client: Client,
-      parameters: Parameters.Parameters,
-    ) {
-      const hint = yield* hintIn(client, parameters)
-      const found = yield* approvers.find(hint, client)
-      if (Option.isNone(found))
-        return yield* new UnknownUserId({ description: "nobody here is meant by the hint" })
-
-      return found.value
-    })
-
-    const begin = Effect.fn("CibaGrant.begin")(function* (call: Endpoint.Call) {
-      const presented = yield* presentedBy(call)
-      const client = yield* authentication.authenticate(presented)
-      if (client.authentication._tag === "Public" || !allowsGrant(client, GRANT_TYPE))
-        return yield* new UnauthorizedClient({ description: "the client may not ask this way" })
-
-      const parameters = yield* resolved(client, presented.parameters)
-      const request = yield* decodeStart(parameters)
-      const scopes = yield* scopesFor(client, request.scope)
-      const message = yield* messageIn(parameters)
-      const noticeToken = yield* noticeTokenFor(client, request.client_notification_token)
-      const read = yield* extensions.read({ client, parameters, scopes })
-      const account = yield* personFor(client, parameters)
-      const seconds = Math.min(request.requested_expiry ?? LONGEST_SECONDS, LONGEST_SECONDS)
-      const id = yield* backchannel.start(client, {
-        account,
-        scopes,
-        extensions: { ...read, ...(message === undefined ? {} : { [MESSAGE]: message }) },
-        message,
-        noticeToken,
-        lifetime: Duration.seconds(seconds),
+        return yield* new InvalidRequest({ description: "request objects are not supported" })
       })
 
-      return Endpoint.document({
-        auth_req_id: id,
-        expires_in: seconds,
-        interval: INTERVAL_SECONDS,
+      const scopesFor = Effect.fnUntraced(function* (client: Client, asked: string) {
+        const names = words(asked)
+        const scopeNames = yield* known.names
+        const scopes = client.scopes
+          .filter((scope) => names.includes(scope) && scopeNames.includes(scope))
+          .filter((scope) => isKept(client, scope))
+        if (!scopes.some((scope) => scope === "openid"))
+          return yield* new InvalidScope({ description: "the openid scope is required" })
+
+        return scopes
       })
-    }, orServerError)
 
-    const exchange: GrantType = Effect.fn("CibaGrant.exchange")(function* ({
-      client,
-      parameters,
-      presented,
-    }) {
-      const { auth_req_id } = yield* decodePoll(parameters)
-      const id = yield* Effect.mapError(decodeId(auth_req_id), () => Polling.invalidGrant)
-      const seen = yield* backchannel.approved(id, client.id)
-      const poll = backchannel.poll(id, client.id, seen).pipe(orServerError)
+      const subjectIn = Effect.fnUntraced(function* (client: Client, token: string) {
+        const verified = yield* idTokens.verifyHint(token)
+        if (verified.client !== client.id)
+          return yield* new InvalidRequest({ description: "the ID token is another client's" })
 
-      return yield* redeem({ client, presented, seen, poll })
-    }, orServerError)
+        const hint: Hint = { _tag: "Subject", subject: verified.subject }
 
-    yield* grantTypes.add(GRANT_TYPE, exchange)
-    yield* extensions.add({
-      name: MESSAGE,
-      asksEveryTime: true,
-      describe: (value) => (Predicate.isString(value) ? [`Message: ${value}`] : []),
-      read: () => Effect.succeedNone,
-    })
-    yield* Endpoint.install(
-      {
-        name: "backchannel_authentication",
-        path: PATH,
-        methods: ["POST"],
-        handle: (call) =>
-          Effect.catch(begin(call), (error) => Effect.succeed(Endpoint.failed("Basic")(error))),
-      },
-      Effect.succeed({
-        backchannel_authentication_endpoint: `${issuer}${PATH}`,
-        backchannel_token_delivery_modes_supported: ["poll", "ping"],
-        backchannel_user_code_parameter_supported: false,
-      }),
-    )
-  }),
-)
+        return hint
+      })
 
-export const layer = Layer.mergeAll(Endpoints, Pings.layerWorker).pipe(
-  Layer.provideMerge(Backchannel.layer),
-  Layer.provide(Pings.layer),
-)
+      const hintIn = Effect.fnUntraced(function* (
+        client: Client,
+        parameters: Parameters.Parameters,
+      ) {
+        const given = hintNames.filter((name) => parameters[name] !== undefined)
+        if (given.length !== 1)
+          return yield* new InvalidRequest({ description: "one hint is required" })
+
+        const { id_token_hint, login_hint } = parameters
+        if (id_token_hint !== undefined) return yield* subjectIn(client, id_token_hint)
+        if (login_hint === undefined)
+          return yield* new InvalidRequest({ description: "login_hint_token is not supported" })
+
+        const hint: Hint = { _tag: "Login", text: login_hint }
+
+        return hint
+      })
+
+      const personFor = Effect.fnUntraced(function* (
+        client: Client,
+        parameters: Parameters.Parameters,
+      ) {
+        const hint = yield* hintIn(client, parameters)
+        const found = yield* approvers.find(hint, client)
+        if (Option.isNone(found))
+          return yield* new UnknownUserId({ description: "nobody here is meant by the hint" })
+
+        return found.value
+      })
+
+      const begin = Effect.fn("CibaGrant.begin")(function* (call: Endpoint.Call) {
+        const presented = yield* presentedBy(call)
+        const client = yield* authentication.authenticate(presented)
+        if (!mayAsk(client) || !mayBeTold(client, push))
+          return yield* new UnauthorizedClient({ description: "the client may not ask this way" })
+
+        const parameters = yield* resolved(client, presented.parameters)
+        const request = yield* decodeStart(parameters)
+        const scopes = yield* scopesFor(client, request.scope)
+        const message = yield* messageIn(parameters)
+        const notice = yield* noticeFor(client, request.client_notification_token)
+        const read = yield* extensions.read({ client, parameters, scopes })
+        const account = yield* personFor(client, parameters)
+        const seconds = Math.min(request.requested_expiry ?? LONGEST_SECONDS, LONGEST_SECONDS)
+        const id = yield* backchannel.start(client, {
+          account,
+          scopes,
+          extensions: { ...read, ...(message === undefined ? {} : { [MESSAGE]: message }) },
+          message,
+          notice,
+          lifetime: Duration.seconds(seconds),
+        })
+
+        return Endpoint.document({
+          auth_req_id: id,
+          expires_in: seconds,
+          interval: INTERVAL_SECONDS,
+        })
+      }, orServerError)
+
+      const exchange: GrantType = Effect.fn("CibaGrant.exchange")(function* ({
+        client,
+        parameters,
+        presented,
+      }) {
+        if (modeOf(client) === "push")
+          return yield* new UnauthorizedClient({ description: "the client's tokens are pushed" })
+
+        const { auth_req_id } = yield* decodePoll(parameters)
+        const id = yield* Effect.mapError(decodeId(auth_req_id), () => Polling.invalidGrant)
+        const seen = yield* backchannel.approved(id, client.id)
+        const poll = backchannel.poll(id, client.id, seen).pipe(orServerError)
+
+        return yield* redeem({ client, presented, seen, poll })
+      }, orServerError)
+
+      yield* grantTypes.add(GRANT_TYPE, exchange)
+      yield* extensions.add({
+        name: MESSAGE,
+        asksEveryTime: true,
+        describe: (value) => (Predicate.isString(value) ? [`Message: ${value}`] : []),
+        read: () => Effect.succeedNone,
+      })
+      yield* Endpoint.install(
+        {
+          name: "backchannel_authentication",
+          path: PATH,
+          methods: ["POST"],
+          handle: (call) =>
+            Effect.catch(begin(call), (error) => Effect.succeed(Endpoint.failed("Basic")(error))),
+        },
+        Effect.succeed({
+          backchannel_authentication_endpoint: `${issuer}${PATH}`,
+          backchannel_token_delivery_modes_supported: ["poll", "ping", ...(push ? ["push"] : [])],
+          backchannel_user_code_parameter_supported: false,
+        }),
+      )
+    }),
+  )
+
+export const layer = (options: Options = {}) =>
+  Layer.mergeAll(endpoints(options), Pings.layerWorker, Pushes.layerWorker).pipe(
+    Layer.provideMerge(Backchannel.layer),
+    Layer.provide(Pings.layer),
+    Layer.provide(Pushes.layer),
+    Layer.provide(Requests.layer),
+  )

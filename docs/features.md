@@ -5,22 +5,22 @@ discovery document, no rule. Some are also off for each client until its metadat
 
 ## For people signing in
 
-| Feature                                    | Layer                                                                   | A client's metadata                                                                     |
-| ------------------------------------------ | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Authorization codes                        | `grant-authorization-code/AuthorizationCodeGrant`                       | `authorization_code` in `grant_types`                                                   |
-| Implicit and hybrid responses              | `implicit/Implicit`, with the flows to allow                            | `response_types`                                                                        |
-| Refresh tokens                             | `grant-refresh-token/RefreshTokenGrant`                                 | `refresh_token` in `grant_types`                                                        |
-| Devices without a browser                  | `grant-device/DeviceGrant`, and `ui-default/DeviceRoutes`               | `urn:ietf:params:oauth:grant-type:device_code` in `grant_types`                         |
-| Asking a person on their own device (CIBA) | `ciba/CibaGrant` with your `Approvers`, and `ui-default/ApprovalRoutes` | `urn:openid:params:grant-type:ciba` in `grant_types`, `backchannel_token_delivery_mode` |
-| Pushed requests                            | `par/PushedRequests`                                                    | `require_pushed_authorization_requests` to accept nothing else                          |
-| Request objects                            | `request-object/RequestObject`                                          | `jwks` or `jwks_uri`, `request_uris`                                                    |
-| Only what was signed (RFC 9101)            | the same, with `outside: "Ignored"`                                     | `require_signed_request_object` to accept nothing else                                  |
-| Signed authorization responses             | `jarm/Jarm`                                                             | `authorization_signed_response_alg`                                                     |
-| A different subject for each site          | `pairwise/Pairwise`                                                     | `subject_type`, `sector_identifier_uri`                                                 |
-| Sign in again when the sign-in is old      | in core                                                                 | `default_max_age`; the stricter of it and the request's counts                          |
-| Passkeys                                   | `webauthn/Passkeys`                                                     |                                                                                         |
-| One-time codes                             | `totp/Totp`, plain functions                                            |                                                                                         |
-| Sign-in and consent pages                  | `ui-default`, with a `Theme`, or your own                               | `logo_uri`, `logo_dark_uri`, `policy_uri`, `tos_uri`                                    |
+| Feature                                    | Layer                                                                                                | A client's metadata                                                                     |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Authorization codes                        | `grant-authorization-code/AuthorizationCodeGrant`                                                    | `authorization_code` in `grant_types`                                                   |
+| Implicit and hybrid responses              | `implicit/Implicit`, with the flows to allow                                                         | `response_types`                                                                        |
+| Refresh tokens                             | `grant-refresh-token/RefreshTokenGrant`                                                              | `refresh_token` in `grant_types`                                                        |
+| Devices without a browser                  | `grant-device/DeviceGrant`, and `ui-default/DeviceRoutes`                                            | `urn:ietf:params:oauth:grant-type:device_code` in `grant_types`                         |
+| Asking a person on their own device (CIBA) | `ciba/CibaGrant` with your `Approvers`, and `ui-default/ApprovalRoutes`; `push: true` to push tokens | `urn:openid:params:grant-type:ciba` in `grant_types`, `backchannel_token_delivery_mode` |
+| Pushed requests                            | `par/PushedRequests`                                                                                 | `require_pushed_authorization_requests` to accept nothing else                          |
+| Request objects                            | `request-object/RequestObject`                                                                       | `jwks` or `jwks_uri`, `request_uris`                                                    |
+| Only what was signed (RFC 9101)            | the same, with `outside: "Ignored"`                                                                  | `require_signed_request_object` to accept nothing else                                  |
+| Signed authorization responses             | `jarm/Jarm`                                                                                          | `authorization_signed_response_alg`                                                     |
+| A different subject for each site          | `pairwise/Pairwise`                                                                                  | `subject_type`, `sector_identifier_uri`                                                 |
+| Sign in again when the sign-in is old      | in core                                                                                              | `default_max_age`; the stricter of it and the request's counts                          |
+| Passkeys                                   | `webauthn/Passkeys`                                                                                  |                                                                                         |
+| One-time codes                             | `totp/Totp`, plain functions                                                                         |                                                                                         |
+| Sign-in and consent pages                  | `ui-default`, with a `Theme`, or your own                                                            | `logo_uri`, `logo_dark_uri`, `policy_uri`, `tos_uri`                                    |
 
 ## For apps
 

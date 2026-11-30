@@ -27,6 +27,8 @@ import * as Waiting from "@effect-oidc/grant-device/Waiting"
 import { Context, DateTime, Effect, Layer, Option, Schema, type Duration } from "effect"
 import { Approvers } from "./Approvers.ts"
 import { Pings } from "./Pings.ts"
+import { Pushes } from "./Pushes.ts"
+import { Requests } from "./Requests.ts"
 
 export const GRANT_TYPE = "urn:openid:params:grant-type:ciba"
 
@@ -67,12 +69,14 @@ export type Wanted = {
   readonly scopes: ReadonlyArray<Scope>
   readonly extensions: Extensions
   readonly message: string | undefined
-  readonly noticeToken: string | undefined
+  readonly notice: Notice | undefined
   readonly lifetime: Duration.Duration
 }
 
-const noticeFor = (id: AuthReqId, token: string | undefined) =>
-  token === undefined ? {} : { notice: { id, token } }
+export type Notice = { readonly mode: "ping" | "push"; readonly token: string }
+
+const noticeFor = (id: AuthReqId, notice: Notice | undefined) =>
+  notice === undefined ? {} : { notice: { id, ...notice } }
 
 const gone = new ApprovalGone()
 
@@ -114,10 +118,11 @@ export class Backchannel extends Context.Service<
       const clients = yield* ClientRegistry
       const continuations = yield* Continuations
       const pings = yield* Pings
+      const pushes = yield* Pushes
+      const requests = yield* Requests
       const secrets = yield* Secrets
       const sessions = yield* Sessions
       const subjects = yield* Subjects
-      const requests = yield* Waiting.make("ciba-requests")
       const named = yield* Table.makeSecret("ciba-approvals", Named)
       const approveUri = `${issuer}${APPROVE_PATH}`
 
@@ -135,9 +140,15 @@ export class Backchannel extends Context.Service<
           scopes,
           extensions,
           expiresAt,
-          ...noticeFor(id, wanted.noticeToken),
+          ...noticeFor(id, wanted.notice),
           ...Waiting.unanswered,
         })
+        if (wanted.notice?.mode === "push")
+          yield* pushes.add(
+            [{ client: client.id, id, token: wanted.notice.token, event: "RanOut" }],
+            expiresAt,
+          )
+
         yield* named.insert(approval, { request: key, expiresAt }, { expiresAt })
         yield* approvers.ask({ account, client, message, url: `${approveUri}/${approval}` })
 
@@ -225,7 +236,12 @@ export class Backchannel extends Context.Service<
       }, settle)
 
       const tell = Effect.fnUntraced(function* ({ client, notice }: Waiting.Waiting) {
-        if (notice !== undefined) yield* pings.add([{ client, ...notice }])
+        if (notice === undefined) return
+
+        const { id, mode, token } = notice
+        yield* mode === "ping"
+          ? pings.add([{ client, id, token }])
+          : pushes.add([{ client, id, token, event: "Answered" }])
       })
 
       const told = (answered: Option.Option<Waiting.Waiting>) =>

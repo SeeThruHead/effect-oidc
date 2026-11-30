@@ -1,5 +1,5 @@
 import { Schema, Array, Option } from "effect"
-import * as Ber from "./Ber.ts"
+import * as Ber from "@effect-oidc/ber/Ber"
 
 const tags = {
   and: 0xa0,

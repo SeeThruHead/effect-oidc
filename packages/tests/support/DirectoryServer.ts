@@ -1,4 +1,4 @@
-import * as Ber from "@effect-oidc/ldap/Ber"
+import * as Ber from "@effect-oidc/ber/Ber"
 import { Array, Context, Effect, Layer, Option, Queue, Ref } from "effect"
 import { Socket } from "effect/socket"
 

@@ -1,6 +1,6 @@
 import { Effect, Option, Predicate, Ref, Schema, type Scope } from "effect"
 import { Socket } from "effect/socket"
-import * as Ber from "./Ber.ts"
+import * as Ber from "@effect-oidc/ber/Ber"
 
 const SUCCESS = 0
 

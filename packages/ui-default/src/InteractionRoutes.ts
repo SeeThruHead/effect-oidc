@@ -1,7 +1,7 @@
 import { InteractionId, Scope } from "@effect-oidc/core/Ids"
 import { Interactions, type Shown, type Visit } from "@effect-oidc/core/Interactions"
 import { browserOf, formOf, respond } from "@effect-oidc/http/HttpEndpoints"
-import { HttpOptions } from "@effect-oidc/http/HttpOptions"
+import { HttpOptions, type CertificateHeader } from "@effect-oidc/http/HttpOptions"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest } from "effect/http"
 import { Authenticator } from "./Authenticator.ts"
@@ -33,7 +33,7 @@ const visitOf = Effect.gen(function* () {
 
 const form = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 
-export const layerOptions = (settings: { readonly stateCookie: boolean }) =>
+export const layerOptions = (settings: { readonly stateCookie: boolean } & CertificateHeader) =>
   Layer.effect(
     HttpOptions,
     Effect.map(Pages, (pages) =>

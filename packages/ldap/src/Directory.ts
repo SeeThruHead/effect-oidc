@@ -1,6 +1,6 @@
 import { Context, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Socket } from "effect/socket"
-import * as Ber from "./Ber.ts"
+import * as Ber from "@effect-oidc/ber/Ber"
 import {
   LdapBroken,
   open,

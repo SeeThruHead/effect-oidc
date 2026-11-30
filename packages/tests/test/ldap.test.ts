@@ -1,4 +1,4 @@
-import * as Ber from "@effect-oidc/ldap/Ber"
+import * as Ber from "@effect-oidc/ber/Ber"
 import { BindPassword, Directory, type Security } from "@effect-oidc/ldap/Directory"
 import * as Filter from "@effect-oidc/ldap/Filter"
 import { assert, describe, it } from "@effect/vitest"

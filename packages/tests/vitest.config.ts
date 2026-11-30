@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config"
 
 const shipped = [
+  "ber",
   "client-assertion",
   "client-documents",
   "core",
@@ -27,6 +28,7 @@ const shipped = [
   "logout",
   "logout-backchannel",
   "logout-frontchannel",
+  "mtls",
   "resource-indicators",
   "revocation",
   "rpc",

@@ -9,11 +9,9 @@ import { BrowserToken, SessionToken } from "@effect-oidc/core/Ids"
 import { Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, type HttpServerResponse } from "effect/http"
 import * as BrowserCookies from "./BrowserCookies.ts"
-import { HttpOptions } from "./HttpOptions.ts"
+import { HttpOptions, type CertificateHeader } from "./HttpOptions.ts"
 import * as CrossOrigin from "./CrossOrigin.ts"
 import * as Replies from "./Replies.ts"
-
-const PROOF_HEADERS = ["dpop", "client-certificate"] as const
 
 const FORM = "application/x-www-form-urlencoded"
 
@@ -58,24 +56,29 @@ export const browserOf = (
   }),
 })
 
-const proofsOf = (request: HttpServerRequest.HttpServerRequest): Call["proofs"] =>
-  Object.fromEntries(
-    PROOF_HEADERS.flatMap((name) => {
-      const value = request.headers[name]
+const proofsOf = (
+  { headers }: HttpServerRequest.HttpServerRequest,
+  { certificateHeader }: CertificateHeader,
+): Call["proofs"] => {
+  const proof = headers["dpop"]
+  const certificate = certificateHeader === undefined ? undefined : headers[certificateHeader]
 
-      return value === undefined ? [] : [[name, value] as const]
-    }),
-  )
+  return {
+    ...(proof === undefined ? {} : { dpop: proof }),
+    ...(certificate === undefined ? {} : { certificate }),
+  }
+}
 
 export const callOf = Effect.fnUntraced(function* (
   request: HttpServerRequest.HttpServerRequest,
   method: Method,
+  options: CertificateHeader,
 ) {
   const { authorization } = request.headers
   const call: Call = {
     parameters: yield* parametersOf(request),
     method,
-    proofs: proofsOf(request),
+    proofs: proofsOf(request, options),
     ...browserOf(request),
     ...(authorization === undefined ? {} : { authorization }),
     ...(isJson(request) ? { body: yield* request.json } : {}),
@@ -93,7 +96,7 @@ export const respond = (
 export const handle = (endpoint: Endpoint, method: Method, options: HttpOptions["Service"]) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest
-    const call = yield* Effect.option(callOf(request, method))
+    const call = yield* Effect.option(callOf(request, method, options))
     if (Option.isNone(call)) return Replies.unreadable
 
     const answer = yield* endpoint.handle(call.value)

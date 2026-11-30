@@ -172,6 +172,21 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/ber": {
+      "name": "@effect-oidc/ber",
+      "version": "0.0.0",
+      "dependencies": {
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/client-assertion": {
       "name": "@effect-oidc/client-assertion",
       "version": "0.0.0",
@@ -449,6 +464,7 @@
       "name": "@effect-oidc/ldap",
       "version": "0.0.0",
       "dependencies": {
+        "@effect-oidc/ber": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -514,6 +530,24 @@
       "dependencies": {
         "@effect-oidc/core": "workspace:*",
         "@effect-oidc/logout": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
+    "packages/mtls": {
+      "name": "@effect-oidc/mtls",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/ber": "workspace:*",
+        "@effect-oidc/client-documents": "workspace:*",
+        "@effect-oidc/core": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -748,6 +782,7 @@
     "packages/tests": {
       "name": "@effect-oidc/tests",
       "dependencies": {
+        "@effect-oidc/ber": "workspace:*",
         "@effect-oidc/client-assertion": "workspace:*",
         "@effect-oidc/client-documents": "workspace:*",
         "@effect-oidc/core": "workspace:*",
@@ -769,6 +804,7 @@
         "@effect-oidc/logout": "workspace:*",
         "@effect-oidc/logout-backchannel": "workspace:*",
         "@effect-oidc/logout-frontchannel": "workspace:*",
+        "@effect-oidc/mtls": "workspace:*",
         "@effect-oidc/pairwise": "workspace:*",
         "@effect-oidc/par": "workspace:*",
         "@effect-oidc/rar": "workspace:*",
@@ -870,6 +906,8 @@
 
     "@babel/types": ["@babel/types@7.29.15", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.15", "@babel/helper-validator-identifier": "^7.29.7" } }, "sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ=="],
 
+    "@effect-oidc/ber": ["@effect-oidc/ber@workspace:packages/ber"],
+
     "@effect-oidc/client-assertion": ["@effect-oidc/client-assertion@workspace:packages/client-assertion"],
 
     "@effect-oidc/client-documents": ["@effect-oidc/client-documents@workspace:packages/client-documents"],
@@ -919,6 +957,8 @@
     "@effect-oidc/logout-backchannel": ["@effect-oidc/logout-backchannel@workspace:packages/logout-backchannel"],
 
     "@effect-oidc/logout-frontchannel": ["@effect-oidc/logout-frontchannel@workspace:packages/logout-frontchannel"],
+
+    "@effect-oidc/mtls": ["@effect-oidc/mtls@workspace:packages/mtls"],
 
     "@effect-oidc/pairwise": ["@effect-oidc/pairwise@workspace:packages/pairwise"],
 

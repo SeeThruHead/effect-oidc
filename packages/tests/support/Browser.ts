@@ -138,7 +138,7 @@ export class Site extends Context.Service<Site, { readonly visitor: Effect.Effec
       }),
     )
 
-  static readonly layerWith = (settings: { readonly stateCookie: boolean }) =>
+  static readonly layerWith = (settings: Parameters<typeof InteractionRoutes.layerOptions>[0]) =>
     Layer.unwrap(
       Effect.map(Effect.context<AllFeatures | Pages>(), (context) =>
         Site.serving(

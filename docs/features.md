@@ -23,20 +23,21 @@ discovery document, no rule. Some are also off for each client until its metadat
 
 ## For apps
 
-| Feature                                 | Layer                                                     | A client's metadata                                           |
-| --------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
-| Tokens for the app itself               | `grant-client-credentials/ClientCredentialsGrant`         | `client_credentials` in `grant_types`, and scopes of its own  |
-| A signed assertion instead of a secret  | `client-assertion/ClientAssertion`                        | `private_key_jwt`, `jwks` or `jwks_uri`                       |
-| A token of the app's own platform       | `federated-credentials/FederatedCredentials`              | `federated_identities`                                        |
-| Apps that register themselves           | `registration/RegistrationEndpoint`                       |                                                               |
-| Shorter tokens                          | in core                                                   | `access_token_lifetime`, `refresh_token_lifetime`, in seconds |
-| Is this token good?                     | `introspection/IntrospectionEndpoint`                     |                                                               |
-| A token for one API                     | `resource-indicators/ResourceIndicators` with `Resources` | the API's scopes in `scopes`                                  |
-| Access tokens an API can read itself    | `jwt-access-token/JwtAccessToken`                         | `access_token_format` of `jwt`                                |
-| Tokens bound to the app's key           | `dpop/Dpop`                                               | `dpop_bound_access_tokens` to accept nothing else             |
-| Asking for one exact thing, every time  | `rar/RichRequests`, with its types                        | `authorization_details_types`                                 |
-| Give a token up                         | `revocation/RevocationEndpoint`                           |                                                               |
-| Keys and documents fetched for a client | `client-documents`, which refuses private addresses       |                                                               |
+| Feature                                      | Layer                                                     | A client's metadata                                                                              |
+| -------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Tokens for the app itself                    | `grant-client-credentials/ClientCredentialsGrant`         | `client_credentials` in `grant_types`, and scopes of its own                                     |
+| A signed assertion instead of a secret       | `client-assertion/ClientAssertion`                        | `private_key_jwt`, `jwks` or `jwks_uri`                                                          |
+| A token of the app's own platform            | `federated-credentials/FederatedCredentials`              | `federated_identities`                                                                           |
+| Apps that register themselves                | `registration/RegistrationEndpoint`                       |                                                                                                  |
+| Shorter tokens                               | in core                                                   | `access_token_lifetime`, `refresh_token_lifetime`, in seconds                                    |
+| Is this token good?                          | `introspection/IntrospectionEndpoint`                     |                                                                                                  |
+| A token for one API                          | `resource-indicators/ResourceIndicators` with `Resources` | the API's scopes in `scopes`                                                                     |
+| Access tokens an API can read itself         | `jwt-access-token/JwtAccessToken`                         | `access_token_format` of `jwt`                                                                   |
+| Tokens bound to the app's key                | `dpop/Dpop`                                               | `dpop_bound_access_tokens` to accept nothing else                                                |
+| A client certificate, and tokens bound to it | `mtls/Mtls`, with the header your proxy sets              | `tls_client_auth` or `self_signed_tls_client_auth`, `tls_client_certificate_bound_access_tokens` |
+| Asking for one exact thing, every time       | `rar/RichRequests`, with its types                        | `authorization_details_types`                                                                    |
+| Give a token up                              | `revocation/RevocationEndpoint`                           |                                                                                                  |
+| Keys and documents fetched for a client      | `client-documents`, which refuses private addresses       |                                                                                                  |
 
 ## Signing out
 
@@ -60,6 +61,12 @@ discovery document, no rule. Some are also off for each client until its metadat
 | A directory                              | `ldap`          |
 | Sending people and groups to an app      | `scim`          |
 | Where an address is, from an MMDB file   | `ip-location`   |
+| Reading and writing BER                  | `ber`           |
+
+For client certificates the proxy in front must set its own header on every request, replacing whatever the caller sent,
+and `certificateHeader` in the HTTP options must name it. With `trust: "VerifiedByProxy"` the proxy checks certificates
+against your authority and an app is known by a name in its certificate. With `"AnyCertificate"` the proxy only passes
+them on and an app is known by the certificate itself. One provider offers one of the two.
 
 ## Adding your own
 

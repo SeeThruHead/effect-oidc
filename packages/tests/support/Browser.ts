@@ -3,10 +3,12 @@ import * as HttpEndpoints from "@effect-oidc/http/HttpEndpoints"
 import * as SessionManagement from "@effect-oidc/session-management/SessionManagement"
 import { Authenticator, AuthenticatorError } from "@effect-oidc/ui-default/Authenticator"
 import * as InteractionRoutes from "@effect-oidc/ui-default/InteractionRoutes"
+import * as OidcApi from "@effect-oidc/http-api/OidcApi"
 import * as LogoutRoutes from "@effect-oidc/ui-default/LogoutRoutes"
 import { Pages } from "@effect-oidc/ui-default/Pages"
 import { Array, Context, Effect, Layer, Option, Record, Redacted, Ref, Schema } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpApiBuilder } from "effect/http-api"
 import * as Provider from "./Provider.ts"
 
 export type Reply = {
@@ -155,6 +157,25 @@ export class Site extends Context.Service<Site, { readonly visitor: Effect.Effec
     ).pipe(Layer.provide(Pages.layer))
 
   static readonly layer = Site.layerWith({ stateCookie: true })
+
+  static readonly layerHttpApi = Layer.unwrap(
+    Effect.map(Effect.context<AllFeatures | Pages>(), (context) =>
+      Site.serving(
+        Layer.mergeAll(
+          HttpApiBuilder.layer(OidcApi.OidcApi, { openapiPath: "/openapi.json" }).pipe(
+            Layer.provide(OidcApi.layer),
+            Layer.provide(HttpServer.layerServices),
+          ),
+          HttpEndpoints.layerExcept(OidcApi.servedNames),
+          InteractionRoutes.layer,
+        ).pipe(
+          Layer.provide(InteractionRoutes.layerOptions({ stateCookie: false })),
+          Layer.provide(TestAuthenticator),
+          Layer.provide(Layer.succeedContext(context)),
+        ),
+      ),
+    ),
+  ).pipe(Layer.provide(Pages.layer))
 
   static readonly layerBare = Layer.unwrap(
     Effect.map(Effect.context<BareFeatures | Pages>(), (context) =>

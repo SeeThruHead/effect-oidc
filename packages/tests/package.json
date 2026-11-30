@@ -16,6 +16,7 @@
     "@effect-oidc/grant-authorization-code": "workspace:*",
     "@effect-oidc/grant-refresh-token": "workspace:*",
     "@effect-oidc/http": "workspace:*",
+    "@effect-oidc/http-api": "workspace:*",
     "@effect-oidc/implicit": "workspace:*",
     "@effect-oidc/introspection": "workspace:*",
     "@effect-oidc/keys-rotating": "workspace:*",

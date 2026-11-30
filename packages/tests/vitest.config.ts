@@ -7,6 +7,7 @@ const shipped = [
   "grant-authorization-code",
   "grant-refresh-token",
   "http",
+  "http-api",
   "keys-rotating",
   "pairwise",
   "registration",

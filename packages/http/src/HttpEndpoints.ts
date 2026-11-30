@@ -100,17 +100,21 @@ export const handle = (endpoint: Endpoint, method: Method, options: HttpOptions[
     return respond(answer, options)
   }).pipe(Effect.withSpan(`Endpoint.${endpoint.name}`))
 
-export const layer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const router = yield* HttpRouter.HttpRouter
-    const endpoints = yield* Endpoints
-    const options = yield* HttpOptions
-    const installed = yield* endpoints.all
+export const layerExcept = (names: ReadonlyArray<string>) =>
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const router = yield* HttpRouter.HttpRouter
+      const endpoints = yield* Endpoints
+      const options = yield* HttpOptions
+      const all = yield* endpoints.all
+      const installed = all.filter(({ name }) => !names.includes(name))
 
-    yield* Effect.forEach(installed, (endpoint) =>
-      Effect.forEach(endpoint.methods, (method) =>
-        router.add(method, Replies.pathOf(endpoint.path), handle(endpoint, method, options)),
-      ),
-    )
-  }),
-)
+      yield* Effect.forEach(installed, (endpoint) =>
+        Effect.forEach(endpoint.methods, (method) =>
+          router.add(method, Replies.pathOf(endpoint.path), handle(endpoint, method, options)),
+        ),
+      )
+    }),
+  )
+
+export const layer = layerExcept([])

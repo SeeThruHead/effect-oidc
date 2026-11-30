@@ -142,6 +142,23 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/http-api": {
+      "name": "@effect-oidc/http-api",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "@effect-oidc/http": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/implicit": {
       "name": "@effect-oidc/implicit",
       "version": "0.0.0",
@@ -404,6 +421,7 @@
         "@effect-oidc/grant-authorization-code": "workspace:*",
         "@effect-oidc/grant-refresh-token": "workspace:*",
         "@effect-oidc/http": "workspace:*",
+        "@effect-oidc/http-api": "workspace:*",
         "@effect-oidc/implicit": "workspace:*",
         "@effect-oidc/introspection": "workspace:*",
         "@effect-oidc/keys-rotating": "workspace:*",
@@ -483,6 +501,8 @@
     "@effect-oidc/grant-refresh-token": ["@effect-oidc/grant-refresh-token@workspace:packages/grant-refresh-token"],
 
     "@effect-oidc/http": ["@effect-oidc/http@workspace:packages/http"],
+
+    "@effect-oidc/http-api": ["@effect-oidc/http-api@workspace:packages/http-api"],
 
     "@effect-oidc/implicit": ["@effect-oidc/implicit@workspace:packages/implicit"],
 

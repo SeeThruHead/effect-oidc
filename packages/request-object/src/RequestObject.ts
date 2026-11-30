@@ -3,7 +3,7 @@ import * as ClientJwt from "@effect-oidc/client-documents/ClientJwt"
 import type { Client } from "@effect-oidc/core/Client"
 import * as Endpoint from "@effect-oidc/core/Endpoint"
 import { InvalidRequestObject, InvalidRequestUri } from "@effect-oidc/core/OAuthError"
-import { Parameters } from "@effect-oidc/core/Parameters"
+import { Parameters, isRepeatable, joined } from "@effect-oidc/core/Parameters"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
 import { PUSHED, RequestResolution, type ResolutionStep } from "@effect-oidc/core/RequestResolution"
 import { WebUrl } from "@effect-oidc/core/Uris"
@@ -79,8 +79,14 @@ const standsAlone = (client: Client, type: string | undefined, registered: Regis
   return agrees(type, TYPE) || type === "JWT"
 }
 
-const asText = (value: Schema.Json) =>
-  Predicate.isString(value) ? Effect.succeed(value) : encodeJson(value)
+const isTexts = Schema.is(Schema.Array(Schema.String))
+
+const asText = (name: string, value: Schema.Json) => {
+  if (Predicate.isString(value)) return Effect.succeed(value)
+  if (isRepeatable(name) && isTexts(value)) return Effect.succeed(joined(value))
+
+  return encodeJson(value)
+}
 
 type Outside = "Ignored" | "Kept"
 
@@ -131,7 +137,7 @@ export const layer = ({ outside = "Kept", required = false }: Options = {}) =>
           const values = yield* Effect.forEach(
             Record.toEntries(carried),
             Effect.fnUntraced(function* ([name, value]) {
-              return [name, yield* asText(value)] as const
+              return [name, yield* asText(name, value)] as const
             }),
           )
 

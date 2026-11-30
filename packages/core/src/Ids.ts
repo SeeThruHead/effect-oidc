@@ -29,7 +29,10 @@ export type SessionId = typeof SessionId.Type
 export const AuthorizationCode = secret.pipe(Schema.brand("AuthorizationCode"))
 export type AuthorizationCode = typeof AuthorizationCode.Type
 
-export const AccessToken = secret.pipe(Schema.brand("AccessToken"))
+export const AccessToken = Schema.String.check(
+  Schema.isPattern(/^(?:[A-Za-z0-9_-]{43}|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2})$/),
+  Schema.isMaxLength(8192),
+).pipe(Schema.brand("AccessToken"))
 export type AccessToken = typeof AccessToken.Type
 
 export const RefreshToken = secret.pipe(Schema.brand("RefreshToken"))

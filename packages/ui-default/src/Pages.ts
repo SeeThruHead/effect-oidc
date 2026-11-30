@@ -22,6 +22,7 @@ export type ConsentView = {
   readonly client: Client
   readonly account: string
   readonly scopes: ReadonlyArray<Scope>
+  readonly details: ReadonlyArray<string>
   readonly action: string
   readonly cancel: string
 }
@@ -98,10 +99,15 @@ const signIn = (view: SignInView): Sheet => {
 const scopeItem = (scope: Scope): string =>
   `<li><label><input type="checkbox" name="scope" value="${escape(scope)}" checked> ${escape(scope)}</label></li>`
 
-const consent = ({ account, action, cancel, client, scopes }: ConsentView): Sheet =>
+const detailList = (details: ReadonlyArray<string>): string =>
+  details.length === 0
+    ? ""
+    : `<p>It also asks for this:</p><ul id="details">${details.map((each) => `<li>${escape(each)}</li>`).join("")}</ul>`
+
+const consent = ({ account, action, cancel, client, details, scopes }: ConsentView): Sheet =>
   sheet(
     "Allow access",
-    `${logo(client)}<h1>Allow ${escape(client.name)}?</h1><p>It asks to use this from ${escape(account)}.</p><form method="post" action="${escape(action)}"><ul>${scopes.map(scopeItem).join("")}</ul><button class="main" id="allow">Allow</button></form>${button(cancel, "Deny")}${terms(client)}`,
+    `${logo(client)}<h1>Allow ${escape(client.name)}?</h1><p>It asks to use this from ${escape(account)}.</p><form method="post" action="${escape(action)}"><ul>${scopes.map(scopeItem).join("")}</ul>${detailList(details)}<button class="main" id="allow">Allow</button></form>${button(cancel, "Deny")}${terms(client)}`,
   )
 
 const device = ({ action, code, problem }: DeviceView): Sheet =>

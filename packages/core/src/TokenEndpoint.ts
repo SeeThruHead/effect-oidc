@@ -13,29 +13,27 @@ import {
   type ExpiredToken,
   type InvalidClient,
   type InvalidGrant,
-  type InvalidScope,
-  type ServerError,
   type SlowDown,
 } from "./OAuthError.ts"
 import * as Parameters from "./Parameters.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import * as Registry from "./Registry.ts"
 import { TokenResponse } from "./TokenIssuer.ts"
+import type { TokenRuleError } from "./TokenRules.ts"
 
 export type GrantTypeError =
   | AccessDenied
   | AuthorizationPending
   | ExpiredToken
   | InvalidGrant
-  | InvalidRequest
-  | InvalidScope
-  | ServerError
   | SlowDown
+  | TokenRuleError
   | UnauthorizedClient
 
 export type GrantType = (request: {
   readonly client: Client
   readonly parameters: Parameters.Parameters
+  readonly presented: Presented
 }) => Effect.Effect<TokenResponse, GrantTypeError>
 
 export class GrantTypes extends Context.Service<GrantTypes, Registry.Registry<GrantType>>()(
@@ -85,7 +83,7 @@ export class TokenEndpoint extends Context.Service<
         if (!allowsGrant(client, name))
           return yield* new UnauthorizedClient({ description: `the client may not use ${name}` })
 
-        return yield* grantType.value({ client, parameters: presented.parameters })
+        return yield* grantType.value({ client, parameters: presented.parameters, presented })
       })
 
       yield* Endpoint.install(

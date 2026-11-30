@@ -76,6 +76,7 @@ export const layer = Layer.effectDiscard(
         client: shown.client,
         account: shown.question.account,
         scopes: shown.request.scopes,
+        details: shown.details,
         action: pathTo(visit.interaction, "/consent"),
         cancel: pathTo(visit.interaction, "/deny"),
       })

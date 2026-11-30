@@ -5,6 +5,7 @@ import * as Endpoint from "./Endpoint.ts"
 import { KeyStore } from "./KeyStore.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import { ResponseModes } from "./ResponseMode.ts"
+import { Scopes } from "./Scopes.ts"
 import { Subjects } from "./Subjects.ts"
 
 const PATH = "/.well-known/openid-configuration"
@@ -30,13 +31,14 @@ export class Discovery extends Context.Service<
       const metadata = yield* Endpoint.Metadata
       const keys = yield* KeyStore
       const modes = yield* ResponseModes
+      const scopes = yield* Scopes
       const subjects = yield* Subjects
 
       const own = Effect.gen(function* () {
         return {
           issuer: config.issuer,
           jwks_uri: `${config.issuer}${JWKS_PATH}`,
-          scopes_supported: [...config.scopeNames],
+          scopes_supported: [...(yield* scopes.names)],
           response_modes_supported: [...(yield* modes.names)],
           subject_types_supported: [...subjects.types],
           id_token_signing_alg_values_supported: [...(yield* keys.algorithms)],

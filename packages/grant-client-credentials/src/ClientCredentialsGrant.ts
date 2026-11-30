@@ -2,7 +2,9 @@ import type { Client } from "@effect-oidc/core/Client"
 import { Grants } from "@effect-oidc/core/Grants"
 import { InvalidScope, UnauthorizedClient, orServerError } from "@effect-oidc/core/OAuthError"
 import * as Parameters from "@effect-oidc/core/Parameters"
-import { ProviderConfig, type ScopeClaims } from "@effect-oidc/core/ProviderConfig"
+import type { ScopeClaims } from "@effect-oidc/core/ProviderConfig"
+import { RequestExtensions } from "@effect-oidc/core/RequestExtensions"
+import { Scopes } from "@effect-oidc/core/Scopes"
 import { words } from "@effect-oidc/core/SpaceDelimited"
 import { GrantTypes, type GrantType } from "@effect-oidc/core/TokenEndpoint"
 import { TokenIssuer } from "@effect-oidc/core/TokenIssuer"
@@ -30,7 +32,8 @@ const scopesFor = Effect.fnUntraced(function* (
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
-    const { scopes: known } = yield* ProviderConfig
+    const knownScopes = yield* Scopes
+    const requestExtensions = yield* RequestExtensions
     const grantTypes = yield* GrantTypes
     const grants = yield* Grants
     const issuer = yield* TokenIssuer
@@ -38,15 +41,19 @@ export const layer = Layer.effectDiscard(
     const exchange: GrantType = Effect.fn("ClientCredentialsGrant.exchange")(function* ({
       client,
       parameters,
+      presented,
     }) {
       if (client.authentication._tag === "Public")
         return yield* new UnauthorizedClient({ description: "the client must prove who it is" })
 
       const request = yield* decodeRequest(parameters)
+      const known = yield* knownScopes.known
       const scopes = yield* scopesFor(client, request.scope, known)
-      const grant = yield* grants.open({ client: client.id, scopes })
+      const extensions = yield* requestExtensions.read({ client, parameters, scopes })
+      const grant = yield* grants.open({ client: client.id, scopes, extensions })
+      const plan = yield* issuer.plan({ client, grant, scopes, presented })
 
-      return yield* issuer.issue({ client, grant, scopes })
+      return yield* issuer.issue({ client, grant, plan })
     }, orServerError)
 
     yield* grantTypes.add("client_credentials", exchange)

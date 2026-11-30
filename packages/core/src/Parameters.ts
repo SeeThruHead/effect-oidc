@@ -8,22 +8,31 @@ export type Parameters = typeof Parameters.Type
 
 export type Pair = readonly [name: string, value: string]
 
-const hasValue = ([, value]: Pair): boolean => value !== ""
+const REPEATABLE: ReadonlyArray<string> = ["resource", "audience"]
 
-const repeated = (pairs: ReadonlyArray<Pair>): ReadonlyArray<string> =>
-  Record.keys(
-    Record.filter(
-      Array.groupBy(pairs, ([name]) => name),
-      (group) => group.length > 1,
-    ),
+type Values = readonly [string, ...Array<string>]
+
+const valuesOf = (pairs: ReadonlyArray<Pair>): Readonly<Record<string, Values>> =>
+  Record.map(
+    Array.groupBy(pairs, ([name]) => name),
+    Array.map(([, value]) => value),
   )
 
+const repeated = (values: Readonly<Record<string, Values>>): ReadonlyArray<string> =>
+  Record.keys(Record.filter(values, (each, name) => each.length > 1 && !isRepeatable(name)))
+
+export const isRepeatable = (name: string): boolean => REPEATABLE.includes(name)
+
+export const joined = (values: ReadonlyArray<string>): string =>
+  values.filter((value) => value !== "").join(" ")
+
 export const fromPairs = Effect.fnUntraced(function* (pairs: ReadonlyArray<Pair>) {
-  const names = repeated(pairs)
+  const values = valuesOf(pairs)
+  const names = repeated(values)
   if (names.length > 0)
     return yield* new InvalidRequest({ description: `repeated parameter: ${names.join(", ")}` })
 
-  return Parameters.make(Record.fromEntries(pairs.filter(hasValue)))
+  return Parameters.make(Record.filter(Record.map(values, joined), (value) => value !== ""))
 })
 
 export const decode = <S extends Schema.ConstraintDecoder<unknown>>(schema: S) => {

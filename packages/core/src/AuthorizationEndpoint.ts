@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Result, Schema } from "effect"
+import { Context, Effect, Layer, Option, Record, Result, Schema } from "effect"
 import { Authorization } from "./Authorization.ts"
 import * as AuthorizationRequest from "./AuthorizationRequest.ts"
 import { acceptsRedirect, type Client } from "./Client.ts"
@@ -10,6 +10,7 @@ import { nothingPerformed } from "./Interaction.ts"
 import { InvalidRequest, orServerError, type OAuthError } from "./OAuthError.ts"
 import * as Parameters from "./Parameters.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
+import { RequestExtensions } from "./RequestExtensions.ts"
 import { RequestResolution, resolveWith } from "./RequestResolution.ts"
 import {
   ResponseModes,
@@ -19,6 +20,7 @@ import {
   type Target,
 } from "./ResponseMode.ts"
 import { ResponseTypes, normalized } from "./ResponseType.ts"
+import { Scopes } from "./Scopes.ts"
 import { Secrets } from "./Secrets.ts"
 import { Sessions } from "./Sessions.ts"
 
@@ -44,6 +46,8 @@ export class AuthorizationEndpoint extends Context.Service<
       const modes = yield* ResponseModes
       const types = yield* ResponseTypes
       const resolution = yield* RequestResolution
+      const extensions = yield* RequestExtensions
+      const scopes = yield* Scopes
       const sessions = yield* Sessions
       const secrets = yield* Secrets
       const idTokens = yield* IdTokens
@@ -134,12 +138,17 @@ export class AuthorizationEndpoint extends Context.Service<
         if (Option.isSome(identified.problem)) return yield* identified.problem.value
         yield* checkMode(identified.parameters, identified.target)
 
-        return yield* AuthorizationRequest.parse({
+        const request = yield* AuthorizationRequest.parse({
           ...identified,
-          scopes: config.scopeNames,
+          scopes: yield* scopes.names,
           types,
           subjectOf: (hint) => Effect.map(idTokens.verifyHint(hint), ({ subject }) => subject),
         })
+        const { client, parameters } = identified
+        const read = yield* extensions.read({ client, parameters, scopes: request.scopes })
+        if (Record.isEmptyRecord(read)) return request
+
+        return { ...request, extensions: read }
       })
 
       const validate = Effect.fn("AuthorizationEndpoint.validate")(function* (

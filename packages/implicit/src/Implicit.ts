@@ -1,12 +1,16 @@
+import type { Client } from "@effect-oidc/core/Client"
+import type { Presented } from "@effect-oidc/core/ClientAuthentication"
 import { tokenLifetimes } from "@effect-oidc/core/ClientLifetimes"
 import { Grants } from "@effect-oidc/core/Grants"
 import { IdTokens } from "@effect-oidc/core/IdTokens"
 import type { AccessToken } from "@effect-oidc/core/Ids"
 import { UnauthorizedClient } from "@effect-oidc/core/OAuthError"
+import { Parameters } from "@effect-oidc/core/Parameters"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
 import type { Fields } from "@effect-oidc/core/ResponseMode"
 import { ResponseTypes, type Granted, type ResponseType } from "@effect-oidc/core/ResponseType"
 import { GrantTypes } from "@effect-oidc/core/TokenEndpoint"
+import { TokenIssuer, type TokenPlan } from "@effect-oidc/core/TokenIssuer"
 import { Duration, Effect, Layer, Option } from "effect"
 
 type Part = "code" | "id_token" | "token"
@@ -18,6 +22,12 @@ export const hybrid: ReadonlyArray<ReadonlyArray<Part>> = [
   ["code", "token"],
   ["code", "id_token", "token"],
 ]
+
+const nothing: Presented = {
+  authorization: Option.none(),
+  parameters: Parameters.make({}),
+  proofs: {},
+}
 
 const fieldsFrom = <A, B extends object>(onSome: (value: A) => B) => ({
   onNone: (): Partial<B> => ({}),
@@ -35,25 +45,28 @@ export const layer = (flows: ReadonlyArray<ReadonlyArray<Part>>) =>
       const grantTypes = yield* GrantTypes
       const grants = yield* Grants
       const idTokens = yield* IdTokens
+      const tokens = yield* TokenIssuer
 
-      const tokenFields = (accessToken: AccessToken, { client, grant }: Granted): Fields => ({
+      const tokenFields = (accessToken: AccessToken, client: Client, plan: TokenPlan): Fields => ({
         access_token: accessToken,
         token_type: "Bearer",
         expires_in: String(Duration.toSeconds(tokenLifetimes(client, lifetimes).accessToken)),
-        scope: grant.scopes.join(" "),
+        scope: plan.access.scopes.join(" "),
       })
 
       const respondWith = (parts: ReadonlyArray<Part>) =>
         Effect.fn("Implicit.respond")(function* (granted: Granted) {
           const { client, grant } = granted
+          const plan = yield* tokens.plan({
+            client,
+            grant,
+            scopes: grant.scopes,
+            presented: nothing,
+          })
           const code = yield* when(parts.includes("code"), grants.issueCode(grant))
           const accessToken = yield* when(
             parts.includes("token"),
-            grants.issueAccessToken(
-              grant,
-              grant.scopes,
-              tokenLifetimes(client, lifetimes).accessToken,
-            ),
+            tokens.issueAccess({ client, grant, plan }),
           )
           const issued = {
             ...Option.match(
@@ -76,7 +89,7 @@ export const layer = (flows: ReadonlyArray<ReadonlyArray<Part>>) =>
             ),
             ...Option.match(
               accessToken,
-              fieldsFrom((each) => tokenFields(each, granted)),
+              fieldsFrom((each) => tokenFields(each, client, plan)),
             ),
             ...Option.match(
               idToken,

@@ -23,16 +23,19 @@ discovery document, no rule. Some are also off for each client until its metadat
 
 ## For apps
 
-| Feature                                 | Layer                                               | A client's metadata                                           |
-| --------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------- |
-| Tokens for the app itself               | `grant-client-credentials/ClientCredentialsGrant`   | `client_credentials` in `grant_types`, and scopes of its own  |
-| A signed assertion instead of a secret  | `client-assertion/ClientAssertion`                  | `private_key_jwt`, `jwks` or `jwks_uri`                       |
-| A token of the app's own platform       | `federated-credentials/FederatedCredentials`        | `federated_identities`                                        |
-| Apps that register themselves           | `registration/RegistrationEndpoint`                 |                                                               |
-| Shorter tokens                          | in core                                             | `access_token_lifetime`, `refresh_token_lifetime`, in seconds |
-| Is this token good?                     | `introspection/IntrospectionEndpoint`               |                                                               |
-| Give a token up                         | `revocation/RevocationEndpoint`                     |                                                               |
-| Keys and documents fetched for a client | `client-documents`, which refuses private addresses |                                                               |
+| Feature                                 | Layer                                                     | A client's metadata                                           |
+| --------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
+| Tokens for the app itself               | `grant-client-credentials/ClientCredentialsGrant`         | `client_credentials` in `grant_types`, and scopes of its own  |
+| A signed assertion instead of a secret  | `client-assertion/ClientAssertion`                        | `private_key_jwt`, `jwks` or `jwks_uri`                       |
+| A token of the app's own platform       | `federated-credentials/FederatedCredentials`              | `federated_identities`                                        |
+| Apps that register themselves           | `registration/RegistrationEndpoint`                       |                                                               |
+| Shorter tokens                          | in core                                                   | `access_token_lifetime`, `refresh_token_lifetime`, in seconds |
+| Is this token good?                     | `introspection/IntrospectionEndpoint`                     |                                                               |
+| A token for one API                     | `resource-indicators/ResourceIndicators` with `Resources` | the API's scopes in `scopes`                                  |
+| Access tokens an API can read itself    | `jwt-access-token/JwtAccessToken`                         | `access_token_format` of `jwt`                                |
+| Asking for one exact thing, every time  | `rar/RichRequests`, with its types                        | `authorization_details_types`                                 |
+| Give a token up                         | `revocation/RevocationEndpoint`                           |                                                               |
+| Keys and documents fetched for a client | `client-documents`, which refuses private addresses       |                                                               |
 
 ## Signing out
 
@@ -61,16 +64,20 @@ discovery document, no rule. Some are also off for each client until its metadat
 
 A layer adds to the registry that fits. Each is a service in `core`.
 
-| Registry                               | To add                                                                   |
-| -------------------------------------- | ------------------------------------------------------------------------ |
-| `Endpoints`, `Metadata`                | an endpoint, and its part of the discovery document                      |
-| `GrantTypes`                           | a grant at the token endpoint                                            |
-| `ResponseTypes`, `ResponseModes`       | what an authorization answers with, and how it travels                   |
-| `RequestResolution`                    | another way for a request to arrive                                      |
-| `AuthorizationChecks`                  | who may use a client; a person who may not is refused                    |
-| `AuthorizationDemands`                 | what a session must be for a client; one that falls short signs in again |
-| `AuthorizationFields`                  | something more in the answer                                             |
-| `Continuations`                        | something else to do once a person agrees, such as releasing a device    |
-| `ClientAuthentication.methods`         | a way for a client to prove itself, advertised and open to registration  |
-| `ClientAuthentication.unlistedMethods` | one that is neither                                                      |
-| `ClientAuthentication.secretChecks`    | another kind of stored secret                                            |
+| Registry                               | To add                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------- |
+| `RequestExtensions`                    | a parameter of a request that stays with the grant, and what to tell the person |
+| `TokenRules`                           | what a token request changes about its token                                    |
+| `AccessTokenFormats`                   | another form of access token                                                    |
+| `Scopes`                               | where more scopes come from                                                     |
+| `Endpoints`, `Metadata`                | an endpoint, and its part of the discovery document                             |
+| `GrantTypes`                           | a grant at the token endpoint                                                   |
+| `ResponseTypes`, `ResponseModes`       | what an authorization answers with, and how it travels                          |
+| `RequestResolution`                    | another way for a request to arrive                                             |
+| `AuthorizationChecks`                  | who may use a client; a person who may not is refused                           |
+| `AuthorizationDemands`                 | what a session must be for a client; one that falls short signs in again        |
+| `AuthorizationFields`                  | something more in the answer                                                    |
+| `Continuations`                        | something else to do once a person agrees, such as releasing a device           |
+| `ClientAuthentication.methods`         | a way for a client to prove itself, advertised and open to registration         |
+| `ClientAuthentication.unlistedMethods` | one that is neither                                                             |
+| `ClientAuthentication.secretChecks`    | another kind of stored secret                                                   |

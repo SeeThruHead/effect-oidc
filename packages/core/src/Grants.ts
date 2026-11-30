@@ -11,7 +11,8 @@ import {
   type CodeVerifier,
   type SessionId,
 } from "./Ids.ts"
-import type { ClaimsRequest } from "./Claims.ts"
+import type { ClaimSet, ClaimsRequest } from "./Claims.ts"
+import type { Extensions } from "./RequestExtensions.ts"
 import * as Lifecycle from "./Lifecycle.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import * as Rule from "./Rule.ts"
@@ -40,6 +41,9 @@ const RefreshEntry = Schema.Struct({
 const AccessEntry = Schema.Struct({
   grant: GrantId,
   scopes: Schema.Array(Scope),
+  claims: Schema.Record(Schema.String, Schema.Json).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed({})),
+  ),
   issuedAt: Schema.DateTimeUtc,
   expiresAt: Schema.DateTimeUtc,
 })
@@ -53,6 +57,13 @@ export type NewGrant = {
   readonly nonce?: string
   readonly claims?: ClaimsRequest
   readonly binding?: CodeBinding
+  readonly extensions?: Extensions
+}
+
+export type NewAccess = {
+  readonly claims?: ClaimSet
+  readonly lifetime?: Duration.Duration
+  readonly token?: Option.Option<AccessToken>
 }
 
 export type AccessGrant = { readonly grant: Grant; readonly access: Access }
@@ -111,10 +122,13 @@ export class Grants extends Context.Service<
     readonly granted: (
       token: RefreshToken,
     ) => Effect.Effect<Grant, GrantRefused | GrantsUnavailable>
+    readonly coded: (
+      code: AuthorizationCode,
+    ) => Effect.Effect<Grant, GrantRefused | GrantsUnavailable>
     readonly issueAccessToken: (
       grant: Grant,
       scopes: ReadonlyArray<Scope>,
-      lifetime?: Duration.Duration,
+      options?: NewAccess,
     ) => Effect.Effect<AccessToken, GrantsUnavailable>
     readonly access: (
       token: AccessToken,
@@ -244,6 +258,12 @@ export class Grants extends Context.Service<
         return token
       }, unavailable)
 
+      const coded = Effect.fn("Grants.coded")(function* (code: AuthorizationCode) {
+        const entry = yield* findOr(codes.find(code))
+
+        return yield* findOr(grants.find(entry.grant))
+      })
+
       const granted = Effect.fn("Grants.granted")(function* (token: RefreshToken) {
         const entry = yield* findOr(refreshes.find(token))
 
@@ -274,15 +294,21 @@ export class Grants extends Context.Service<
       const issueAccessToken = Effect.fn("Grants.issueAccessToken")(function* (
         grant: Grant,
         scopes: ReadonlyArray<Scope>,
-        lifetime: Duration.Duration = lifetimes.accessToken,
+        {
+          claims = {},
+          lifetime = lifetimes.accessToken,
+          token: formatted = Option.none(),
+        }: NewAccess = {},
       ) {
         const issuedAt = yield* DateTime.now
-        const token = yield* secrets.mint((text) => AccessToken.make(text))
+        const token = Option.isSome(formatted)
+          ? formatted.value
+          : yield* secrets.mint((text) => AccessToken.make(text))
         const expiresAt = DateTime.addDuration(issuedAt, lifetime)
 
         yield* accesses.insert(
           token,
-          { grant: grant.id, scopes, issuedAt, expiresAt },
+          { grant: grant.id, scopes, claims, issuedAt, expiresAt },
           { expiresAt },
         )
 
@@ -360,6 +386,7 @@ export class Grants extends Context.Service<
       return Grants.of({
         open,
         issueCode,
+        coded,
         redeem,
         issueRefreshToken,
         granted,

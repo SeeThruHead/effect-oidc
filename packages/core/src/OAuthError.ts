@@ -34,6 +34,16 @@ export class InvalidScope extends Schema.TaggedError<InvalidScope, Unique>()(
   fields,
 ) {}
 
+export class InvalidTarget extends Schema.TaggedError<InvalidTarget, Unique>()(
+  "InvalidTarget",
+  fields,
+) {}
+
+export class InvalidAuthorizationDetails extends Schema.TaggedError<
+  InvalidAuthorizationDetails,
+  Unique
+>()("InvalidAuthorizationDetails", fields) {}
+
 export class AccessDenied extends Schema.TaggedError<AccessDenied, Unique>()(
   "AccessDenied",
   fields,
@@ -137,6 +147,8 @@ export const OAuthError = Schema.Union([
   UnauthorizedClient,
   UnsupportedGrantType,
   InvalidScope,
+  InvalidTarget,
+  InvalidAuthorizationDetails,
   AccessDenied,
   UnsupportedResponseType,
   ServerError,
@@ -175,6 +187,8 @@ const registered: { readonly [Tag in OAuthError["_tag"]]: Registered } = {
   UnauthorizedClient: { code: "unauthorized_client", standing: "BadRequest" },
   UnsupportedGrantType: { code: "unsupported_grant_type", standing: "BadRequest" },
   InvalidScope: { code: "invalid_scope", standing: "BadRequest" },
+  InvalidTarget: { code: "invalid_target", standing: "BadRequest" },
+  InvalidAuthorizationDetails: { code: "invalid_authorization_details", standing: "BadRequest" },
   AccessDenied: { code: "access_denied", standing: "BadRequest" },
   UnsupportedResponseType: { code: "unsupported_response_type", standing: "BadRequest" },
   ServerError: { code: "server_error", standing: "Unavailable" },

@@ -14,6 +14,8 @@ import {
 } from "@effect-oidc/core/OAuthError"
 import * as Parameters from "@effect-oidc/core/Parameters"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
+import { RequestExtensions } from "@effect-oidc/core/RequestExtensions"
+import { Scopes } from "@effect-oidc/core/Scopes"
 import { words } from "@effect-oidc/core/SpaceDelimited"
 import { GrantTypes, presentedBy, type GrantType } from "@effect-oidc/core/TokenEndpoint"
 import { TokenIssuer } from "@effect-oidc/core/TokenIssuer"
@@ -35,20 +37,23 @@ const isKept = (client: Client, scope: Scope): boolean =>
 
 const Endpoints = Layer.effectDiscard(
   Effect.gen(function* () {
-    const { issuer, scopeNames } = yield* ProviderConfig
+    const { issuer } = yield* ProviderConfig
+    const known = yield* Scopes
+    const requestExtensions = yield* RequestExtensions
     const authentication = yield* ClientAuthentication
     const devices = yield* Devices
     const grants = yield* Grants
     const grantTypes = yield* GrantTypes
     const tokens = yield* TokenIssuer
 
-    const scopesFor = (client: Client, asked: string | undefined): ReadonlyArray<Scope> => {
+    const scopesFor = Effect.fnUntraced(function* (client: Client, asked: string | undefined) {
       const names = words(asked ?? "")
+      const scopeNames = yield* known.names
 
       return client.scopes
         .filter((scope) => names.includes(scope) && scopeNames.includes(scope))
         .filter((scope) => isKept(client, scope))
-    }
+    })
 
     const begin = Effect.fn("DeviceGrant.begin")(function* (call: Endpoint.Call) {
       const presented = yield* presentedBy(call)
@@ -56,8 +61,11 @@ const Endpoints = Layer.effectDiscard(
       if (!allowsGrant(client, GRANT_TYPE))
         return yield* new UnauthorizedClient({ description: "the client may not use devices" })
 
-      const { scope } = yield* decodeStart(presented.parameters)
-      const started = yield* devices.start(client, scopesFor(client, scope))
+      const { parameters } = presented
+      const { scope } = yield* decodeStart(parameters)
+      const scopes = yield* scopesFor(client, scope)
+      const extensions = yield* requestExtensions.read({ client, parameters, scopes })
+      const started = yield* devices.start(client, { scopes, extensions })
       const userCode = shownCode(started.userCode)
 
       return Endpoint.document({
@@ -71,7 +79,7 @@ const Endpoints = Layer.effectDiscard(
     }, orServerError)
 
     const exchange: GrantType = Effect.fn("DeviceGrant.exchange")(
-      function* ({ client, parameters }) {
+      function* ({ client, parameters, presented }) {
         const { device_code } = yield* decodePoll(parameters)
         const code = yield* Effect.mapError(decodeCode(device_code), () => invalidGrant)
         const polled = yield* devices.poll(code, client.id)
@@ -90,7 +98,9 @@ const Endpoints = Layer.effectDiscard(
             const id = yield* Effect.fromOption(Option.fromUndefinedOr(polled.device.grant))
             const grant = yield* grants.active(id)
 
-            return yield* tokens.issue({ client, grant, scopes: grant.scopes })
+            const plan = yield* tokens.plan({ client, grant, scopes: grant.scopes, presented })
+
+            return yield* tokens.issue({ client, grant, plan })
           }
         }
       },

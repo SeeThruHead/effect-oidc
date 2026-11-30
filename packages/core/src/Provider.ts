@@ -1,4 +1,5 @@
 import { Layer } from "effect"
+import { AccessTokenFormats } from "./AccessTokenFormats.ts"
 import {
   Authorization,
   AuthorizationChecks,
@@ -14,14 +15,17 @@ import { Endpoints, Metadata } from "./Endpoint.ts"
 import { Grants } from "./Grants.ts"
 import { IdTokens } from "./IdTokens.ts"
 import { Interactions } from "./Interactions.ts"
+import { RequestExtensions } from "./RequestExtensions.ts"
 import { RequestResolution } from "./RequestResolution.ts"
 import { ResponseModes } from "./ResponseMode.ts"
 import { ResponseTypes } from "./ResponseType.ts"
+import { Scopes } from "./Scopes.ts"
 import { Secrets } from "./Secrets.ts"
 import { Sessions } from "./Sessions.ts"
 import { GrantTypes, TokenEndpoint } from "./TokenEndpoint.ts"
 import { TokenSigner } from "./TokenSigner.ts"
 import { TokenIssuer } from "./TokenIssuer.ts"
+import { TokenRules } from "./TokenRules.ts"
 import { UserInfoEndpoint } from "./UserInfoEndpoint.ts"
 
 const registries = Layer.mergeAll(
@@ -35,6 +39,10 @@ const registries = Layer.mergeAll(
   AuthorizationDemands.layer,
   Continuations.layer,
   RequestResolution.layer,
+  RequestExtensions.layer,
+  TokenRules.layer,
+  AccessTokenFormats.layer,
+  Scopes.layer,
 )
 
 const codeFlow = ResponseTypes.layerCode

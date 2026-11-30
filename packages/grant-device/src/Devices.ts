@@ -17,6 +17,7 @@ import {
 import { nothingPerformed } from "@effect-oidc/core/Interaction"
 import { orServerError } from "@effect-oidc/core/OAuthError"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
+import { Extensions } from "@effect-oidc/core/RequestExtensions"
 import * as Rule from "@effect-oidc/core/Rule"
 import { Secrets } from "@effect-oidc/core/Secrets"
 import { Sessions } from "@effect-oidc/core/Sessions"
@@ -58,6 +59,7 @@ const Device = Schema.Struct({
   key: SecretHash,
   client: ClientId,
   scopes: Schema.Array(Scope),
+  extensions: Extensions.pipe(Schema.withDecodingDefaultKey(Effect.succeed({}))),
   expiresAt: Schema.DateTimeUtc,
   interval: Schema.Int,
   nextPollAt: Schema.Int,
@@ -82,6 +84,11 @@ export class DevicesUnavailable extends Schema.TaggedError<
   DevicesUnavailable,
   { readonly brand: unique symbol }
 >()("DevicesUnavailable", { cause: Schema.Defect() }) {}
+
+export type Wanted = {
+  readonly scopes: ReadonlyArray<Scope>
+  readonly extensions: Extensions
+}
 
 export type Started = {
   readonly deviceCode: DeviceCode
@@ -142,10 +149,7 @@ const lettersFrom = (bytes: Uint8Array): string =>
 export class Devices extends Context.Service<
   Devices,
   {
-    readonly start: (
-      client: Client,
-      scopes: ReadonlyArray<Scope>,
-    ) => Effect.Effect<Started, DevicesUnavailable>
+    readonly start: (client: Client, wanted: Wanted) => Effect.Effect<Started, DevicesUnavailable>
     readonly poll: (code: DeviceCode, client: ClientId) => Effect.Effect<Polled, DevicesUnavailable>
     readonly verify: (visit: {
       readonly code: Option.Option<UserCode>
@@ -176,7 +180,7 @@ export class Devices extends Context.Service<
 
       const start = Effect.fn("Devices.start")(function* (
         client: Client,
-        scopes: ReadonlyArray<Scope>,
+        { extensions, scopes }: Wanted,
       ) {
         const now = yield* DateTime.now
         const expiresAt = DateTime.addDuration(now, LIFETIME)
@@ -187,6 +191,7 @@ export class Devices extends Context.Service<
           key,
           client: client.id,
           scopes,
+          extensions,
           expiresAt,
           interval: INTERVAL_SECONDS,
           nextPollAt: 0,
@@ -267,6 +272,7 @@ export class Devices extends Context.Service<
         },
         scopes: device.scopes,
         prompts: ["consent"],
+        extensions: device.extensions,
       })
 
       const verify = Effect.fn("Devices.verify")(function* (visit: {

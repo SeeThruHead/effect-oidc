@@ -49,6 +49,8 @@ const digestOf = (algorithm: string): Digest.Algorithm => {
 
 const seconds = (at: DateTime.Utc): number => Math.floor(DateTime.toEpochMillis(at) / 1000)
 
+const TYPE = "JWT"
+
 const invalidHint = new InvalidRequest({ description: "id_token_hint is not valid" })
 
 const defined = (values: Readonly<Record<string, Schema.Json | undefined>>): ClaimSet =>
@@ -130,7 +132,7 @@ export class IdTokens extends Context.Service<
 
           return yield* signer.sign({
             algorithm: client.idTokenAlgorithm,
-            type: "JWT",
+            type: TYPE,
             claims,
           })
         },
@@ -141,14 +143,14 @@ export class IdTokens extends Context.Service<
 
       const verifyHint = Effect.fn("IdTokens.verifyHint")(
         function* (hint: string) {
-          const { payload } = yield* Jws.verifyWithKeySet(hint, {
+          const { payload, protectedHeader } = yield* Jws.verifyWithKeySet(hint, {
             algorithms: yield* keys.algorithms,
           }).pipe(
             Effect.provideService(Jwks.Jwks, Jwks.Jwks.of({ resolve: keys.resolve })),
             Effect.provideService(Signature.Signature, signature),
           )
           const claims = yield* decodeHint(new TextDecoder().decode(payload))
-          if (claims.iss !== issuer) return yield* invalidHint
+          if (claims.iss !== issuer || protectedHeader.typ !== TYPE) return yield* invalidHint
 
           return {
             subject: claims.sub,

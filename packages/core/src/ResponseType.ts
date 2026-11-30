@@ -7,6 +7,7 @@ import type { AccountGone, IdTokenUnavailable } from "./IdTokens.ts"
 import * as Registry from "./Registry.ts"
 import type { Fields } from "./ResponseMode.ts"
 import { words } from "./SpaceDelimited.ts"
+import type { TokenRuleError } from "./TokenRules.ts"
 
 export type Granted = {
   readonly client: Client
@@ -21,7 +22,7 @@ export type ResponseType = {
   readonly issuesCode: boolean
   readonly respond: (
     granted: Granted,
-  ) => Effect.Effect<Fields, AccountGone | GrantsUnavailable | IdTokenUnavailable>
+  ) => Effect.Effect<Fields, AccountGone | GrantsUnavailable | IdTokenUnavailable | TokenRuleError>
 }
 
 export const normalized = (name: string): string => words(name).toSorted().join(" ")

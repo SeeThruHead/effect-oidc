@@ -1,3 +1,4 @@
+import type { ClaimSet } from "@effect-oidc/core/Claims"
 import type { Client } from "@effect-oidc/core/Client"
 import { ClientAuthentication } from "@effect-oidc/core/ClientAuthentication"
 import { ClientRegistry } from "@effect-oidc/core/ClientRegistry"
@@ -25,6 +26,7 @@ const unknownTags = ["GrantRefused", "SchemaError"] as const
 type Described = {
   readonly grant: Grant
   readonly scopes: ReadonlyArray<Scope>
+  readonly claims: ClaimSet
   readonly issuedAt: DateTime.Utc
   readonly expiresAt: DateTime.Utc
   readonly type: "Bearer" | undefined
@@ -55,7 +57,8 @@ export const layer = (options: { readonly mayIntrospect?: MayIntrospect } = {}) 
 
       const refreshOf = Effect.fnUntraced(function* (text: string) {
         const found = yield* Effect.flatMap(decodeRefresh(text), grants.refresh)
-        const described: Described = { ...found, scopes: found.grant.scopes, type: undefined }
+        const { scopes } = found.grant
+        const described: Described = { ...found, scopes, claims: {}, type: undefined }
 
         return Option.some(described)
       })
@@ -74,6 +77,7 @@ export const layer = (options: { readonly mayIntrospect?: MayIntrospect } = {}) 
 
       const describe = Effect.fnUntraced(function* (token: Described, owner: Client) {
         return {
+          ...token.claims,
           active: true,
           scope: token.scopes.join(" "),
           client_id: token.grant.client,

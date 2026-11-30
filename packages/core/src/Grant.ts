@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { ClaimsRequest } from "./Claims.ts"
 import { AccountId, ClientId, CodeChallenge, GrantId, Scope, SessionId } from "./Ids.ts"
 import type { GrantFacts } from "./Lifecycle.ts"
+import { Extensions } from "./RequestExtensions.ts"
 import { RedirectUri } from "./Uris.ts"
 
 export const SignIn = Schema.Struct({
@@ -27,6 +28,7 @@ export const Grant = Schema.Struct({
   nonce: Schema.optionalKey(Schema.String),
   claims: Schema.optionalKey(ClaimsRequest),
   binding: Schema.optionalKey(CodeBinding),
+  extensions: Schema.optionalKey(Extensions),
   issuedAt: Schema.DateTimeUtc,
   status: Schema.Literals(["Active", "Revoked"]),
   code: Schema.Literals(["Unused", "Redeemed"]),

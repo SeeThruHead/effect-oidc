@@ -19,6 +19,7 @@ import {
 } from "./OAuthError.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import * as Registry from "./Registry.ts"
+import { RequestExtensions } from "./RequestExtensions.ts"
 import { ResponseModes, sendingMode, type Fields, type Target } from "./ResponseMode.ts"
 import { ResponseTypes } from "./ResponseType.ts"
 import * as Rule from "./Rule.ts"
@@ -121,6 +122,7 @@ export class Authorization extends Context.Service<
       const extraFields = yield* AuthorizationFields
       const checks = yield* AuthorizationChecks
       const demands = yield* AuthorizationDemands
+      const requestExtensions = yield* RequestExtensions
       const continuations = yield* Continuations
       const grants = yield* Grants
       const consents = yield* Consents
@@ -192,7 +194,7 @@ export class Authorization extends Context.Service<
 
       const issue = Effect.fnUntraced(function* (attempt: Attempt, session: Session) {
         const { client, request } = attempt
-        const { challenge, claims, nonce } = request
+        const { challenge, claims, extensions, nonce } = request
         const binding: CodeBinding = {
           redirectUri: request.target.redirectUri,
           ...(challenge === undefined ? {} : { challenge }),
@@ -205,6 +207,7 @@ export class Authorization extends Context.Service<
           binding,
           ...(nonce === undefined ? {} : { nonce }),
           ...(claims === undefined ? {} : { claims }),
+          ...(extensions === undefined ? {} : { extensions }),
         })
 
         const contributions = yield* extraFields.all
@@ -230,6 +233,9 @@ export class Authorization extends Context.Service<
         session: Session,
       ) {
         if (performed.consent || client.consent === "Implicit") return true
+
+        const isAsked = yield* requestExtensions.asksEveryTime(request.extensions)
+        if (isAsked) return false
 
         const granted = yield* consents.granted({
           account: session.signIn.account,

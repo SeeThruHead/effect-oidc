@@ -34,14 +34,17 @@ export const layer = Layer.effectDiscard(
     const issuer = yield* TokenIssuer
 
     const exchange: GrantType = Effect.fn("RefreshTokenGrant.exchange")(
-      function* ({ client, parameters }) {
+      function* ({ client, parameters, presented }) {
         const request = yield* decodeRequest(parameters)
         const token = yield* Effect.mapError(decodeToken(request.refresh_token), () => invalidGrant)
         const current = yield* grants.granted(token)
+        if (current.client !== client.id) return yield* invalidGrant
+
         const scopes = yield* narrowed(current.scopes, request.scope)
+        const plan = yield* issuer.plan({ client, grant: current, scopes, presented })
         const grant = yield* grants.rotate({ token, client: client.id })
 
-        return yield* issuer.issue({ client, grant, scopes })
+        return yield* issuer.issue({ client, grant, plan })
       },
       Effect.catchTag(["GrantRefused", "AccountGone"], () => Effect.fail(invalidGrant)),
       orServerError,

@@ -12,6 +12,7 @@ import {
 } from "./OAuthError.ts"
 import * as Parameters from "./Parameters.ts"
 import type { Registry } from "./Registry.ts"
+import { Extensions } from "./RequestExtensions.ts"
 import { Target } from "./ResponseMode.ts"
 import { normalized, type ResponseType } from "./ResponseType.ts"
 import { spaceDelimited, words } from "./SpaceDelimited.ts"
@@ -72,6 +73,7 @@ export const AuthorizationRequest = Schema.Struct({
   subject: Schema.optionalKey(Subject),
   claims: Schema.optionalKey(ClaimsRequest),
   challenge: Schema.optionalKey(CodeChallenge),
+  extensions: Schema.optionalKey(Extensions),
 })
 export type AuthorizationRequest = typeof AuthorizationRequest.Type
 

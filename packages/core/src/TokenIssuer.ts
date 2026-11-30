@@ -1,22 +1,41 @@
-import { Context, Duration, Effect, Layer, Schema } from "effect"
+import { Array, Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
+import { AccessTokenFormats } from "./AccessTokenFormats.ts"
 import type { Client } from "./Client.ts"
 import { tokenLifetimes } from "./ClientLifetimes.ts"
 import type { Grant } from "./Grant.ts"
 import { Grants, type GrantsUnavailable } from "./Grants.ts"
 import { IdTokens, type AccountGone, type IdTokenUnavailable } from "./IdTokens.ts"
 import { AccessToken, RefreshToken, Scope } from "./Ids.ts"
+import type { ServerError } from "./OAuthError.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import { spaceDelimited } from "./SpaceDelimited.ts"
+import {
+  TokenRules,
+  contentWith,
+  type AccessContent,
+  type TokenRequest,
+  type TokenRuleError,
+} from "./TokenRules.ts"
 
-export const TokenResponse = Schema.Struct({
-  access_token: AccessToken,
-  token_type: Schema.Literal("Bearer"),
-  expires_in: Schema.Int,
-  scope: spaceDelimited(Scope),
-  id_token: Schema.optionalKey(Schema.String),
-  refresh_token: Schema.optionalKey(RefreshToken),
-})
+export const TokenResponse = Schema.StructWithRest(
+  Schema.Struct({
+    access_token: AccessToken,
+    token_type: Schema.Literal("Bearer"),
+    expires_in: Schema.Int,
+    scope: spaceDelimited(Scope),
+    id_token: Schema.optionalKey(Schema.String),
+    refresh_token: Schema.optionalKey(RefreshToken),
+  }),
+  [Schema.Record(Schema.String, Schema.Json)],
+)
 export type TokenResponse = typeof TokenResponse.Type
+
+export type TokenPlan = {
+  readonly scopes: ReadonlyArray<Scope>
+  readonly access: AccessContent
+}
+
+type Issue = { readonly client: Client; readonly grant: Grant; readonly plan: TokenPlan }
 
 const includes = (scopes: ReadonlyArray<Scope>, name: string): boolean =>
   scopes.some((scope) => scope === name)
@@ -24,35 +43,73 @@ const includes = (scopes: ReadonlyArray<Scope>, name: string): boolean =>
 export class TokenIssuer extends Context.Service<
   TokenIssuer,
   {
-    readonly issue: (options: {
-      readonly client: Client
-      readonly grant: Grant
-      readonly scopes: ReadonlyArray<Scope>
-    }) => Effect.Effect<TokenResponse, AccountGone | GrantsUnavailable | IdTokenUnavailable>
+    readonly plan: (request: TokenRequest) => Effect.Effect<TokenPlan, TokenRuleError>
+    readonly issueAccess: (
+      options: Issue,
+    ) => Effect.Effect<AccessToken, GrantsUnavailable | ServerError>
+    readonly issue: (
+      options: Issue,
+    ) => Effect.Effect<
+      TokenResponse,
+      AccountGone | GrantsUnavailable | IdTokenUnavailable | ServerError
+    >
   }
 >()("@effect-oidc/core/TokenIssuer") {
   static readonly layer = Layer.effect(
     TokenIssuer,
     Effect.gen(function* () {
       const { lifetimes } = yield* ProviderConfig
+      const formats = yield* AccessTokenFormats
       const grants = yield* Grants
       const idTokens = yield* IdTokens
+      const rules = yield* TokenRules
 
-      const issue = Effect.fn("TokenIssuer.issue")(function* (options: {
-        readonly client: Client
-        readonly grant: Grant
-        readonly scopes: ReadonlyArray<Scope>
-      }) {
-        const { client, grant, scopes } = options
+      const plan = Effect.fn("TokenIssuer.plan")(function* (request: TokenRequest) {
+        const all = yield* rules.all
+        const changes = yield* Effect.forEach(all, (rule) => rule(request))
+        const unchanged: AccessContent = { scopes: request.scopes, claims: {}, response: {} }
+
+        return { scopes: request.scopes, access: Array.reduce(changes, unchanged, contentWith) }
+      })
+
+      const formatted = Effect.fnUntraced(function* (
+        { client, grant, plan: { access } }: Issue,
+        times: { readonly issuedAt: DateTime.Utc; readonly expiresAt: DateTime.Utc },
+      ) {
+        const all = yield* formats.all
+        const made = yield* Effect.forEach(all, (format) =>
+          format({ client, grant, scopes: access.scopes, claims: access.claims, ...times }),
+        )
+
+        return Option.firstSomeOf(made)
+      })
+
+      const issueAccess = Effect.fn("TokenIssuer.issueAccess")(function* (options: Issue) {
+        const { client, grant, plan: planned } = options
+        const lifetime = tokenLifetimes(client, lifetimes).accessToken
+        const issuedAt = yield* DateTime.now
+        const expiresAt = DateTime.addDuration(issuedAt, lifetime)
+        const token = yield* formatted(options, { issuedAt, expiresAt })
+
+        return yield* grants.issueAccessToken(grant, planned.access.scopes, {
+          claims: planned.access.claims,
+          lifetime,
+          token,
+        })
+      })
+
+      const issue = Effect.fn("TokenIssuer.issue")(function* (options: Issue) {
+        const { client, grant, plan: planned } = options
         const own = tokenLifetimes(client, lifetimes)
-        const accessToken = yield* grants.issueAccessToken(grant, scopes, own.accessToken)
+        const accessToken = yield* issueAccess(options)
         const response: TokenResponse = {
+          ...planned.access.response,
           access_token: accessToken,
           token_type: "Bearer",
           expires_in: Duration.toSeconds(own.accessToken),
-          scope: scopes,
+          scope: planned.access.scopes,
         }
-        const identified = includes(scopes, "openid")
+        const identified: TokenResponse = includes(planned.scopes, "openid")
           ? { ...response, id_token: yield* idTokens.sign({ client, grant, accessToken }) }
           : response
         if (!includes(grant.scopes, "offline_access")) return identified
@@ -62,7 +119,7 @@ export class TokenIssuer extends Context.Service<
         return { ...identified, refresh_token: refreshToken }
       })
 
-      return TokenIssuer.of({ issue })
+      return TokenIssuer.of({ plan, issueAccess, issue })
     }),
   )
 }

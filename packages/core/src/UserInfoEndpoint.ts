@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Schema } from "effect"
+import { Array, Context, Effect, Layer, Option, Schema } from "effect"
 import { AccountProvider, releasedClaims } from "./AccountProvider.ts"
 import { type ClaimSet, pick, requestedClaims } from "./Claims.ts"
 import type { Client } from "./Client.ts"
@@ -57,6 +57,9 @@ export const bearerToken = Effect.fnUntraced(function* (call: Endpoint.Call) {
   return yield* Effect.mapError(decodeToken(presented), () => invalidToken)
 })
 
+const isForUs = (audience: Schema.Json | undefined, issuer: string): boolean =>
+  audience === undefined || Array.ensure(audience).includes(issuer)
+
 const answerFor = (info: UserInfo): Endpoint.Answer =>
   info._tag === "Plain"
     ? Endpoint.document(info.claims)
@@ -97,6 +100,7 @@ export class UserInfoEndpoint extends Context.Service<
       const userInfo = Effect.fn("UserInfoEndpoint.userInfo")(
         function* (token: AccessToken) {
           const { access, grant } = yield* grants.access(token)
+          if (!isForUs(access.claims["aud"], config.issuer)) return yield* invalidToken
           if (!access.scopes.some((scope) => scope === "openid"))
             return yield* new InsufficientScope({ description: "the openid scope is required" })
 

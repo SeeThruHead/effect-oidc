@@ -394,6 +394,22 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/jwt-access-token": {
+      "name": "@effect-oidc/jwt-access-token",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/keys-rotating": {
       "name": "@effect-oidc/keys-rotating",
       "version": "0.0.0",
@@ -546,6 +562,22 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/rar": {
+      "name": "@effect-oidc/rar",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/registration": {
       "name": "@effect-oidc/registration",
       "version": "0.0.0",
@@ -568,6 +600,22 @@
       "version": "0.0.0",
       "dependencies": {
         "@effect-oidc/client-documents": "workspace:*",
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
+    "packages/resource-indicators": {
+      "name": "@effect-oidc/resource-indicators",
+      "version": "0.0.0",
+      "dependencies": {
         "@effect-oidc/core": "workspace:*",
         "effect": "4.1.7",
       },
@@ -695,6 +743,7 @@
         "@effect-oidc/introspection": "workspace:*",
         "@effect-oidc/ip-location": "workspace:*",
         "@effect-oidc/jarm": "workspace:*",
+        "@effect-oidc/jwt-access-token": "workspace:*",
         "@effect-oidc/keys-rotating": "workspace:*",
         "@effect-oidc/ldap": "workspace:*",
         "@effect-oidc/logout": "workspace:*",
@@ -702,8 +751,10 @@
         "@effect-oidc/logout-frontchannel": "workspace:*",
         "@effect-oidc/pairwise": "workspace:*",
         "@effect-oidc/par": "workspace:*",
+        "@effect-oidc/rar": "workspace:*",
         "@effect-oidc/registration": "workspace:*",
         "@effect-oidc/request-object": "workspace:*",
+        "@effect-oidc/resource-indicators": "workspace:*",
         "@effect-oidc/revocation": "workspace:*",
         "@effect-oidc/rpc": "workspace:*",
         "@effect-oidc/scim": "workspace:*",
@@ -833,6 +884,8 @@
 
     "@effect-oidc/jarm": ["@effect-oidc/jarm@workspace:packages/jarm"],
 
+    "@effect-oidc/jwt-access-token": ["@effect-oidc/jwt-access-token@workspace:packages/jwt-access-token"],
+
     "@effect-oidc/keys-rotating": ["@effect-oidc/keys-rotating@workspace:packages/keys-rotating"],
 
     "@effect-oidc/ldap": ["@effect-oidc/ldap@workspace:packages/ldap"],
@@ -853,9 +906,13 @@
 
     "@effect-oidc/proofs": ["@effect-oidc/proofs@workspace:packages/proofs"],
 
+    "@effect-oidc/rar": ["@effect-oidc/rar@workspace:packages/rar"],
+
     "@effect-oidc/registration": ["@effect-oidc/registration@workspace:packages/registration"],
 
     "@effect-oidc/request-object": ["@effect-oidc/request-object@workspace:packages/request-object"],
+
+    "@effect-oidc/resource-indicators": ["@effect-oidc/resource-indicators@workspace:packages/resource-indicators"],
 
     "@effect-oidc/revocation": ["@effect-oidc/revocation@workspace:packages/revocation"],
 

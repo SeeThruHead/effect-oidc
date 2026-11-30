@@ -78,7 +78,10 @@ route layer adds to `HttpRouter`. Without the layer, the feature is absent: no r
 | `ResponseModes`             | an encoding of the authorization response                    | fragment, form_post, JARM                      |
 | `Confirmations`             | a way to bind a token to a key, and to check it              | DPoP, mTLS                                     |
 | `Subjects`                  | a way to make a subject identifier                           | pairwise                                       |
-| `IssuedClaims`              | claims for ID tokens and access tokens                       | resource indicators, RAR, session id           |
+| `RequestExtensions`         | a parameter kept on the grant, and what it says to a person  | resource indicators, RAR                       |
+| `TokenRules`                | what a token request changes about its access token          | resource indicators, RAR                       |
+| `AccessTokenFormats`        | another form of access token                                 | JWT access tokens                              |
+| `Scopes`                    | where more scopes come from                                  | resource indicators                            |
 | `AuthorizationFields`       | a field of the authorization response                        | session management                             |
 | `LogoutSteps` (in `logout`) | a step run, in order, when a session ends                    | back-channel, front-channel                    |
 

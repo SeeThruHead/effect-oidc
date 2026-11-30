@@ -60,21 +60,24 @@ layer(providerLayer())("state", (provided) => {
   })
 
   describe("ID token hints", () => {
-    provided.effect("from another issuer are refused", () =>
+    provided.effect("from another issuer, or that are another kind of token, are refused", () =>
       Effect.gen(function* () {
         const idTokens = yield* IdTokens
         const keys = yield* KeyStore
         const key = yield* keys.signing("RS256")
-        const sign = (iss: string) =>
-          Jwt.sign(Schema.JsonObject, { iss, sub: "ada", aud: "web" }, key)
+        const sign = (iss: string, typ = "JWT") =>
+          Jwt.sign(Schema.JsonObject, { iss, sub: "ada", aud: "web" }, key, { typ })
         const ours = yield* sign(issuer)
         const theirs = yield* sign("https://evil.example")
+        const access = yield* sign(issuer, "at+jwt")
         const verified = yield* idTokens.verifyHint(Redacted.value(ours))
         const refused = yield* Effect.flip(idTokens.verifyHint(Redacted.value(theirs)))
+        const other = yield* Effect.flip(idTokens.verifyHint(Redacted.value(access)))
 
         assert.strictEqual(verified.subject, "ada")
         assert.isTrue(Option.isNone(verified.session))
         assert.strictEqual(refused._tag, "InvalidRequest")
+        assert.strictEqual(other._tag, "InvalidRequest")
       }),
     )
   })

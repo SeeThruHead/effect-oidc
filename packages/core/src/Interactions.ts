@@ -9,6 +9,7 @@ import type { SignIn } from "./Grant.ts"
 import { Scope, type BrowserToken, type InteractionId, type SessionToken } from "./Ids.ts"
 import { Interaction, type Performed, type Question } from "./Interaction.ts"
 import { AccessDenied } from "./OAuthError.ts"
+import { RequestExtensions } from "./RequestExtensions.ts"
 import { Secrets } from "./Secrets.ts"
 import { Sessions, type Session } from "./Sessions.ts"
 import * as Table from "./Table.ts"
@@ -39,9 +40,10 @@ export type Shown = {
   readonly client: Client
   readonly request: AuthorizationRequest
   readonly question: Question
+  readonly details: ReadonlyArray<string>
 }
 
-type Opened = Shown & {
+type Opened = Omit<Shown, "details"> & {
   readonly performed: Performed
   readonly browser: BrowserToken
   readonly session: Option.Option<Session>
@@ -87,6 +89,7 @@ export class Interactions extends Context.Service<
       const authorization = yield* Authorization
       const clients = yield* ClientRegistry
       const consents = yield* Consents
+      const extensions = yield* RequestExtensions
       const secrets = yield* Secrets
       const sessions = yield* Sessions
       const table = yield* Table.makeSecret("interactions", Interaction)
@@ -133,8 +136,9 @@ export class Interactions extends Context.Service<
 
       const show = Effect.fn("Interactions.show")(function* (visit: Visit) {
         const { client, question, request } = yield* look(visit)
+        const details = yield* extensions.describe(request.extensions)
 
-        return { client, question, request }
+        return { client, question, request, details }
       }, asInteractionError)
 
       const signIn = Effect.fn("Interactions.signIn")(function* (

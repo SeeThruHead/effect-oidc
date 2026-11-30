@@ -25,9 +25,14 @@ export const layer = Layer.effectDiscard(
     const issuer = yield* TokenIssuer
 
     const exchange: GrantType = Effect.fn("AuthorizationCodeGrant.exchange")(
-      function* ({ client, parameters }) {
+      function* ({ client, parameters, presented }) {
         const request = yield* decodeRequest(parameters)
         const code = yield* Effect.mapError(decodeCode(request.code), () => invalidGrant)
+        const current = yield* grants.coded(code)
+        if (current.client !== client.id) return yield* invalidGrant
+
+        const { scopes } = current
+        const plan = yield* issuer.plan({ client, grant: current, scopes, presented })
         const grant = yield* grants.redeem({
           code,
           client: client.id,
@@ -35,7 +40,7 @@ export const layer = Layer.effectDiscard(
           verifier: Option.fromUndefinedOr(request.code_verifier),
         })
 
-        return yield* issuer.issue({ client, grant, scopes: grant.scopes })
+        return yield* issuer.issue({ client, grant, plan })
       },
       Effect.catchTag(["GrantRefused", "AccountGone"], () => Effect.fail(invalidGrant)),
       orServerError,

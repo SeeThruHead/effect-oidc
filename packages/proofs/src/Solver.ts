@@ -7,9 +7,13 @@ export class SolverError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("SolverError", { cause: Schema.Defect() }) {}
 
+const MOST_WORK = 2_000_000
+
 const failed = (cause: unknown) => new SolverError({ cause })
 
-const prelude = "(declare-sort Text 0)"
+const prelude = `(set-option :rlimit ${MOST_WORK})\n(declare-sort Text 0)`
+
+const decodeAnswer = Schema.decodeUnknownEffect(Schema.String)
 
 export class Solver extends Context.Service<
   Solver,
@@ -27,19 +31,28 @@ export class Solver extends Context.Service<
   static readonly layer = Layer.effect(
     Solver,
     Effect.gen(function* () {
-      const { Z3 } = yield* Effect.tryPromise({
+      const { Z3, em } = yield* Effect.tryPromise({
         try: () => init(),
         catch: failed,
       })
 
-      const run = Effect.fn("Solver.run")(function* (script: string) {
-        const answer = yield* Effect.tryPromise({
-          try: () => Z3.eval_smtlib2_string(Z3.mk_context(Z3.mk_config()), script),
-          catch: failed,
-        })
+      const openContext = Effect.acquireRelease(
+        Effect.sync(() => Z3.mk_context(Z3.mk_config())),
+        (context) => Effect.sync(() => Z3.del_context(context)),
+      )
 
-        return answer.trim()
-      })
+      const run = Effect.fn("Solver.run")(
+        function* (script: string) {
+          const context = yield* openContext
+          const answer = yield* decodeAnswer(
+            em.ccall("Z3_eval_smtlib2_string", "string", ["number", "string"], [context, script]),
+          )
+
+          return answer.trim()
+        },
+        Effect.scoped,
+        Effect.mapError(failed),
+      )
 
       const satisfiable = Effect.fn("Solver.satisfiable")(function* (
         instances: ReadonlyArray<Pick<Instance<never>, "declarations">>,

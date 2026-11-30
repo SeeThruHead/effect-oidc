@@ -306,7 +306,16 @@ layer(Solver.layer)("grant lifecycle, for every state and input", (it) => {
     it.effect("an answer that is neither sat nor unsat is an error", () =>
       Effect.gen(function* () {
         const solver = yield* Solver
+        const undecided = { declarations: ["(declare-fun f (Int) Int)"] }
+        const unknown = yield* Effect.flip(
+          solver.satisfiable(
+            [undecided],
+            "(forall ((x Int)) (and (> (f (+ x 1)) (f x)) (= (f (f x)) (+ (f x) (* x x)))))",
+          ),
+        )
         const error = yield* Effect.flip(solver.satisfiable([], "nonsense"))
+
+        assert.strictEqual(unknown.cause, "unknown")
 
         assert.strictEqual(error._tag, "SolverError")
       }),

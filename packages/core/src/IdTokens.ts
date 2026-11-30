@@ -1,6 +1,6 @@
-import { Context, DateTime, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { Digest, Signature } from "effect/crypto"
-import { Jws, Jwks, Jwt, type Jwk } from "effect/jose"
+import { Jws, Jwks } from "effect/jose"
 import { AccountProvider } from "./AccountProvider.ts"
 import { type ClaimSet, pick, requestedClaims } from "./Claims.ts"
 import type { Client } from "./Client.ts"
@@ -11,6 +11,7 @@ import { InvalidRequest } from "./OAuthError.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import { Secrets } from "./Secrets.ts"
 import { Subjects } from "./Subjects.ts"
+import { TokenSigner } from "./TokenSigner.ts"
 
 export class AccountGone extends Schema.TaggedError<
   AccountGone,
@@ -39,7 +40,7 @@ export type VerifiedHint = {
   readonly session: Option.Option<SessionId>
 }
 
-const digestOf = (algorithm: Jwk.AsymmetricAlgorithm): Digest.Algorithm => {
+const digestOf = (algorithm: string): Digest.Algorithm => {
   if (algorithm.endsWith("256")) return Digest.sha256
   if (algorithm.endsWith("384")) return Digest.sha384
 
@@ -76,6 +77,7 @@ export class IdTokens extends Context.Service<
       const secrets = yield* Secrets
       const accounts = yield* AccountProvider
       const subjects = yield* Subjects
+      const signer = yield* TokenSigner
       const signature = yield* Signature.Signature
 
       const sign = Effect.fn("IdTokens.sign")(
@@ -88,12 +90,11 @@ export class IdTokens extends Context.Service<
           const account = yield* accounts.find(grant.signIn.account)
           if (Option.isNone(account)) return yield* new AccountGone()
 
-          const key = yield* keys.signing(client.idTokenAlgorithm)
           const now = yield* DateTime.now
           const issuedAt = seconds(now)
           const subject = yield* subjects.of(client, grant.signIn.account)
           const accessTokenHash = yield* secrets.halfHash(
-            digestOf(key.algorithm),
+            digestOf(client.idTokenAlgorithm),
             options.accessToken,
           )
           const claims = {
@@ -112,11 +113,12 @@ export class IdTokens extends Context.Service<
             auth_time: seconds(grant.signIn.at),
             at_hash: accessTokenHash,
           }
-          const token = yield* Jwt.sign(Schema.JsonObject, claims, key, { typ: "JWT" }).pipe(
-            Effect.provideService(Signature.Signature, signature),
-          )
 
-          return Redacted.value(token)
+          return yield* signer.sign({
+            algorithm: client.idTokenAlgorithm,
+            type: "JWT",
+            claims,
+          })
         },
         Effect.mapError((error) =>
           error._tag === "AccountGone" ? error : new IdTokenUnavailable({ cause: error }),

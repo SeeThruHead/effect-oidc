@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Schema } from "effect"
 import type { ClaimSet } from "./Claims.ts"
-import { BrowserToken, InteractionId, SessionToken } from "./Ids.ts"
+import { BrowserToken, InteractionId, SessionId, SessionToken } from "./Ids.ts"
 import * as OAuthError from "./OAuthError.ts"
 import * as Registry from "./Registry.ts"
 
@@ -28,6 +28,8 @@ export const Reply = Schema.TaggedUnion({
   Redirect: { location: Schema.String },
   AutoSubmit: { action: Schema.String, fields: Schema.Record(Schema.String, Schema.String) },
   Interact: { interaction: InteractionId },
+  ConfirmLogout: { interaction: InteractionId },
+  LoggedOut: { frames: Schema.Array(Schema.String), next: Schema.optionalKey(Schema.String) },
   Failed: {
     code: Schema.String,
     description: Schema.String,
@@ -46,7 +48,7 @@ export type Reply = typeof Reply.Type
 
 export const SessionChange = Schema.TaggedUnion({
   Keep: {},
-  Start: { session: SessionToken },
+  Start: { session: SessionToken, id: SessionId },
   End: {},
 })
 export type SessionChange = typeof SessionChange.Type

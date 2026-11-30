@@ -25,5 +25,21 @@ export const plans: Readonly<Record<string, Readonly<Record<string, string>>>> =
     server_metadata: "discovery",
     client_registration: "static_client",
   },
+  "oidcc-rp-initiated-logout-certification-test-plan": {
+    response_type: "code",
+    client_registration: "static_client",
+  },
+  "oidcc-backchannel-rp-initiated-logout-certification-test-plan": {
+    response_type: "code",
+    client_registration: "static_client",
+  },
+  "oidcc-frontchannel-rp-initiated-logout-certification-test-plan": {
+    response_type: "code",
+    client_registration: "static_client",
+  },
+  "oidcc-session-management-certification-test-plan": {
+    response_type: "code",
+    client_registration: "static_client",
+  },
   "oidcc-config-certification-test-plan": {},
 }

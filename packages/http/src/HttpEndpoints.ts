@@ -3,6 +3,7 @@ import { BrowserToken, SessionToken } from "@effect-oidc/core/Ids"
 import { Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, type HttpServerResponse } from "effect/http"
 import * as BrowserCookies from "./BrowserCookies.ts"
+import { HttpOptions } from "./HttpOptions.ts"
 import * as Replies from "./Replies.ts"
 
 const PROOF_HEADERS = ["dpop", "client-certificate"] as const
@@ -73,12 +74,13 @@ export const callOf = Effect.fnUntraced(function* (request: HttpServerRequest.Ht
   return call
 })
 
-export const respond = (answer: Answer, options: Options): HttpServerResponse.HttpServerResponse =>
-  BrowserCookies.apply(answer, Replies.responseTo(answer.reply, options))
+export const respond = (
+  answer: Answer,
+  options: HttpOptions["Service"],
+): HttpServerResponse.HttpServerResponse =>
+  BrowserCookies.apply(answer, Replies.responseTo(answer.reply, options), options)
 
-export type Options = Replies.Pages
-
-export const handle = (endpoint: Endpoint, options: Options) =>
+export const handle = (endpoint: Endpoint, options: HttpOptions["Service"]) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest
     const call = yield* Effect.option(callOf(request))
@@ -89,17 +91,17 @@ export const handle = (endpoint: Endpoint, options: Options) =>
     return respond(answer, options)
   }).pipe(Effect.withSpan(`Endpoint.${endpoint.name}`))
 
-export const layer = (options: Options) =>
-  Layer.effectDiscard(
-    Effect.gen(function* () {
-      const router = yield* HttpRouter.HttpRouter
-      const endpoints = yield* Endpoints
-      const installed = yield* endpoints.all
+export const layer = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const router = yield* HttpRouter.HttpRouter
+    const endpoints = yield* Endpoints
+    const options = yield* HttpOptions
+    const installed = yield* endpoints.all
 
-      yield* Effect.forEach(installed, (endpoint) =>
-        Effect.forEach(endpoint.methods, (method) =>
-          router.add(method, Replies.pathOf(endpoint.path), handle(endpoint, options)),
-        ),
-      )
-    }),
-  )
+    yield* Effect.forEach(installed, (endpoint) =>
+      Effect.forEach(endpoint.methods, (method) =>
+        router.add(method, Replies.pathOf(endpoint.path), handle(endpoint, options)),
+      ),
+    )
+  }),
+)

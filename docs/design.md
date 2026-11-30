@@ -67,19 +67,20 @@ and a `Reply` into its response, so it holds no protocol rule. Each endpoint als
 The core has a fixed set of registries. A feature is a Layer that adds to them while the program is built, the way a
 route layer adds to `HttpRouter`. Without the layer, the feature is absent: no route, no metadata, no behaviour.
 
-| Registry               | What an extension adds                                       | Used by                                        |
-| ---------------------- | ------------------------------------------------------------ | ---------------------------------------------- |
-| `Endpoints`            | an endpoint                                                  | every adapter derives its routes from the list |
-| `Metadata`             | fields of the discovery document                             | Discovery                                      |
-| `GrantTypes`           | a `grant_type` and its handler                               | Token endpoint                                 |
-| `ClientAuthentication` | an authentication method                                     | every endpoint that authenticates clients      |
-| `RequestResolution`    | a step that turns `request` or `request_uri` into parameters | PAR, JAR, request objects                      |
-| `AuthorizationChecks`  | a check on the resolved request, given the client            | FAPI, RAR, resource indicators                 |
-| `ResponseModes`        | an encoding of the authorization response                    | fragment, form_post, JARM                      |
-| `Confirmations`        | a way to bind a token to a key, and to check it              | DPoP, mTLS                                     |
-| `Subjects`             | a way to make a subject identifier                           | pairwise                                       |
-| `IssuedClaims`         | claims for ID tokens and access tokens                       | resource indicators, RAR, session id           |
-| `LogoutSteps`          | a step run, in order, when a session ends                    | back-channel, front-channel                    |
+| Registry                    | What an extension adds                                       | Used by                                        |
+| --------------------------- | ------------------------------------------------------------ | ---------------------------------------------- |
+| `Endpoints`                 | an endpoint                                                  | every adapter derives its routes from the list |
+| `Metadata`                  | fields of the discovery document                             | Discovery                                      |
+| `GrantTypes`                | a `grant_type` and its handler                               | Token endpoint                                 |
+| `ClientAuthentication`      | an authentication method                                     | every endpoint that authenticates clients      |
+| `RequestResolution`         | a step that turns `request` or `request_uri` into parameters | PAR, JAR, request objects                      |
+| `AuthorizationChecks`       | a check on the resolved request, given the client            | FAPI, RAR, resource indicators                 |
+| `ResponseModes`             | an encoding of the authorization response                    | fragment, form_post, JARM                      |
+| `Confirmations`             | a way to bind a token to a key, and to check it              | DPoP, mTLS                                     |
+| `Subjects`                  | a way to make a subject identifier                           | pairwise                                       |
+| `IssuedClaims`              | claims for ID tokens and access tokens                       | resource indicators, RAR, session id           |
+| `AuthorizationFields`       | a field of the authorization response                        | session management                             |
+| `LogoutSteps` (in `logout`) | a step run, in order, when a session ends                    | back-channel, front-channel                    |
 
 Provider-wide options are arguments of the layer. Per-client options are fields of the client's metadata, which the
 extension decodes with its own Schema, so the core's `Client` never grows a field per extension. A setting is off until

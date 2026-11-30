@@ -1,7 +1,7 @@
 import { AccountProvider, AccountProviderError } from "@effect-oidc/core/AccountProvider"
 import { ClientRegistry, ClientRegistryError } from "@effect-oidc/core/ClientRegistry"
 import { Records, RecordsError } from "@effect-oidc/core/Records"
-import { Context, Effect, Layer, Ref } from "effect"
+import { Context, Effect, Layer, Option, Ref } from "effect"
 
 export class Faults extends Context.Service<Faults, Ref.Ref<ReadonlyArray<string>>>()(
   "@effect-oidc/tests/Faults",
@@ -51,12 +51,14 @@ export const clients = (real: Layer.Layer<ClientRegistry>) =>
       const faults = yield* Faults
 
       return ClientRegistry.of({
-        find: (id) =>
-          Effect.flatMap(Ref.get(faults), (down) =>
-            down.includes("clients")
-              ? Effect.fail(new ClientRegistryError({ cause: "down" }))
-              : registry.find(id),
-          ),
+        find: Effect.fnUntraced(function* (id) {
+          const down = yield* Ref.get(faults)
+          if (down.includes("clients")) return yield* new ClientRegistryError({ cause: "down" })
+          if (down.includes("no clients")) return Option.none()
+          if (down.includes("client gone after")) yield* Ref.set(faults, ["no clients"])
+
+          return yield* registry.find(id)
+        }),
       })
     }),
   ).pipe(Layer.provide(real))

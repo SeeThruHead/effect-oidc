@@ -16,9 +16,9 @@ type Registration = {
 }
 
 export const registrations: ReadonlyArray<Registration> = [
-  { id: "first", secret: "first-secret-for-the-suite-only", method: "client_secret_basic" },
-  { id: "second", secret: "second-secret-for-the-suite-only", method: "client_secret_basic" },
-  { id: "posted", secret: "posted-secret-for-the-suite-only", method: "client_secret_post" },
+  { id: "first", secret: "first-secret-used-by-the-suite-only", method: "client_secret_basic" },
+  { id: "second", secret: "second-secret-used-by-the-suite-only", method: "client_secret_basic" },
+  { id: "posted", secret: "posted-secret-used-by-the-suite-only", method: "client_secret_post" },
 ]
 
 export const clientsFor = Effect.fnUntraced(function* (suite: string, alias: string) {
@@ -45,7 +45,11 @@ export const clientsFor = Effect.fnUntraced(function* (suite: string, alias: str
         consent: "Required",
         pkce: "Optional",
         idTokenAlgorithm: "RS256",
-        metadata: {},
+        metadata: {
+          post_logout_redirect_uris: [`${suite}/test/a/${alias}/post_logout_redirect`],
+          backchannel_logout_uri: `${suite}/test/a/${alias}/backchannel_logout`,
+          frontchannel_logout_uri: `${suite}/test/a/${alias}/frontchannel_logout`,
+        },
       })
     }),
   )

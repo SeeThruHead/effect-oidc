@@ -16,6 +16,7 @@
   "dependencies": {
     "@effect-oidc/core": "workspace:*",
     "@effect-oidc/http": "workspace:*",
+    "@effect-oidc/logout": "workspace:*",
     "effect": "4.1.7"
   },
   "devDependencies": {

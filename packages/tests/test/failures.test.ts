@@ -1,7 +1,7 @@
 import { ClientRegistry } from "@effect-oidc/core/ClientRegistry"
 import { ClientId } from "@effect-oidc/core/Ids"
 import { assert, describe, layer } from "@effect/vitest"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Ref } from "effect"
 import { layer as siteLayer, visitor } from "../support/Browser.ts"
 import * as Failing from "../support/Failing.ts"
 import {
@@ -11,11 +11,14 @@ import {
   consented,
   exchange,
   interactionOf,
+  passTime,
   refresh,
   signIn,
   tokens,
+  web,
 } from "../support/Flow.ts"
 import { AllAccounts, AllClients } from "../support/Provider.ts"
+import { Receiver } from "../support/Receiver.ts"
 
 const { during } = Failing
 
@@ -140,6 +143,80 @@ layer(Site)("when something behind the provider is down", (it) => {
       }),
     )
   })
+
+  describe("logout", () => {
+    const signedInHint = Effect.gen(function* () {
+      const ada = yield* visitor
+      const { id_token = "" } = yield* tokens(ada)
+
+      return { ada, url: `/end-session?id_token_hint=${id_token}` }
+    })
+
+    it.effect.each(["insert logout-outbox", "remove sessions", "tagged grants", "clients"])(
+      "with %s failing shows an error, and the session is still there to end",
+      Effect.fn(function* (fault) {
+        const { ada, url } = yield* signedInHint
+        const failed = yield* during(fault, ada.get(url))
+        const again = yield* ada.get(url)
+
+        assert.strictEqual(failed.status, 400)
+        assert.include(failed.body, "server_error")
+        assert.include(again.body, "You are signed out")
+      }),
+    )
+
+    it.effect("confirming with records down is an error, not a sign-out", () =>
+      Effect.gen(function* () {
+        const { ada } = yield* signedInHint
+        const asked = yield* ada.get("/end-session")
+        const failed = yield* during("tagged grants", ada.post(asked.location.pathname, {}))
+
+        assert.strictEqual(failed.status, 500)
+      }),
+    )
+
+    it.effect("a client whose settings cannot be read has no return address", () =>
+      Effect.gen(function* () {
+        const nobody = yield* visitor
+        const reply = yield* nobody.get(
+          "/end-session?client_id=muddled&post_logout_redirect_uri=https://app.example/x",
+        )
+
+        assert.strictEqual(reply.status, 400)
+      }),
+    )
+
+    it.effect("the worker outlives records being down and a client being gone", () =>
+      Effect.gen(function* () {
+        const { statuses } = yield* Receiver
+        yield* Ref.set(statuses, 503)
+        const { ada, url } = yield* signedInHint
+        yield* ada.get(url)
+        yield* during("tagged logout-outbox", passTime(2))
+        yield* during("no clients", passTime(3))
+        yield* Ref.set(statuses, 200)
+        const { received } = yield* Receiver
+        const before = yield* Ref.get(received)
+        yield* passTime(30)
+        const after = yield* Ref.get(received)
+
+        assert.strictEqual(after.length, before.length)
+      }),
+    )
+  })
+
+  it.effect("introspecting a token whose client is gone says inactive", () =>
+    Effect.gen(function* () {
+      const ada = yield* visitor
+      const { access_token } = yield* tokens(ada)
+      const reply = yield* during(
+        "client gone after",
+        ada.post("/introspect", { token: access_token }, web),
+      )
+
+      assert.deepStrictEqual(reply.json, { active: false })
+    }),
+  )
 
   it.effect("a JSON body that is not JSON is a bad request", () =>
     Effect.gen(function* () {

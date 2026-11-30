@@ -2,9 +2,15 @@ import type { Reply } from "@effect-oidc/core/Endpoint"
 import type { InteractionId } from "@effect-oidc/core/Ids"
 import { HttpServerResponse, type HttpRouter } from "effect/http"
 import { escape } from "./Html.ts"
+import * as Scripts from "./Scripts.ts"
 
 export type Pages = {
   readonly interactionUrl: (interaction: InteractionId) => string
+  readonly logoutUrl: (interaction: InteractionId) => string
+  readonly loggedOutPage: (view: {
+    readonly frames: ReadonlyArray<string>
+    readonly next: string | undefined
+  }) => string
   readonly errorPage: (error: { readonly code: string; readonly description: string }) => string
 }
 
@@ -24,13 +30,15 @@ const neverStored = { "cache-control": "no-store", pragma: "no-cache" }
 
 const published = { "cache-control": "public, max-age=300" }
 
-const SUBMIT = "document.forms[0].submit()"
+const frameSources = (frames: ReadonlyArray<string>): string =>
+  frames.length === 0 ? "'none'" : frames.map((frame) => new URL(frame).origin).join(" ")
 
-const SUBMIT_HASH = "sha256-ePniVEkSivX/c7XWBGafqh8tSpiRrKiqYeqbG7N1TOE="
-
-export const pageHeaders = (script: string): Readonly<Record<string, string>> => ({
+export const pageHeaders = (
+  script: string,
+  frames: ReadonlyArray<string> = [],
+): Readonly<Record<string, string>> => ({
   ...neverStored,
-  "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; script-src ${script}; frame-ancestors 'none'; base-uri 'none'`,
+  "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; script-src ${script}; frame-src ${frameSources(frames)}; frame-ancestors 'none'; base-uri 'none'`,
   "referrer-policy": "no-referrer",
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
@@ -40,7 +48,7 @@ const hidden = ([name, value]: readonly [string, string]): string =>
   `<input type="hidden" name="${escape(name)}" value="${escape(value)}">`
 
 const autoSubmit = ({ action, fields }: Extract<Reply, { readonly _tag: "AutoSubmit" }>): string =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Continue</title></head><body><form method="post" action="${escape(action)}">${Object.entries(fields).map(hidden).join("")}<noscript><button>Continue</button></noscript></form><script>${SUBMIT}</script></body></html>`
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Continue</title></head><body><form method="post" action="${escape(action)}">${Object.entries(fields).map(hidden).join("")}<noscript><button>Continue</button></noscript></form><script>${Scripts.submit.code}</script></body></html>`
 
 const challenge = ({ code, description, scheme }: Failed): string =>
   code === "" ? scheme : `${scheme} error="${code}", error_description="${description}"`
@@ -78,13 +86,26 @@ export const responseTo = (reply: Reply, pages: Pages): Response => {
     case "AutoSubmit":
       return HttpServerResponse.text(autoSubmit(reply), {
         contentType: "text/html; charset=utf-8",
-        headers: pageHeaders(`'${SUBMIT_HASH}'`),
+        headers: pageHeaders(Scripts.submit.source),
       })
     case "Interact":
       return HttpServerResponse.redirect(pages.interactionUrl(reply.interaction), {
         status: 303,
         headers: neverStored,
       })
+    case "ConfirmLogout":
+      return HttpServerResponse.redirect(pages.logoutUrl(reply.interaction), {
+        status: 303,
+        headers: neverStored,
+      })
+    case "LoggedOut":
+      return HttpServerResponse.text(
+        pages.loggedOutPage({ frames: reply.frames, next: reply.next }),
+        {
+          contentType: "text/html; charset=utf-8",
+          headers: pageHeaders(Scripts.leaveOnceLoaded.source, reply.frames),
+        },
+      )
     case "Failed":
       return failedResponse(reply)
     case "Refused":

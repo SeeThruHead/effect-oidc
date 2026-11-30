@@ -1,6 +1,18 @@
 import { defineConfig } from "vitest/config"
 
-const shipped = ["core", "grant-authorization-code", "grant-refresh-token", "http", "ui-default"]
+const shipped = [
+  "core",
+  "grant-authorization-code",
+  "grant-refresh-token",
+  "http",
+  "introspection",
+  "logout",
+  "logout-backchannel",
+  "logout-frontchannel",
+  "revocation",
+  "session-management",
+  "ui-default",
+]
 
 export default defineConfig({
   test: {

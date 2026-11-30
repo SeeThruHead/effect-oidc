@@ -1,6 +1,7 @@
 import type { Client } from "@effect-oidc/core/Client"
 import type { Scope } from "@effect-oidc/core/Ids"
 import { escape } from "@effect-oidc/http/Html"
+import { leaveOnceLoaded } from "@effect-oidc/http/Scripts"
 import { Context, Layer } from "effect"
 
 export type SignInView = {
@@ -18,6 +19,13 @@ export type ConsentView = {
   readonly scopes: ReadonlyArray<Scope>
   readonly action: string
   readonly cancel: string
+}
+
+export type LogoutView = { readonly action: string }
+
+export type LoggedOutView = {
+  readonly frames: ReadonlyArray<string>
+  readonly next: string | undefined
 }
 
 export type ErrorView = { readonly code: string; readonly description: string }
@@ -64,6 +72,26 @@ const consent = ({ account, action, cancel, client, scopes }: ConsentView): stri
     `<h1>Allow ${escape(client.name)}?</h1><p>It asks to use this from ${escape(account)}.</p><form method="post" action="${escape(action)}"><ul>${scopes.map(scopeItem).join("")}</ul><button class="main" id="allow">Allow</button></form>${button(cancel, "Deny")}`,
   )
 
+const logout = ({ action }: LogoutView): string =>
+  page(
+    "Sign out",
+    `<h1>Sign out?</h1><p>This also signs you out of your other apps.</p><form method="post" action="${escape(action)}"><button class="main" id="sign-out">Sign out</button></form>`,
+  )
+
+const leave = (next: string): string =>
+  `<p><a id="continue" href="${escape(next)}">Continue</a></p><script>${leaveOnceLoaded.code}</script>`
+
+const frame = (url: string): string =>
+  `<iframe src="${escape(url)}" title="Signing out" hidden></iframe>`
+
+const loggedOut = ({ frames, next }: LoggedOutView): string =>
+  page(
+    "Signed out",
+    `<h1>You are signed out</h1>${frames.map(frame).join("")}${
+      next === undefined ? "<p>You can close this page.</p>" : leave(next)
+    }`,
+  )
+
 const error = ({ code, description }: ErrorView): string =>
   page(
     "Something went wrong",
@@ -75,8 +103,13 @@ export class Pages extends Context.Service<
   {
     readonly signIn: (view: SignInView) => string
     readonly consent: (view: ConsentView) => string
+    readonly logout: (view: LogoutView) => string
+    readonly loggedOut: (view: LoggedOutView) => string
     readonly error: (view: ErrorView) => string
   }
 >()("@effect-oidc/ui-default/Pages") {
-  static readonly layer = Layer.succeed(Pages, Pages.of({ signIn, consent, error }))
+  static readonly layer = Layer.succeed(
+    Pages,
+    Pages.of({ signIn, consent, logout, loggedOut, error }),
+  )
 }

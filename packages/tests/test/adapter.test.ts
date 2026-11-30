@@ -27,7 +27,10 @@ const Extensions = Layer.effectDiscard(
   }),
 )
 
-const Installed = Site.layer.pipe(Layer.provide(Extensions), Layer.provideMerge(Provider.layer()))
+const Installed = Site.layerWith({ stateCookie: false }).pipe(
+  Layer.provide(Extensions),
+  Layer.provideMerge(Provider.layer()),
+)
 
 layer(Installed)("an endpoint installed by an extension", (it) => {
   it.effect("is served by the adapter", () =>
@@ -59,6 +62,7 @@ layer(Installed)("an endpoint installed by an extension", (it) => {
       yield* ada.post("/leave", {})
       const cookies = yield* ada.cookies
 
+      assert.notProperty(cookies, "__Host-oidc-state")
       assert.notProperty(cookies, "__Host-oidc-session")
       assert.property(cookies, "__Host-oidc-browser")
     }),

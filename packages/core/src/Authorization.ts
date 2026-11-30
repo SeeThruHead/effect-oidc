@@ -15,6 +15,7 @@ import {
   type OAuthError,
 } from "./OAuthError.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
+import * as Registry from "./Registry.ts"
 import { ResponseModes, type Fields, type Target } from "./ResponseMode.ts"
 import * as Rule from "./Rule.ts"
 import { Secrets } from "./Secrets.ts"
@@ -30,6 +31,26 @@ export type Attempt = {
   readonly browser: BrowserToken
   readonly session: Option.Option<Session>
 }
+
+export type AuthorizationField = (granted: {
+  readonly client: Client
+  readonly request: AuthorizationRequest
+  readonly session: Session
+}) => Effect.Effect<Fields>
+
+export class AuthorizationFields extends Context.Service<
+  AuthorizationFields,
+  Registry.Registry<AuthorizationField>
+>()("@effect-oidc/core/AuthorizationFields") {
+  static readonly layer = Layer.effect(
+    AuthorizationFields,
+    Registry.make<AuthorizationField>("AuthorizationFields"),
+  )
+}
+
+const withCode = (code: string): Fields => ({ code })
+
+const merged = (all: Fields, each: Fields): Fields => ({ ...all, ...each })
 
 const isTooOld = (session: Session, maxAge: number | undefined, now: DateTime.Utc): boolean => {
   if (maxAge === undefined) return false
@@ -52,6 +73,7 @@ export class Authorization extends Context.Service<
     Effect.gen(function* () {
       const { issuer, lifetimes, sharedSession } = yield* ProviderConfig
       const modes = yield* ResponseModes
+      const extraFields = yield* AuthorizationFields
       const grants = yield* Grants
       const consents = yield* Consents
       const subjects = yield* Subjects
@@ -114,7 +136,12 @@ export class Authorization extends Context.Service<
 
         const code = yield* grants.issueCode(grant)
 
-        return yield* respond(request.target, { code })
+        const contributions = yield* extraFields.all
+        const extra = yield* Effect.forEach(contributions, (field) =>
+          field({ client, request, session }),
+        )
+
+        return yield* respond(request.target, Array.reduce(extra, withCode(code), merged))
       })
 
       const usableSession = ({ performed, session }: Attempt): Option.Option<Session> =>

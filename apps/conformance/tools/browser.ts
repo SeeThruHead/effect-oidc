@@ -54,9 +54,86 @@ const seesError = authorize([
   },
 ])
 
-export const browser = signsIn
+const endSession = (tasks: ReadonlyArray<Task>) => [{ match: `${OP}/end-session*`, tasks }]
+
+const returns: Task = { task: "Return to the app", match: "*/test/*/post_logout_redirect*" }
+
+const signsOut = endSession([
+  {
+    task: "Signed out page with frames",
+    match: `${OP}/end-session*`,
+    optional: true,
+    commands: [["wait", "contains", "post_logout_redirect", 10]],
+  },
+  returns,
+])
+
+const seesLogoutError = [
+  ...signsIn,
+  ...endSession([
+    {
+      task: "Expect an error page",
+      match: `${OP}/end-session*`,
+      commands: [["wait", "xpath", "//*", 10, "Something went wrong", "update-image-placeholder"]],
+    },
+  ]),
+]
+
+const confirmsLogout = [
+  ...signsIn,
+  ...endSession([
+    { task: "Confirm", match: `${OP}/logout/*`, commands: [["click", "id", "sign-out"]] },
+    {
+      task: "Expect the signed out page",
+      match: `${OP}/logout/*`,
+      commands: [["wait", "xpath", "//*", 10, "You are signed out", "update-image-placeholder"]],
+    },
+  ]),
+]
+
+const signsOutInPlace = [
+  ...signsIn,
+  ...endSession([
+    {
+      task: "Expect the signed out page",
+      match: `${OP}/end-session*`,
+      commands: [["wait", "xpath", "//*", 10, "You are signed out", "update-image-placeholder"]],
+    },
+  ]),
+]
+
+const checksSession = [
+  {
+    match: "*session_verify*",
+    tasks: [
+      {
+        task: "Session check page",
+        match: "*session_verify*",
+        commands: [["wait", "contains", "session_result", 10]],
+      },
+      { task: "Session result", match: "*session_result*" },
+    ],
+  },
+]
+
+export const browser = [...signsIn, ...signsOut, ...checksSession]
 
 export const override = {
+  ...Object.fromEntries(
+    [
+      "bad-post-logout-redirect-uri",
+      "query-added-to-post-logout-redirect-uri",
+      "modified-id-token-hint",
+      "bad-id-token-hint",
+    ].map((name) => [`oidcc-rp-initiated-logout-${name}`, { browser: seesLogoutError }]),
+  ),
+  ...Object.fromEntries(
+    ["no-id-token-hint", "no-params", "only-state"].map((name) => [
+      `oidcc-rp-initiated-logout-${name}`,
+      { browser: confirmsLogout },
+    ]),
+  ),
+  "oidcc-rp-initiated-logout-no-post-logout-redirect-uri": { browser: signsOutInPlace },
   "oidcc-prompt-login": { browser: signsInAgain },
   "oidcc-max-age-1": { browser: signsInAgain },
   "oidcc-ensure-registered-redirect-uri": { browser: seesError },

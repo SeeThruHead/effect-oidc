@@ -152,7 +152,7 @@ export class Interactions extends Context.Service<
           session: Option.some(session),
         })
 
-        return { ...answered, session: { _tag: "Start" as const, session: token } }
+        return { ...answered, session: { _tag: "Start" as const, session: token, id: session.id } }
       }, asInteractionError)
 
       const keepAccount = Effect.fn("Interactions.keepAccount")(function* (visit: Visit) {

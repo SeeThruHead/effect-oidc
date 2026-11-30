@@ -39,6 +39,14 @@ jobs:
         run: bun run suite basic
       - name: Config OP
         run: bun run suite config
+      - name: RP-initiated logout
+        run: bun run suite rp-initiated-logout
+      - name: Back-channel logout
+        run: LOGOUT_CHANNELS=backchannel bun run suite:up && bun run suite backchannel-rp-initiated-logout
+      - name: Front-channel logout
+        run: LOGOUT_CHANNELS=frontchannel bun run suite:up && bun run suite frontchannel-rp-initiated-logout
+      - name: Session management
+        run: LOGOUT_CHANNELS=session bun run suite:up && bun run suite session-management
       - name: Stop
         if: always()
         run: bun run suite:down

@@ -1,7 +1,9 @@
 import { account, secondAccount } from "./Provider.ts"
 import * as HttpEndpoints from "@effect-oidc/http/HttpEndpoints"
+import * as SessionManagement from "@effect-oidc/session-management/SessionManagement"
 import { Authenticator, AuthenticatorError } from "@effect-oidc/ui-default/Authenticator"
 import * as InteractionRoutes from "@effect-oidc/ui-default/InteractionRoutes"
+import * as LogoutRoutes from "@effect-oidc/ui-default/LogoutRoutes"
 import { Pages } from "@effect-oidc/ui-default/Pages"
 import { Array, Context, Effect, Layer, Option, Record, Redacted, Ref, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -70,70 +72,78 @@ const kept = (
 export class Site extends Context.Service<Site, { readonly visitor: Effect.Effect<Visitor> }>()(
   "@effect-oidc/tests/Site",
 ) {
-  static readonly layer = Layer.effect(
-    Site,
-    Effect.gen(function* () {
-      const pages = yield* Pages
-      const context = yield* Effect.context<
-        Layer.Success<ReturnType<typeof Provider.layer>> | Pages
-      >()
-      const routes = Layer.mergeAll(
-        HttpEndpoints.layer(InteractionRoutes.optionsFrom(pages)),
-        InteractionRoutes.layer,
-      ).pipe(Layer.provide(TestAuthenticator), Layer.provide(Layer.succeedContext(context)))
-      const app = yield* HttpRouter.toHttpEffect(routes)
+  static readonly layerWith = (settings: { readonly stateCookie: boolean }) =>
+    Layer.effect(
+      Site,
+      Effect.gen(function* () {
+        const context = yield* Effect.context<
+          Layer.Success<ReturnType<typeof Provider.layer>> | Pages
+        >()
+        const routes = Layer.mergeAll(
+          HttpEndpoints.layer,
+          InteractionRoutes.layer,
+          LogoutRoutes.layer,
+          SessionManagement.layer,
+        ).pipe(
+          Layer.provide(InteractionRoutes.layerOptions(settings)),
+          Layer.provide(TestAuthenticator),
+          Layer.provide(Layer.succeedContext(context)),
+        )
+        const app = yield* HttpRouter.toHttpEffect(routes)
 
-      const visitor = Effect.gen(function* () {
-        const jar = yield* Ref.make<Readonly<Record<string, string>>>({})
+        const visitor = Effect.gen(function* () {
+          const jar = yield* Ref.make<Readonly<Record<string, string>>>({})
 
-        const send = Effect.fnUntraced(function* (url: string, init: RequestInit) {
-          const cookies = yield* Ref.get(jar)
-          const headers = new Headers(init.headers)
-          headers.set(
-            "cookie",
-            Object.entries(cookies)
-              .map(([name, value]) => `${name}=${value}`)
-              .join("; "),
-          )
-          const request = HttpServerRequest.fromWeb(new Request(urlOf(url), { ...init, headers }))
-          const response = yield* app.pipe(
-            Effect.provideService(HttpServerRequest.HttpServerRequest, request),
-            Effect.scoped,
-            Effect.orDie,
-          )
-          const web = HttpServerResponse.toWeb(response)
-          yield* Ref.update(jar, (current) => kept(current, web.headers.getSetCookie()))
-          const body = yield* Effect.promise(() => web.text())
-          const reply: Reply = {
-            status: web.status,
-            location: new URL(web.headers.get("location") ?? "about:blank", Provider.issuer),
-            headers: web.headers,
-            body,
-            json: jsonOf(body),
+          const send = Effect.fnUntraced(function* (url: string, init: RequestInit) {
+            const cookies = yield* Ref.get(jar)
+            const headers = new Headers(init.headers)
+            headers.set(
+              "cookie",
+              Object.entries(cookies)
+                .map(([name, value]) => `${name}=${value}`)
+                .join("; "),
+            )
+            const request = HttpServerRequest.fromWeb(new Request(urlOf(url), { ...init, headers }))
+            const response = yield* app.pipe(
+              Effect.provideService(HttpServerRequest.HttpServerRequest, request),
+              Effect.scoped,
+              Effect.orDie,
+            )
+            const web = HttpServerResponse.toWeb(response)
+            yield* Ref.update(jar, (current) => kept(current, web.headers.getSetCookie()))
+            const body = yield* Effect.promise(() => web.text())
+            const reply: Reply = {
+              status: web.status,
+              location: new URL(web.headers.get("location") ?? "about:blank", Provider.issuer),
+              headers: web.headers,
+              body,
+              json: jsonOf(body),
+            }
+
+            return reply
+          })
+
+          const visits: Visitor = {
+            send,
+            get: (url, headers = {}) => send(url, { headers }),
+            post: (url, form, headers = {}) =>
+              send(url, {
+                method: "POST",
+                headers,
+                body: new URLSearchParams(form),
+              }),
+            cookies: Ref.get(jar),
+            forget: (name) => Ref.update(jar, Record.remove(name)),
           }
 
-          return reply
+          return visits
         })
 
-        const visits: Visitor = {
-          send,
-          get: (url, headers = {}) => send(url, { headers }),
-          post: (url, form, headers = {}) =>
-            send(url, {
-              method: "POST",
-              headers,
-              body: new URLSearchParams(form),
-            }),
-          cookies: Ref.get(jar),
-          forget: (name) => Ref.update(jar, Record.remove(name)),
-        }
+        return Site.of({ visitor })
+      }),
+    ).pipe(Layer.provide(Pages.layer))
 
-        return visits
-      })
-
-      return Site.of({ visitor })
-    }),
-  ).pipe(Layer.provide(Pages.layer))
+  static readonly layer = Site.layerWith({ stateCookie: true })
 }
 
 export const visitor = Effect.flatMap(Site, (site) => site.visitor)

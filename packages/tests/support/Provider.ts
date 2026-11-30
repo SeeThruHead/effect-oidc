@@ -11,12 +11,21 @@ import { Subjects } from "@effect-oidc/core/Subjects"
 import { Issuer, RedirectUri } from "@effect-oidc/core/Uris"
 import * as AuthorizationCodeGrant from "@effect-oidc/grant-authorization-code/AuthorizationCodeGrant"
 import * as RefreshTokenGrant from "@effect-oidc/grant-refresh-token/RefreshTokenGrant"
+import * as IntrospectionEndpoint from "@effect-oidc/introspection/IntrospectionEndpoint"
+import * as BackChannelLogout from "@effect-oidc/logout-backchannel/BackChannelLogout"
+import * as FrontChannelLogout from "@effect-oidc/logout-frontchannel/FrontChannelLogout"
+import { EndSessionEndpoint } from "@effect-oidc/logout/EndSessionEndpoint"
+import { Logout } from "@effect-oidc/logout/Logout"
+import * as RevocationEndpoint from "@effect-oidc/revocation/RevocationEndpoint"
 import { BunCrypto } from "@effect/platform-bun"
 import { Effect, Layer } from "effect"
+import * as Receiver from "./Receiver.ts"
 
 export const issuer = Issuer.make("https://op.example")
 
 export const callback = "https://app.example/callback"
+
+export const signedOut = "https://app.example/signed-out"
 
 export const secret = "the-web-client-secret"
 
@@ -89,8 +98,19 @@ const nativeClient = Client.make({
 })
 
 const clients = Effect.gen(function* () {
-  const web = yield* webClient("web", secret)
-  const other = yield* webClient("other", otherSecret, { consent: "Required" })
+  const web = yield* webClient("web", secret, {
+    metadata: {
+      post_logout_redirect_uris: [signedOut, `${signedOut}?kept=1`],
+      backchannel_logout_uri: "https://web.example/backchannel",
+    },
+  })
+  const other = yield* webClient("other", otherSecret, {
+    consent: "Required",
+    metadata: {
+      backchannel_logout_uri: "https://other.example/backchannel",
+      frontchannel_logout_uri: "https://other.example/frontchannel?a=1",
+    },
+  })
   const posted = yield* Secrets.pipe(
     Effect.flatMap((secrets) => secrets.hash(secret)),
     Effect.flatMap((hash) =>
@@ -109,7 +129,11 @@ const clients = Effect.gen(function* () {
 
   const online = yield* webClient("online", secret, { grantTypes: ["authorization_code"] })
 
-  return [web, other, posted, strict, unsigned, limited, online, nativeClient]
+  const muddled = yield* webClient("muddled", secret, {
+    metadata: { post_logout_redirect_uris: 1 },
+  })
+
+  return [muddled, web, other, posted, strict, unsigned, limited, online, nativeClient]
 })
 
 export type Options = Partial<Parameters<typeof ProviderConfig.layer>[0]> & {
@@ -140,7 +164,18 @@ export const Foundation = ({
     Subjects.layerPublic,
   ).pipe(Layer.provideMerge(BunCrypto.layer))
 
-export const Features = Layer.mergeAll(AuthorizationCodeGrant.layer, RefreshTokenGrant.layer)
+const SingleLogout = Layer.mergeAll(BackChannelLogout.layer, FrontChannelLogout.layer).pipe(
+  Layer.provideMerge(EndSessionEndpoint.layer),
+  Layer.provideMerge(Logout.layer),
+)
+
+export const Features = Layer.mergeAll(
+  AuthorizationCodeGrant.layer,
+  RefreshTokenGrant.layer,
+  RevocationEndpoint.layer,
+  IntrospectionEndpoint.layer(),
+  SingleLogout,
+).pipe(Layer.provideMerge(Receiver.layer))
 
 export const layer = (options: Options = {}) =>
   Features.pipe(Layer.provideMerge(CoreProvider.layer), Layer.provideMerge(Foundation(options)))

@@ -1,0 +1,16 @@
+{
+  "plan": "oidcc-session-management-certification-test-plan",
+  "suite": "release-v5.3.5",
+  "modules": [
+    {
+      "module": "oidcc-session-management-discovery-endpoint-verification",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-session-management-rp-initiated-logout",
+      "result": "PASSED",
+      "findings": []
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { Layer } from "effect"
-import { Authorization } from "./Authorization.ts"
+import { Authorization, AuthorizationFields } from "./Authorization.ts"
 import { AuthorizationEndpoint } from "./AuthorizationEndpoint.ts"
 import { ClientAuthentication } from "./ClientAuthentication.ts"
 import { Consents } from "./Consents.ts"
@@ -12,6 +12,7 @@ import { ResponseModes } from "./ResponseMode.ts"
 import { Secrets } from "./Secrets.ts"
 import { Sessions } from "./Sessions.ts"
 import { GrantTypes, TokenEndpoint } from "./TokenEndpoint.ts"
+import { TokenSigner } from "./TokenSigner.ts"
 import { TokenIssuer } from "./TokenIssuer.ts"
 import { UserInfoEndpoint } from "./UserInfoEndpoint.ts"
 
@@ -20,11 +21,15 @@ const registries = Layer.mergeAll(
   Metadata.layer,
   GrantTypes.layer,
   ResponseModes.layer,
+  AuthorizationFields.layer,
 )
 
 const state = Layer.mergeAll(Grants.layer, Sessions.layer, Consents.layer)
 
-const tokens = TokenIssuer.layer.pipe(Layer.provideMerge(IdTokens.layer))
+const tokens = TokenIssuer.layer.pipe(
+  Layer.provideMerge(IdTokens.layer),
+  Layer.provideMerge(TokenSigner.layer),
+)
 
 const flow = Layer.mergeAll(Interactions.layer, AuthorizationEndpoint.layer).pipe(
   Layer.provideMerge(Authorization.layer),

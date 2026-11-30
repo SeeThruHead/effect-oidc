@@ -10,13 +10,20 @@
     "serve": "bun src/main.ts",
     "suite": "suite/plan.sh",
     "suite:up": "suite/up.sh",
-    "suite:down": "suite/down.sh"
+    "suite:down": "suite/down.sh",
+    "suite:summary": "bun tools/summary.ts"
   },
   "dependencies": {
     "@effect-oidc/core": "workspace:*",
     "@effect-oidc/grant-authorization-code": "workspace:*",
     "@effect-oidc/grant-refresh-token": "workspace:*",
     "@effect-oidc/http": "workspace:*",
+    "@effect-oidc/introspection": "workspace:*",
+    "@effect-oidc/logout": "workspace:*",
+    "@effect-oidc/logout-backchannel": "workspace:*",
+    "@effect-oidc/logout-frontchannel": "workspace:*",
+    "@effect-oidc/revocation": "workspace:*",
+    "@effect-oidc/session-management": "workspace:*",
     "@effect-oidc/ui-default": "workspace:*",
     "@effect/platform-bun": "4.1.7",
     "effect": "4.1.7"

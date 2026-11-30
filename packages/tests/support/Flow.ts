@@ -1,4 +1,7 @@
 import { Effect, Schema } from "effect"
+import { Digest } from "effect/crypto"
+import { Base64 } from "effect/encoding"
+import { TestClock } from "effect/testing"
 import type { Reply, Visitor } from "./Browser.ts"
 import { callback, secret } from "./Provider.ts"
 
@@ -31,6 +34,7 @@ export const signIn = Effect.fnUntraced(function* (
   username = "ada",
 ) {
   const asked = yield* visitor.get(authorizeUrl(changes))
+  if (codeIn(asked) !== "") return asked
 
   return yield* visitor.post(`${interactionOf(asked)}/sign-in`, { username, password: "right" })
 })
@@ -103,3 +107,18 @@ export const consented = Effect.fnUntraced(function* (visitor: Visitor) {
 
   return yield* tokensIn(answered.json)
 })
+
+export const sourceOf = Effect.fnUntraced(function* (script: string) {
+  const digest = yield* Digest.Digest
+  const bytes = yield* digest.digest(Digest.sha256, new TextEncoder().encode(script))
+
+  return `'sha256-${Base64.encode(bytes)}'`
+})
+
+export const passTime = (minutes: number) =>
+  Effect.forEach(
+    Array.from({ length: minutes * 2 }),
+    () =>
+      Effect.andThen(TestClock.adjust("30 seconds"), TestClock.withLive(Effect.sleep("2 millis"))),
+    { discard: true },
+  )

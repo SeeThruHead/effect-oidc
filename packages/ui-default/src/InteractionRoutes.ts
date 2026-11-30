@@ -1,11 +1,12 @@
 import { InteractionId, Scope } from "@effect-oidc/core/Ids"
 import { Interactions, type Shown, type Visit } from "@effect-oidc/core/Interactions"
-import { browserOf, formOf, respond, type Options } from "@effect-oidc/http/HttpEndpoints"
-import { pageHeaders } from "@effect-oidc/http/Replies"
+import { browserOf, formOf, respond } from "@effect-oidc/http/HttpEndpoints"
+import { HttpOptions } from "@effect-oidc/http/HttpOptions"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpRouter, HttpServerRequest } from "effect/http"
 import { Authenticator } from "./Authenticator.ts"
 import { Pages } from "./Pages.ts"
+import * as Problems from "./Problems.ts"
 
 const decodePath = HttpRouter.schemaPathParams(Schema.Struct({ id: InteractionId }))
 
@@ -16,13 +17,6 @@ const decodeSignIn = Schema.decodeUnknownEffect(
 const isScope = Schema.is(Scope)
 
 const pathTo = (id: InteractionId, step: string): string => `/interaction/${id}${step}`
-
-const html = (text: string, status: number) =>
-  HttpServerResponse.text(text, {
-    status,
-    contentType: "text/html; charset=utf-8",
-    headers: pageHeaders("'none'"),
-  })
 
 const visitOf = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
@@ -39,10 +33,19 @@ const visitOf = Effect.gen(function* () {
 
 const form = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 
-export const optionsFrom = (pages: Pages["Service"]): Options => ({
-  interactionUrl: (id) => pathTo(id, ""),
-  errorPage: pages.error,
-})
+export const layerOptions = (settings: { readonly stateCookie: boolean }) =>
+  Layer.effect(
+    HttpOptions,
+    Effect.map(Pages, (pages) =>
+      HttpOptions.of({
+        ...settings,
+        interactionUrl: (id) => pathTo(id, ""),
+        logoutUrl: (id) => `/logout/${id}`,
+        loggedOutPage: pages.loggedOut,
+        errorPage: pages.error,
+      }),
+    ),
+  )
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -50,7 +53,7 @@ export const layer = Layer.effectDiscard(
     const interactions = yield* Interactions
     const authenticator = yield* Authenticator
     const pages = yield* Pages
-    const options = optionsFrom(pages)
+    const options = yield* HttpOptions
 
     const signInPage = (visit: Visit, shown: Shown, problem: string | undefined): string =>
       pages.signIn({
@@ -77,31 +80,18 @@ export const layer = Layer.effectDiscard(
       })
     }
 
-    const gone = (error: { readonly _tag: string; readonly message: string }) =>
-      error._tag === "InteractionGone"
-        ? html(pages.error({ code: "interaction_gone", description: error.message }), 410)
-        : html(pages.error({ code: "server_error", description: "try again in a moment" }), 500)
-
-    const route = <E extends { readonly _tag: string; readonly message: string }, R>(
-      handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
-    ) =>
-      handler.pipe(
-        Effect.tapError((error) =>
-          error._tag === "InteractionGone" ? Effect.void : Effect.logError(error),
-        ),
-        Effect.catch((error) => Effect.succeed(gone(error))),
-      )
+    const route = Problems.shown(pages)
 
     const ask = Effect.gen(function* () {
       const visit = yield* visitOf
-      const shown = yield* interactions.show(visit)
+      const current = yield* interactions.show(visit)
 
-      return html(questionPage(visit, shown), 200)
+      return Problems.html(questionPage(visit, current), 200)
     })
 
     const signIn = Effect.gen(function* () {
       const visit = yield* visitOf
-      const shown = yield* interactions.show(visit)
+      const current = yield* interactions.show(visit)
       const credentials = yield* Effect.flatMap(form, (pairs) =>
         decodeSignIn(Object.fromEntries(pairs)),
       )
@@ -110,7 +100,10 @@ export const layer = Layer.effectDiscard(
         password: Redacted.make(credentials.password),
       })
       if (Option.isNone(verified))
-        return html(signInPage(visit, shown, "That username or password is not right."), 401)
+        return Problems.html(
+          signInPage(visit, current, "That username or password is not right."),
+          401,
+        )
 
       const answer = yield* interactions.signIn(visit, verified.value)
 

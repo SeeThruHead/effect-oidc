@@ -1,0 +1,16 @@
+{
+  "plan": "oidcc-backchannel-rp-initiated-logout-certification-test-plan",
+  "suite": "release-v5.3.5",
+  "modules": [
+    {
+      "module": "oidcc-backchannel-logout-discovery-endpoint-verification",
+      "result": "PASSED",
+      "findings": []
+    },
+    {
+      "module": "oidcc-backchannel-rp-initiated-logout",
+      "result": "PASSED",
+      "findings": []
+    }
+  ]
+}

@@ -31,6 +31,7 @@ services:
       SUITE_URL: https://localhost.emobix.co.uk:8443
       SUITE_ALIAS: effect-oidc
       PORT: "9443"
+      LOGOUT_CHANNELS: "${LOGOUT_CHANNELS:-}"
       TLS_CERTIFICATE: .data/op.crt
       TLS_KEY: .data/op.key
     volumes: ["../../..:/repo:ro"]

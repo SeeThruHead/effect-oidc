@@ -9,6 +9,7 @@ import {
   exchange,
   interactionOf,
   signIn,
+  sourceOf,
   tokens,
   tokensIn,
 } from "../support/Flow.ts"
@@ -190,15 +191,12 @@ layer(siteLayer())("authorization", (it) => {
         const ada = yield* visitor
         const reply = yield* signIn(ada, { response_mode: "form_post", state: `"><b>` })
         const script = /<script>(.*)<\/script>/.exec(reply.body)?.[1] ?? ""
-        const digest = yield* Effect.promise(() =>
-          crypto.subtle.digest("SHA-256", new TextEncoder().encode(script)),
-        )
-        const hash = btoa(String.fromCodePoint(...new Uint8Array(digest)))
+        const source = yield* sourceOf(script)
 
         assert.strictEqual(reply.status, 200)
         assert.include(reply.body, `action="${callback}"`)
         assert.include(reply.body, `name="state" value="&#34;&#62;&#60;b&#62;"`)
-        assert.include(reply.headers.get("content-security-policy") ?? "", `'sha256-${hash}'`)
+        assert.include(reply.headers.get("content-security-policy") ?? "", source)
       }),
     )
   })

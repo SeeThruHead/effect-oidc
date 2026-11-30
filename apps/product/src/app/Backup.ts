@@ -13,6 +13,7 @@ export const keptTables: ReadonlyArray<string> = [
   "groups",
   "passkeys",
   "passwords",
+  "pictures",
   "registrations",
   "scim-targets",
   "signing-keys",

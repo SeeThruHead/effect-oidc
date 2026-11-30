@@ -18,6 +18,7 @@ import { Settings } from "../app/Settings.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
 import { LinkToken, OneTimeLinks } from "../links/OneTimeLinks.ts"
 import { Passwords } from "../passwords/Passwords.ts"
+import { Pictures } from "../users/Pictures.ts"
 import { displayName, Profile, type User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
 import { accountPage, linkSheet, policy } from "./ProductPages.ts"
@@ -69,6 +70,7 @@ export const layer = Layer.effectDiscard(
     const pages = yield* Pages
     const passkeys = yield* Passkeys
     const passwords = yield* Passwords
+    const pictures = yield* Pictures
     const self = yield* SelfService
     const signInLog = yield* SignInLog
     const startOwnSession = yield* makeStartOwnSession
@@ -117,6 +119,7 @@ export const layer = Layer.effectDiscard(
         apps: self.apps(user),
         audit: self.audit(user),
         password: passwords.status(user.id),
+        picture: pictures.addressFor(user.id),
       })
       const page = accountPage({
         ...own,

@@ -12,6 +12,7 @@ import type { Enrolment, Status } from "../passwords/Passwords.ts"
 import { displayName, type User } from "../users/User.ts"
 import * as Layout from "./Layout.ts"
 import * as PasskeyScript from "./PasskeyScript.ts"
+import * as PictureScript from "./PictureScript.ts"
 
 export const policy = { script: "'self'", connect: "'self'" }
 
@@ -154,6 +155,15 @@ const namesSection = (user: User): string => {
   )
 }
 
+const currentPicture = (address: string): string =>
+  `<p><img src="${escape(address)}" alt="Your picture" width="96" height="96"></p>${Layout.action("/account/picture/remove", "Remove the picture", "danger")}<p></p>`
+
+const pictureSection = (picture: Option.Option<string>): string =>
+  Layout.section(
+    "Your picture",
+    `${Option.match(picture, { onNone: () => "", onSome: currentPicture })}<form method="post" action="/account/picture" data-picture><input type="hidden" name="picture"><label>A new picture<input type="file" accept="image/*" required></label><p role="alert"></p><button class="main">Use this picture</button></form>`,
+  )
+
 const keyRow = ({
   createdAt,
   expiresAt,
@@ -236,6 +246,7 @@ export const accountPage = (view: {
   readonly keys: ReadonlyArray<typeof ApiKeyView.Type>
   readonly audit: ReadonlyArray<AuditEntry>
   readonly password: Status | undefined
+  readonly picture: Option.Option<string>
   readonly problem: string | undefined
 }): string =>
   Layout.layout(
@@ -245,6 +256,7 @@ export const accountPage = (view: {
       passkeySection(view.passkeys, view.problem),
       view.password === undefined ? "" : passwordSection(view.password),
       namesSection(view.user),
+      pictureSection(view.picture),
       Layout.section(
         "Where you are signed in",
         `${Layout.table(["Signed in", "Until", ""], view.sessions.map(sessionRow), "")}<p></p>${Layout.action("/account/sign-out-everywhere", "Sign out everywhere")}`,
@@ -263,5 +275,6 @@ export const accountPage = (view: {
         ),
       ),
       scriptTag,
+      `<script src="${PictureScript.PATH}" defer></script>`,
     ].join(""),
   )

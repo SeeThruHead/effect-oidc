@@ -59,6 +59,7 @@ import { Notices } from "../mail/Notices.ts"
 import * as AccountRoutes from "../pages/AccountRoutes.ts"
 import * as BrandingRoutes from "../pages/BrandingRoutes.ts"
 import * as PasswordRoutes from "../pages/PasswordRoutes.ts"
+import * as PictureRoutes from "../pages/PictureRoutes.ts"
 import * as ProductPages from "../pages/ProductPages.ts"
 import * as SignInRoutes from "../pages/SignInRoutes.ts"
 import { Visitors } from "../pages/Visitors.ts"
@@ -69,6 +70,7 @@ import * as ProvisioningRoutes from "../provisioning/ProvisioningRoutes.ts"
 import * as SignUpRoutes from "../signup/SignUpRoutes.ts"
 import { SignUps } from "../signup/SignUps.ts"
 import * as Accounts from "../users/Accounts.ts"
+import { Pictures } from "../users/Pictures.ts"
 import { Users } from "../users/Users.ts"
 import * as Bootstrap from "./Bootstrap.ts"
 import * as Database from "./Database.ts"
@@ -107,6 +109,7 @@ const PasskeyStore = Layer.unwrap(
 const People = Layer.mergeAll(
   Users.layer,
   Groups.layer,
+  Pictures.layer,
   OneTimeLinks.layer,
   AuditLog.layer,
   ApiKeys.layer,
@@ -264,6 +267,7 @@ export const layer = Layer.mergeAll(
   KeyRoutes.layer,
   SignUpRoutes.layer,
   AuditExport.layer,
+  PictureRoutes.layer,
   Api.layer,
   JsonRoutes.layer,
   McpTools.layer,

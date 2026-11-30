@@ -91,6 +91,21 @@ layer(Running.layer, { timeout: "60 seconds", excludeTestServices: true })(
           const link = yield* setupLink
           yield* setUp(page, link)
 
+          const photo = yield* act(() => page.screenshot())
+          yield* act(() =>
+            page
+              .getByLabel("A new picture", { exact: true })
+              .setInputFiles({ name: "me.png", mimeType: "image/png", buffer: photo }),
+          )
+          yield* press(page, "Use this picture")
+          const pictured = page.getByAltText("Your picture", { exact: true })
+          yield* act(() => pictured.waitFor())
+          const side = yield* act(() =>
+            pictured.evaluate((image) =>
+              image instanceof HTMLImageElement ? image.decode().then(() => image.naturalWidth) : 0,
+            ),
+          )
+
           yield* press(page, "Remove passkey")
           const lastPasskey = yield* act(() => page.getByText("add another passkey").count())
           yield* visit(page, "/account")
@@ -211,6 +226,7 @@ layer(Running.layer, { timeout: "60 seconds", excludeTestServices: true })(
           assert.match(secret, /^[\w-]{43}$/)
           assert.match(second, /^[\w-]{43}$/)
           assert.notStrictEqual(secret, second)
+          assert.strictEqual(side, 256)
           assert.include(exportedText, '"_tag":"AppChanged"')
           assert.include(tooLong, "1 to 90 days")
           assert.strictEqual(notOpen, 1)

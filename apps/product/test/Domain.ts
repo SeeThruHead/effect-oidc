@@ -6,6 +6,7 @@ import { AuditLog } from "../src/audit/AuditLog.ts"
 import { Groups } from "../src/groups/Groups.ts"
 import { OneTimeLinks } from "../src/links/OneTimeLinks.ts"
 import * as Accounts from "../src/users/Accounts.ts"
+import { Pictures } from "../src/users/Pictures.ts"
 import { Email, Username, type Profile } from "../src/users/User.ts"
 import { Users } from "../src/users/Users.ts"
 
@@ -35,7 +36,10 @@ const Breakable = Layer.effect(
   }),
 ).pipe(Layer.provide(Records.layerMemory))
 
+const NoPictures = Layer.mock(Pictures, { addressFor: () => Effect.succeedNone })
+
 export const layer = Accounts.layer.pipe(
+  Layer.provide(NoPictures),
   Layer.provideMerge(Layer.mergeAll(Users.layer, Groups.layer, OneTimeLinks.layer, AuditLog.layer)),
   Layer.provideMerge(Secrets.layer),
   Layer.provideMerge(Breakable),

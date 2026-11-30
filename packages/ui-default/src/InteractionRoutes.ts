@@ -87,7 +87,7 @@ export const layer = Layer.effectDiscard(
       const visit = yield* visitOf
       const current = yield* interactions.show(visit)
 
-      return Problems.html(questionPage(visit, current), 200)
+      return Problems.html(questionPage(visit, current), 200, pages.policy)
     })
 
     const signIn = Effect.gen(function* () {
@@ -104,6 +104,7 @@ export const layer = Layer.effectDiscard(
         return Problems.html(
           signInPage(visit, current, "That username or password is not right."),
           401,
+          pages.policy,
         )
 
       const answer = yield* interactions.signIn(visit, verified.value)

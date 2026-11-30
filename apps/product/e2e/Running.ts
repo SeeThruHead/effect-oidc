@@ -1,0 +1,119 @@
+import { Client } from "@effect-oidc/core/Client"
+import { ClientId, Scope } from "@effect-oidc/core/Ids"
+import * as Table from "@effect-oidc/core/Table"
+import { RedirectUri } from "@effect-oidc/core/Uris"
+import { BunHttpServer, BunServices } from "@effect/platform-bun"
+import { ConfigProvider, Context, Effect, FileSystem, Layer, Schema } from "effect"
+import { HttpRouter, HttpServerResponse } from "effect/http"
+import { chromium, type BrowserContext, type Page } from "playwright"
+import * as Server from "../src/app/Server.ts"
+import { Settings } from "../src/app/Settings.ts"
+
+const PORT = 18_090
+
+export const origin = `http://localhost:${PORT}`
+
+export const callback = `${origin}/app/callback`
+
+const app = Client.make({
+  id: ClientId.make("app"),
+  name: "Sprocket",
+  application: "Native",
+  authentication: { _tag: "Public" },
+  redirectUris: [RedirectUri.make(callback)],
+  grantTypes: ["authorization_code"],
+  responseTypes: ["code"],
+  scopes: ["openid", "profile", "groups"].map((name) => Scope.make(name)),
+  consent: "Implicit",
+  pkce: "Required",
+  idTokenAlgorithm: "ES256",
+  metadata: {},
+})
+
+const App = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const router = yield* HttpRouter.HttpRouter
+    const clients = yield* Table.make("clients", Client)
+    yield* Effect.orDie(clients.put(app.id, app, {}))
+    yield* router.add("GET", "/app/callback", HttpServerResponse.text("back in the app"))
+  }),
+)
+
+class BrowserFailed extends Schema.TaggedError<BrowserFailed, { readonly brand: unique symbol }>()(
+  "BrowserFailed",
+  { cause: Schema.Defect() },
+) {}
+
+export const act = <A>(run: () => Promise<A>) =>
+  Effect.tryPromise({ try: run, catch: (cause) => new BrowserFailed({ cause }) })
+
+const launchBrowser = Effect.acquireRelease(
+  act(() => chromium.launch({ executablePath: "/usr/bin/chromium" })),
+  (browser) => Effect.ignore(act(() => browser.close())),
+)
+
+export class Running extends Context.Service<
+  Running,
+  {
+    readonly setupLink: Effect.Effect<string>
+    readonly newPerson: Effect.Effect<BrowserContext, BrowserFailed>
+  }
+>()("@effect-oidc/product/e2e/Running") {
+  static readonly layer = Layer.effect(
+    Running,
+    Effect.gen(function* () {
+      const files = yield* FileSystem.FileSystem
+      const directory = yield* files.makeTempDirectoryScoped()
+      yield* files.writeFileString(
+        `${directory}/wrapping-key`,
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      )
+      const Configured = Settings.layer.pipe(
+        Layer.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromUnknown({
+              OIDC_ISSUER: origin,
+              OIDC_APP_NAME: "Test ID",
+              OIDC_DATA_DIR: directory,
+              OIDC_WRAPPING_KEY_FILE: `${directory}/wrapping-key`,
+            }),
+          ),
+        ),
+        Layer.provide(BunServices.layer),
+      )
+      yield* Layer.build(
+        HttpRouter.serve(App.pipe(Layer.provideMerge(Server.layer))).pipe(
+          Layer.provide(BunHttpServer.layer({ port: PORT })),
+          Layer.provide(Configured),
+          Layer.provide(BunServices.layer),
+        ),
+      )
+      const browser = yield* launchBrowser
+
+      return Running.of({
+        setupLink: Effect.map(
+          Effect.orDie(files.readFileString(`${directory}/setup-link`)),
+          (text) => text.trim(),
+        ),
+        newPerson: act(() => browser.newContext()),
+      })
+    }),
+  ).pipe(Layer.provide(BunServices.layer))
+}
+
+export const withAuthenticator = Effect.fnUntraced(function* (page: Page) {
+  const session = yield* act(() => page.context().newCDPSession(page))
+  yield* act(() => session.send("WebAuthn.enable"))
+  yield* act(() =>
+    session.send("WebAuthn.addVirtualAuthenticator", {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    }),
+  )
+})

@@ -33,12 +33,21 @@ const published = { "cache-control": "public, max-age=300" }
 const frameSources = (frames: ReadonlyArray<string>): string =>
   frames.length === 0 ? "'none'" : frames.map((frame) => new URL(frame).origin).join(" ")
 
-export const pageHeaders = (
-  script: string,
-  frames: ReadonlyArray<string> = [],
-): Readonly<Record<string, string>> => ({
+export type PagePolicy = {
+  readonly script: string
+  readonly connect?: string
+  readonly frames?: ReadonlyArray<string>
+}
+
+export const closedPage: PagePolicy = { script: "'none'" }
+
+export const pageHeaders = ({
+  connect = "'none'",
+  frames = [],
+  script,
+}: PagePolicy): Readonly<Record<string, string>> => ({
   ...neverStored,
-  "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; script-src ${script}; frame-src ${frameSources(frames)}; frame-ancestors 'none'; base-uri 'none'`,
+  "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; script-src ${script}; connect-src ${connect}; frame-src ${frameSources(frames)}; frame-ancestors 'none'; base-uri 'none'`,
   "referrer-policy": "no-referrer",
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
@@ -93,7 +102,7 @@ export const responseTo = (reply: Reply, pages: Pages): Response => {
     case "AutoSubmit":
       return HttpServerResponse.text(autoSubmit(reply), {
         contentType: "text/html; charset=utf-8",
-        headers: pageHeaders(Scripts.submit.source),
+        headers: pageHeaders({ script: Scripts.submit.source }),
       })
     case "Interact":
       return HttpServerResponse.redirect(pages.interactionUrl(reply.interaction), {
@@ -110,7 +119,7 @@ export const responseTo = (reply: Reply, pages: Pages): Response => {
         pages.loggedOutPage({ frames: reply.frames, next: reply.next }),
         {
           contentType: "text/html; charset=utf-8",
-          headers: pageHeaders(Scripts.leaveOnceLoaded.source, reply.frames),
+          headers: pageHeaders({ script: Scripts.leaveOnceLoaded.source, frames: reply.frames }),
         },
       )
     case "Failed":
@@ -119,7 +128,7 @@ export const responseTo = (reply: Reply, pages: Pages): Response => {
       return HttpServerResponse.text(pages.errorPage(reply), {
         status: 400,
         contentType: "text/html; charset=utf-8",
-        headers: pageHeaders("'none'"),
+        headers: pageHeaders(closedPage),
       })
   }
 }

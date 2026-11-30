@@ -1,0 +1,147 @@
+import * as ClientAssertion from "@effect-oidc/client-assertion/ClientAssertion"
+import { ClientDocuments } from "@effect-oidc/client-documents/ClientDocuments"
+import { ClientKeys } from "@effect-oidc/client-documents/ClientKeys"
+import { ClientRegistry } from "@effect-oidc/core/ClientRegistry"
+import * as Provider from "@effect-oidc/core/Provider"
+import { ProviderConfig, standardScopes } from "@effect-oidc/core/ProviderConfig"
+import { Records } from "@effect-oidc/core/Records"
+import { Secrets } from "@effect-oidc/core/Secrets"
+import { Subjects } from "@effect-oidc/core/Subjects"
+import * as AuthorizationCodeGrant from "@effect-oidc/grant-authorization-code/AuthorizationCodeGrant"
+import * as RefreshTokenGrant from "@effect-oidc/grant-refresh-token/RefreshTokenGrant"
+import * as HttpEndpoints from "@effect-oidc/http/HttpEndpoints"
+import * as IntrospectionEndpoint from "@effect-oidc/introspection/IntrospectionEndpoint"
+import { RotatingKeys } from "@effect-oidc/keys-rotating/RotatingKeys"
+import * as BackChannelLogout from "@effect-oidc/logout-backchannel/BackChannelLogout"
+import * as FrontChannelLogout from "@effect-oidc/logout-frontchannel/FrontChannelLogout"
+import { EndSessionEndpoint } from "@effect-oidc/logout/EndSessionEndpoint"
+import { Logout } from "@effect-oidc/logout/Logout"
+import * as RevocationEndpoint from "@effect-oidc/revocation/RevocationEndpoint"
+import { Authenticator } from "@effect-oidc/ui-default/Authenticator"
+import * as InteractionRoutes from "@effect-oidc/ui-default/InteractionRoutes"
+import * as LogoutRoutes from "@effect-oidc/ui-default/LogoutRoutes"
+import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
+import { BunCrypto } from "@effect/platform-bun"
+import { Duration, Effect, Layer, Redacted } from "effect"
+import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
+import * as ClientAccess from "../access/ClientAccess.ts"
+import { AuditLog } from "../audit/AuditLog.ts"
+import { Groups } from "../groups/Groups.ts"
+import { OneTimeLinks } from "../links/OneTimeLinks.ts"
+import * as AccountRoutes from "../pages/AccountRoutes.ts"
+import * as ProductPages from "../pages/ProductPages.ts"
+import * as SignInRoutes from "../pages/SignInRoutes.ts"
+import { Visitors } from "../pages/Visitors.ts"
+import * as Accounts from "../users/Accounts.ts"
+import { Users } from "../users/Users.ts"
+import * as Bootstrap from "./Bootstrap.ts"
+import * as Database from "./Database.ts"
+import { Settings } from "./Settings.ts"
+
+const PURGE_EVERY = Duration.hours(1)
+
+const Keys = Layer.unwrap(
+  Effect.map(Settings, ({ wrappingKey }) =>
+    RotatingKeys.layer({
+      algorithms: ["RS256", "ES256", "EdDSA"],
+      wrappingKey: Redacted.make({ kty: "oct", k: Redacted.value(wrappingKey) }),
+      announceFor: Duration.days(1),
+      rotateEvery: Duration.days(90),
+      keepFor: Duration.days(1),
+    }),
+  ),
+)
+
+const Configured = Layer.unwrap(
+  Effect.map(Settings, ({ issuer }) =>
+    ProviderConfig.layer({ issuer, scopes: { ...standardScopes, groups: ["groups"] } }),
+  ),
+)
+
+const PasskeyStore = Layer.unwrap(
+  Effect.map(Settings, ({ appName, origin, rpId }) =>
+    Passkeys.layer({ rpId, name: appName, origins: [origin], userVerification: "required" }),
+  ),
+)
+
+const People = Layer.mergeAll(Users.layer, Groups.layer, OneTimeLinks.layer, AuditLog.layer)
+
+const Foundation = Layer.mergeAll(
+  ClientRegistry.layerRecords,
+  Accounts.layer,
+  PasskeyStore,
+  Keys,
+  Subjects.layerPublic,
+  Records.layerPurge(PURGE_EVERY),
+).pipe(
+  Layer.provideMerge(People),
+  Layer.provideMerge(Configured),
+  Layer.provide(Secrets.layer),
+  Layer.provideMerge(Database.layer),
+  Layer.provideMerge(BunCrypto.layer),
+)
+
+const SingleLogout = Layer.mergeAll(BackChannelLogout.layer, FrontChannelLogout.layer).pipe(
+  Layer.provideMerge(EndSessionEndpoint.layer),
+  Layer.provideMerge(Logout.layer),
+)
+
+const Features = Layer.mergeAll(
+  AuthorizationCodeGrant.layer,
+  RefreshTokenGrant.layer,
+  RevocationEndpoint.layer,
+  IntrospectionEndpoint.layer(),
+  ClientAssertion.layer,
+  ClientAccess.layer,
+  SingleLogout,
+).pipe(
+  Layer.provide(ClientKeys.layer),
+  Layer.provide(ClientDocuments.layer()),
+  Layer.provide(FetchHttpClient.layer),
+)
+
+const Core = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer).pipe(
+  Layer.provideMerge(Provider.layer),
+  Layer.provideMerge(Foundation),
+)
+
+const NoPasswords = Layer.succeed(
+  Authenticator,
+  Authenticator.of({ check: () => Effect.succeedNone }),
+)
+
+const Health = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const router = yield* HttpRouter.HttpRouter
+    const records = yield* Records
+    const probe = records.find({ table: "health", key: "probe" }).pipe(
+      Effect.as(HttpServerResponse.text("ok")),
+      Effect.orElseSucceed(() => HttpServerResponse.text("database", { status: 503 })),
+    )
+
+    yield* router.add("GET", "/healthz", probe)
+  }),
+)
+
+const Home = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const router = yield* HttpRouter.HttpRouter
+
+    yield* router.add("GET", "/", HttpServerResponse.redirect("/account", { status: 303 }))
+  }),
+)
+
+export const layer = Layer.mergeAll(
+  HttpEndpoints.layer,
+  InteractionRoutes.layer,
+  LogoutRoutes.layer,
+  SignInRoutes.layer,
+  AccountRoutes.layer,
+  Health,
+  Home,
+).pipe(
+  Layer.provide(InteractionRoutes.layerOptions({ stateCookie: false })),
+  Layer.provideMerge(ProductPages.layer),
+  Layer.provideMerge(Core),
+  Layer.provide(NoPasswords),
+)

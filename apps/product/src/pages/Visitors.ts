@@ -1,0 +1,74 @@
+import { Sessions, type Session, type SessionsUnavailable } from "@effect-oidc/core/Sessions"
+import { browserOf } from "@effect-oidc/http/HttpEndpoints"
+import { Context, Effect, Layer, Option, Schema } from "effect"
+import { HttpServerRequest } from "effect/http"
+import { Settings } from "../app/Settings.ts"
+import type { Seen } from "../audit/AuditLog.ts"
+import type { User } from "../users/User.ts"
+import { Users, type UsersUnavailable } from "../users/Users.ts"
+
+const LONGEST_AGENT = 300
+
+export class SignedOut extends Schema.TaggedError<SignedOut, { readonly brand: unique symbol }>()(
+  "SignedOut",
+  {},
+) {
+  override get message() {
+    return "you are signed out; use a sign-in link, or sign in from one of your apps"
+  }
+
+  get problemPage() {
+    return { code: "signed_out", status: 401 }
+  }
+}
+
+export type SignedIn = { readonly user: User; readonly session: Session }
+
+export class Visitors extends Context.Service<
+  Visitors,
+  {
+    readonly seen: (request: HttpServerRequest.HttpServerRequest) => Seen
+    readonly signedIn: (
+      request: HttpServerRequest.HttpServerRequest,
+    ) => Effect.Effect<SignedIn, SignedOut | SessionsUnavailable | UsersUnavailable>
+  }
+>()("@effect-oidc/product/Visitors") {
+  static readonly layer = Layer.effect(
+    Visitors,
+    Effect.gen(function* () {
+      const { trustProxy } = yield* Settings
+      const sessions = yield* Sessions
+      const users = yield* Users
+
+      const addressOf = (request: HttpServerRequest.HttpServerRequest): string => {
+        const forwarded = request.headers["x-forwarded-for"]?.split(",").at(-1)?.trim()
+        if (trustProxy && forwarded !== undefined) return forwarded
+
+        return Option.getOrElse(request.remoteAddress, () => "")
+      }
+
+      const seen = (request: HttpServerRequest.HttpServerRequest): Seen => ({
+        address: addressOf(request),
+        agent: (request.headers["user-agent"] ?? "").slice(0, LONGEST_AGENT),
+      })
+
+      const signedIn = Effect.fn("Visitors.signedIn")(function* (
+        request: HttpServerRequest.HttpServerRequest,
+      ) {
+        const { session: token } = browserOf(request)
+        if (token === undefined) return yield* new SignedOut()
+
+        const session = yield* sessions.find(token)
+        if (Option.isNone(session)) return yield* new SignedOut()
+
+        const user = yield* users.find(session.value.signIn.account)
+        const enabled = Option.filter(user, ({ disabled }) => !disabled)
+        if (Option.isNone(enabled)) return yield* new SignedOut()
+
+        return { user: enabled.value, session: session.value }
+      })
+
+      return Visitors.of({ seen, signedIn })
+    }),
+  )
+}

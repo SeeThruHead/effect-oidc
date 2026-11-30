@@ -1,8 +1,10 @@
+import { AuthorizationChecks } from "@effect-oidc/core/Authorization"
 import * as Endpoint from "@effect-oidc/core/Endpoint"
+import { AccessDenied } from "@effect-oidc/core/OAuthError"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { Site, visitor } from "../support/Browser.ts"
-import { signIn } from "../support/Flow.ts"
+import { authorizeUrl, codeIn, signIn } from "../support/Flow.ts"
 import * as Provider from "../support/Provider.ts"
 
 const extension = (
@@ -19,6 +21,12 @@ const Extensions = Layer.effectDiscard(
   Effect.gen(function* () {
     yield* Endpoint.install(
       extension("make", Endpoint.answer({ _tag: "Created", body: { made: true } })),
+    )
+    const checks = yield* AuthorizationChecks
+    yield* checks.add("no-grace", ({ session }) =>
+      session.signIn.account === "grace"
+        ? new AccessDenied({ description: "grace may not use this app" })
+        : Effect.void,
     )
     yield* Endpoint.install(extension("quiet", Endpoint.answer({ _tag: "Empty" })))
     yield* Endpoint.install(
@@ -69,6 +77,20 @@ layer(Installed)("an endpoint installed by an extension", (it) => {
       assert.isNull(quiet.headers.get("access-control-allow-origin"))
       assert.isNull(authorize.headers.get("access-control-allow-origin"))
       assert.isNull(preflight.headers.get("access-control-allow-credentials"))
+    }),
+  )
+
+  it.effect("a check an extension adds refuses some people, after they choose who they are", () =>
+    Effect.gen(function* () {
+      const grace = yield* visitor
+      const ada = yield* visitor
+      const refused = yield* signIn(grace, {}, "grace")
+      const allowed = yield* signIn(ada)
+      const choosing = yield* grace.get(authorizeUrl({ prompt: "select_account" }))
+
+      assert.strictEqual(refused.location.searchParams.get("error"), "access_denied")
+      assert.notStrictEqual(codeIn(allowed), "")
+      assert.match(choosing.location.pathname, /^\/interaction\//)
     }),
   )
 

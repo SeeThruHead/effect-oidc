@@ -37,3 +37,18 @@ jobs:
         run: |
           docker build -q -f apps/server/Dockerfile -t effect-oidc:ci .
           docker run --rm effect-oidc:ci wrapping-key
+  product:
+    runs-on: sthdev
+    needs: check
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: https://github.com/oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install
+        run: PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 bun install --frozen-lockfile
+      - name: The product in a real browser with a virtual authenticator
+        run: cd apps/product && bun run test:e2e

@@ -13,6 +13,8 @@ import {
   codeOf,
   orServerError,
   type OAuthError,
+  type AccessDenied,
+  type ServerError,
 } from "./OAuthError.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import * as Registry from "./Registry.ts"
@@ -38,6 +40,22 @@ export type AuthorizationField = (granted: {
   readonly request: AuthorizationRequest
   readonly session: Session
 }) => Effect.Effect<Fields>
+
+export type AuthorizationCheck = (attempted: {
+  readonly client: Client
+  readonly request: AuthorizationRequest
+  readonly session: Session
+}) => Effect.Effect<void, AccessDenied | ServerError>
+
+export class AuthorizationChecks extends Context.Service<
+  AuthorizationChecks,
+  Registry.Registry<AuthorizationCheck>
+>()("@effect-oidc/core/AuthorizationChecks") {
+  static readonly layer = Layer.effect(
+    AuthorizationChecks,
+    Registry.make<AuthorizationCheck>("AuthorizationChecks"),
+  )
+}
 
 export class AuthorizationFields extends Context.Service<
   AuthorizationFields,
@@ -74,6 +92,7 @@ export class Authorization extends Context.Service<
       const modes = yield* ResponseModes
       const types = yield* ResponseTypes
       const extraFields = yield* AuthorizationFields
+      const checks = yield* AuthorizationChecks
       const grants = yield* Grants
       const consents = yield* Consents
       const subjects = yield* Subjects
@@ -198,6 +217,17 @@ export class Authorization extends Context.Service<
         return facts
       })
 
+      const checkAccess = Effect.fnUntraced(function* (
+        { client, request }: Attempt,
+        session: Session,
+      ) {
+        const all = yield* checks.all
+
+        yield* Effect.forEach(all, (check) => check({ client, request, session }), {
+          discard: true,
+        })
+      })
+
       const proceed = Effect.fnUntraced(function* (attempt: Attempt) {
         const session = usableSession(attempt)
         const facts = yield* factsAbout(attempt, session)
@@ -212,6 +242,7 @@ export class Authorization extends Context.Service<
         if (outcome === "AskLogin") return yield* ask(attempt, { _tag: "Login", current: account })
         if (outcome === "AskAccount")
           return yield* ask(attempt, { _tag: "Account", current: account })
+        yield* checkAccess(attempt, session.value)
         if (outcome === "AskConsent") return yield* ask(attempt, { _tag: "Consent", account })
 
         return yield* issue(attempt, session.value)

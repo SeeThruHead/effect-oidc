@@ -1,0 +1,43 @@
+import { AuthorizationChecks } from "@effect-oidc/core/Authorization"
+import type { Client } from "@effect-oidc/core/Client"
+import { AccessDenied, orServerError } from "@effect-oidc/core/OAuthError"
+import { Effect, Layer, Option, Schema } from "effect"
+import { AuditLog, fromInside } from "../audit/AuditLog.ts"
+import { GroupId, type User } from "../users/User.ts"
+import { Users } from "../users/Users.ts"
+
+const decodeSettings = Schema.decodeUnknownOption(
+  Schema.Struct({ allowed_groups: Schema.optionalKey(Schema.Array(GroupId)) }),
+)
+
+export const mayUse = (client: Client, user: Pick<User, "groups">): boolean =>
+  Option.match(decodeSettings(client.metadata), {
+    onNone: () => false,
+    onSome: ({ allowed_groups = [] }) =>
+      allowed_groups.length === 0 || allowed_groups.some((group) => user.groups.includes(group)),
+  })
+
+const denied = new AccessDenied({ description: "you are not in a group that may use this app" })
+
+export const layer = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const checks = yield* AuthorizationChecks
+    const users = yield* Users
+    const audit = yield* AuditLog
+
+    const refuse = Effect.fnUntraced(function* (client: Client, account: User["id"]) {
+      yield* audit.append({ _tag: "AppRefused", client: client.id }, account, fromInside)
+
+      return yield* denied
+    })
+
+    yield* checks.add("allowed_groups", ({ client, session }) =>
+      Effect.gen(function* () {
+        const { account } = session.signIn
+        const found = yield* users.find(account)
+        const allowed = Option.filter(found, (user) => !user.disabled && mayUse(client, user))
+        if (Option.isNone(allowed)) return yield* refuse(client, account)
+      }).pipe(orServerError),
+    )
+  }),
+)

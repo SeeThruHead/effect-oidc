@@ -1,6 +1,6 @@
 import { isMap, type Cbor } from "@effect-oidc/webauthn/Cbor"
 import { Effect, Schema } from "effect"
-import { Digest } from "effect/crypto"
+import { Digest, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 
 const bytes = (...parts: ReadonlyArray<ArrayLike<number>>): Uint8Array =>
@@ -128,7 +128,8 @@ export const make = Effect.fnUntraced(function* (kind: Kind) {
   const digest = yield* Digest.Digest
   const { privateKey, publicKey } = yield* generatePair(kind)
   const jwk = yield* Effect.promise(() => crypto.subtle.exportKey("jwk", publicKey))
-  const id = Uint8Array.from({ length: 20 }, (_, index) => index + 1)
+  const random = yield* SecureRandom.SecureRandom
+  const id = yield* random.randomBytes(20)
 
   const fixed = Effect.fnUntraced(function* ({ flags, rpId, signCount }: Situation, more: number) {
     const hash = yield* digest.digest(Digest.sha256, utf8(rpId))

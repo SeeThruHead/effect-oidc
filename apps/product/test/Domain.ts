@@ -1,0 +1,66 @@
+import { Records, RecordsError } from "@effect-oidc/core/Records"
+import { Secrets } from "@effect-oidc/core/Secrets"
+import { BunCrypto } from "@effect/platform-bun"
+import { Context, Effect, Layer, Ref } from "effect"
+import { AuditLog } from "../src/audit/AuditLog.ts"
+import { Groups } from "../src/groups/Groups.ts"
+import { OneTimeLinks } from "../src/links/OneTimeLinks.ts"
+import * as Accounts from "../src/users/Accounts.ts"
+import { Email, Username, type Profile } from "../src/users/User.ts"
+import { Users } from "../src/users/Users.ts"
+
+export class Down extends Context.Service<Down, Ref.Ref<boolean>>()(
+  "@effect-oidc/product/test/Down",
+) {
+  static readonly layer = Layer.effect(Down, Ref.make(false))
+}
+
+const broken = new RecordsError({ operation: "any", cause: "down" })
+
+const Breakable = Layer.effect(
+  Records,
+  Effect.gen(function* () {
+    const real = yield* Records
+    const down = yield* Down
+    const guard = <A>(effect: Effect.Effect<A, RecordsError>) =>
+      Effect.flatMap(Ref.get(down), (isDown) => (isDown ? Effect.fail(broken) : effect))
+
+    return Records.of({
+      ...real,
+      insert: (record) => guard(real.insert(record)),
+      find: (address) => guard(real.find(address)),
+      tagged: (table, tag) => guard(real.tagged(table, tag)),
+      remove: (address) => guard(real.remove(address)),
+    })
+  }),
+).pipe(Layer.provide(Records.layerMemory))
+
+export const layer = Accounts.layer.pipe(
+  Layer.provideMerge(Layer.mergeAll(Users.layer, Groups.layer, OneTimeLinks.layer, AuditLog.layer)),
+  Layer.provideMerge(Secrets.layer),
+  Layer.provideMerge(Breakable),
+  Layer.provideMerge(Down.layer),
+  Layer.provideMerge(BunCrypto.layer),
+)
+
+export const whileDown = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(Down, (down) =>
+    Effect.acquireUseRelease(
+      Ref.set(down, true),
+      () => effect,
+      () => Ref.set(down, false),
+    ),
+  )
+
+export const profile = (name: string, changes: Partial<Profile> = {}): Profile => ({
+  username: Username.make(name),
+  email: Email.make(`${name}@example.com`),
+  emailVerified: true,
+  firstName: "Ada",
+  lastName: "Lovelace",
+  admin: false,
+  disabled: false,
+  groups: [],
+  claims: {},
+  ...changes,
+})

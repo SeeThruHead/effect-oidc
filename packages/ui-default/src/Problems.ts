@@ -1,30 +1,47 @@
-import { Effect } from "effect"
+import { closedPage, pageHeaders, type PagePolicy } from "@effect-oidc/http/Replies"
+import { Effect, Option, Schema } from "effect"
 import { HttpServerResponse } from "effect/http"
-import { pageHeaders } from "@effect-oidc/http/Replies"
 import type { Pages } from "./Pages.ts"
+
+export const ProblemPage = Schema.Struct({ code: Schema.String, status: Schema.Int })
+export type ProblemPage = typeof ProblemPage.Type
 
 type Problem = { readonly _tag: string; readonly message: string }
 
-const goneTags = new Set(["InteractionGone", "ConfirmationGone"])
+const gone: ProblemPage = { code: "interaction_gone", status: 410 }
 
-const isGone = (problem: Problem): boolean => goneTags.has(problem._tag)
+const known: Readonly<Record<string, ProblemPage>> = {
+  InteractionGone: gone,
+  ConfirmationGone: gone,
+}
 
-export const html = (text: string, status: number) =>
+const decodePresented = Schema.decodeUnknownOption(Schema.Struct({ problemPage: ProblemPage }))
+
+const pageOf = (problem: Problem): Option.Option<ProblemPage> =>
+  Option.orElse(Option.fromUndefinedOr(known[problem._tag]), () =>
+    Option.map(decodePresented(problem), ({ problemPage }) => problemPage),
+  )
+
+export const html = (text: string, status: number, policy: PagePolicy = closedPage) =>
   HttpServerResponse.text(text, {
     status,
     contentType: "text/html; charset=utf-8",
-    headers: pageHeaders("'none'"),
+    headers: pageHeaders(policy),
   })
 
-const pageFor = (pages: Pages["Service"], problem: Problem) =>
-  isGone(problem)
-    ? html(pages.error({ code: "interaction_gone", description: problem.message }), 410)
-    : html(pages.error({ code: "server_error", description: "try again in a moment" }), 500)
+const responseFor = (pages: Pages["Service"], problem: Problem) =>
+  Option.match(pageOf(problem), {
+    onNone: () =>
+      html(pages.error({ code: "server_error", description: "try again in a moment" }), 500),
+    onSome: ({ code, status }) => html(pages.error({ code, description: problem.message }), status),
+  })
+
+const isExpected = (problem: Problem): boolean => Option.isSome(pageOf(problem))
 
 export const shown =
   (pages: Pages["Service"]) =>
   <E extends Problem, R>(handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
     handler.pipe(
-      Effect.tapError((problem) => (isGone(problem) ? Effect.void : Effect.logError(problem))),
-      Effect.catch((problem) => Effect.succeed(pageFor(pages, problem))),
+      Effect.tapError((problem) => (isExpected(problem) ? Effect.void : Effect.logError(problem))),
+      Effect.catch((problem) => Effect.succeed(responseFor(pages, problem))),
     )

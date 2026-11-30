@@ -1,0 +1,52 @@
+{
+  "name": "@effect-oidc/product",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs -p tsconfig.json",
+    "lint": "effect-tsgo --tsrs-lint oxlint -c ../../packages/lint/oxlintrc.json src test e2e",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "start": "bun src/main.ts",
+    "build": "bun build --compile --minify --sourcemap src/main.ts --outfile dist/effect-oidc-product",
+    "test": "bun --bun vitest run",
+    "test:e2e": "bun --bun vitest run --config vitest.e2e.config.ts"
+  },
+  "dependencies": {
+    "@effect-oidc/client-assertion": "workspace:*",
+    "@effect-oidc/client-documents": "workspace:*",
+    "@effect-oidc/core": "workspace:*",
+    "@effect-oidc/grant-authorization-code": "workspace:*",
+    "@effect-oidc/grant-refresh-token": "workspace:*",
+    "@effect-oidc/http": "workspace:*",
+    "@effect-oidc/introspection": "workspace:*",
+    "@effect-oidc/keys-rotating": "workspace:*",
+    "@effect-oidc/logout": "workspace:*",
+    "@effect-oidc/logout-backchannel": "workspace:*",
+    "@effect-oidc/logout-frontchannel": "workspace:*",
+    "@effect-oidc/pairwise": "workspace:*",
+    "@effect-oidc/registration": "workspace:*",
+    "@effect-oidc/request-object": "workspace:*",
+    "@effect-oidc/revocation": "workspace:*",
+    "@effect-oidc/store-sql": "workspace:*",
+    "@effect-oidc/totp": "workspace:*",
+    "@effect-oidc/ui-default": "workspace:*",
+    "@effect-oidc/webauthn": "workspace:*",
+    "@effect/platform-bun": "4.1.7",
+    "@effect/sql-pg": "4.1.7",
+    "@effect/sql-sqlite-bun": "4.1.7",
+    "effect": "4.1.7"
+  },
+  "devDependencies": {
+    "@effect-oidc/lint": "workspace:*",
+    "@effect/tsgo": "0.74.1",
+    "@effect/vitest": "4.1.7",
+    "@types/bun": "1.4.3",
+    "@vitest/coverage-istanbul": "5.1.2",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "playwright": "1.65.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

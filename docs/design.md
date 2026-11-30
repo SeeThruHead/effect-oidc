@@ -94,7 +94,7 @@ in-memory or static layer, and the storage ones have a SQL layer.
 
 ### Grant lifecycle
 
-```
+```text
 Grant   = { id, client, account, scopes, session?, redirectUri, challenge?, issuedAt,
             status: Active | Revoked, code: Unused | Redeemed, generation: n }
 Code    = hash -> grant, expiresAt                 (never changes)

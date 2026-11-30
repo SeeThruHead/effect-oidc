@@ -1,0 +1,28 @@
+{
+  "name": "@effect-oidc/docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs -p tsconfig.json",
+    "lint": "effect-tsgo --tsrs-lint oxlint -c ../../packages/lint/oxlintrc.json src test",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "bun --bun vitest run",
+    "build": "bun src/main.ts"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "4.1.7",
+    "effect": "4.1.7",
+    "shiki": "4.6.0"
+  },
+  "devDependencies": {
+    "@effect-oidc/lint": "workspace:*",
+    "@effect/tsgo": "0.74.1",
+    "@effect/vitest": "4.1.7",
+    "@types/bun": "1.4.3",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

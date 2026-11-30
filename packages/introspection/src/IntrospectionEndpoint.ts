@@ -6,7 +6,7 @@ import { Confirmations } from "@effect-oidc/core/Confirmations"
 import * as Endpoint from "@effect-oidc/core/Endpoint"
 import type { Grant } from "@effect-oidc/core/Grant"
 import { Grants } from "@effect-oidc/core/Grants"
-import { AccessToken, RefreshToken, type Scope } from "@effect-oidc/core/Ids"
+import { AccessToken, RefreshToken, type ClientId, type Scope } from "@effect-oidc/core/Ids"
 import { UnauthorizedClient, orServerError } from "@effect-oidc/core/OAuthError"
 import * as Parameters from "@effect-oidc/core/Parameters"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
@@ -26,6 +26,7 @@ const unknownTags = ["GrantRefused", "SchemaError"] as const
 
 type Described = {
   readonly grant: Grant
+  readonly holder: ClientId
   readonly scopes: ReadonlyArray<Scope>
   readonly claims: ClaimSet
   readonly issuedAt: DateTime.Utc
@@ -35,9 +36,12 @@ type Described = {
 
 const seconds = (at: DateTime.Utc): number => Math.floor(DateTime.toEpochMillis(at) / 1000)
 
-export type MayIntrospect = (client: Client, grant: Grant) => boolean
+export type MayIntrospect = (
+  client: Client,
+  token: { readonly grant: Grant; readonly holder: ClientId; readonly claims: ClaimSet },
+) => boolean
 
-const ownTokens: MayIntrospect = (client, grant) => client.id === grant.client
+const ownTokens: MayIntrospect = (client, { holder }) => client.id === holder
 
 export const layer = (options: { readonly mayIntrospect?: MayIntrospect } = {}) =>
   Layer.effectDiscard(
@@ -51,17 +55,17 @@ export const layer = (options: { readonly mayIntrospect?: MayIntrospect } = {}) 
       const subjects = yield* Subjects
 
       const accessOf = Effect.fnUntraced(function* (text: string) {
-        const { access, grant } = yield* Effect.flatMap(decodeAccess(text), grants.access)
+        const { access, grant, holder } = yield* Effect.flatMap(decodeAccess(text), grants.access)
         const type = yield* confirmations.schemeFor(access.claims)
-        const described: Described = { ...access, grant, type }
+        const described: Described = { ...access, grant, holder, type }
 
         return Option.some(described)
       })
 
       const refreshOf = Effect.fnUntraced(function* (text: string) {
         const found = yield* Effect.flatMap(decodeRefresh(text), grants.refresh)
-        const { scopes } = found.grant
-        const described: Described = { ...found, scopes, claims: {}, type: undefined }
+        const { client: holder, scopes } = found.grant
+        const described: Described = { ...found, holder, scopes, claims: {}, type: undefined }
 
         return Option.some(described)
       })
@@ -83,7 +87,7 @@ export const layer = (options: { readonly mayIntrospect?: MayIntrospect } = {}) 
           ...token.claims,
           active: true,
           scope: token.scopes.join(" "),
-          client_id: token.grant.client,
+          client_id: token.holder,
           ...(yield* subjectOf(owner, token.grant)),
           iss: issuer,
           iat: seconds(token.issuedAt),
@@ -102,10 +106,10 @@ export const layer = (options: { readonly mayIntrospect?: MayIntrospect } = {}) 
 
         const { token } = yield* decodeRequest(presented.parameters)
         const found = yield* tokenFor(token)
-        const visible = Option.filter(found, ({ grant }) => mayIntrospect(client, grant))
+        const visible = Option.filter(found, (each) => mayIntrospect(client, each))
         if (Option.isNone(visible)) return Endpoint.document({ active: false })
 
-        const owner = yield* clients.find(visible.value.grant.client)
+        const owner = yield* clients.find(visible.value.holder)
         if (Option.isNone(owner)) return Endpoint.document({ active: false })
 
         const described = yield* describe(visible.value, owner.value)

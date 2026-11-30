@@ -46,6 +46,7 @@ type Issue = {
   readonly grant: Grant
   readonly plan: TokenPlan
   readonly refreshToken?: "Kept" | "New"
+  readonly until?: DateTime.Utc
 }
 
 const includes = (scopes: ReadonlyArray<Scope>, name: string): boolean =>
@@ -94,6 +95,12 @@ export class TokenIssuer extends Context.Service<
         return { scopes, scheme: yield* confirmations.schemeOf(access.bound), access }
       })
 
+      const latestFor = ({ client, until }: Issue, from: DateTime.Utc): DateTime.Utc => {
+        const own = DateTime.addDuration(from, tokenLifetimes(client, lifetimes).accessToken)
+
+        return until === undefined ? own : DateTime.min(own, until)
+      }
+
       const formatted = Effect.fnUntraced(function* (
         { client, grant, plan: { access } }: Issue,
         times: { readonly issuedAt: DateTime.Utc; readonly expiresAt: DateTime.Utc },
@@ -108,15 +115,16 @@ export class TokenIssuer extends Context.Service<
 
       const issueAccess = Effect.fn("TokenIssuer.issueAccess")(function* (options: Issue) {
         const { client, grant, plan: planned } = options
-        const lifetime = tokenLifetimes(client, lifetimes).accessToken
         const issuedAt = yield* DateTime.now
-        const expiresAt = DateTime.addDuration(issuedAt, lifetime)
+        const expiresAt = latestFor(options, issuedAt)
+        const lifetime = DateTime.distance(issuedAt, expiresAt)
         const token = yield* formatted(options, { issuedAt, expiresAt })
 
         return yield* grants.issueAccessToken(grant, planned.access.scopes, {
           claims: claimsOf(planned.access),
           lifetime,
           token,
+          ...(client.id === grant.client ? {} : { holder: client.id }),
         })
       })
 

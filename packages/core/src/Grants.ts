@@ -3,11 +3,11 @@ import { Grant, factsOf, withFacts, type CodeBinding, type SignIn } from "./Gran
 import {
   AccessToken,
   AuthorizationCode,
+  ClientId,
   GrantId,
   RefreshToken,
   Scope,
   type AccountId,
-  type ClientId,
   type CodeVerifier,
   type SessionId,
 } from "./Ids.ts"
@@ -42,6 +42,7 @@ const RefreshEntry = Schema.Struct({
 
 const AccessEntry = Schema.Struct({
   grant: GrantId,
+  holder: Schema.optionalKey(ClientId),
   scopes: Schema.Array(Scope),
   claims: Schema.Record(Schema.String, Schema.Json).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed({})),
@@ -66,6 +67,7 @@ export type NewAccess = {
   readonly claims?: ClaimSet
   readonly lifetime?: Duration.Duration
   readonly token?: Option.Option<AccessToken>
+  readonly holder?: ClientId
 }
 
 export type NewRefresh = {
@@ -73,7 +75,11 @@ export type NewRefresh = {
   readonly bound?: Bound
 }
 
-export type AccessGrant = { readonly grant: Grant; readonly access: Access }
+export type AccessGrant = {
+  readonly grant: Grant
+  readonly access: Access
+  readonly holder: ClientId
+}
 
 export type RefreshGrant = {
   readonly grant: Grant
@@ -312,6 +318,7 @@ export class Grants extends Context.Service<
         scopes: ReadonlyArray<Scope>,
         {
           claims = {},
+          holder,
           lifetime = lifetimes.accessToken,
           token: formatted = Option.none(),
         }: NewAccess = {},
@@ -324,7 +331,14 @@ export class Grants extends Context.Service<
 
         yield* accesses.insert(
           token,
-          { grant: grant.id, scopes, claims, issuedAt, expiresAt },
+          {
+            grant: grant.id,
+            scopes,
+            claims,
+            issuedAt,
+            expiresAt,
+            ...(holder === undefined ? {} : { holder }),
+          },
           { expiresAt },
         )
 
@@ -344,7 +358,7 @@ export class Grants extends Context.Service<
 
         yield* refusedUnless<typeof outcome>("Usable")(outcome)
 
-        return { grant, access: entry }
+        return { grant, access: entry, holder: entry.holder ?? grant.client }
       })
 
       const refresh = Effect.fn("Grants.refresh")(function* (token: RefreshToken) {

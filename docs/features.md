@@ -35,6 +35,7 @@ discovery document, no rule. Some are also off for each client until its metadat
 | Access tokens an API can read itself         | `jwt-access-token/JwtAccessToken`                         | `access_token_format` of `jwt`                                                                   |
 | Tokens bound to the app's key                | `dpop/Dpop`                                               | `dpop_bound_access_tokens` to accept nothing else                                                |
 | A client certificate, and tokens bound to it | `mtls/Mtls`, with the header your proxy sets              | `tls_client_auth` or `self_signed_tls_client_auth`, `tls_client_certificate_bound_access_tokens` |
+| An API's own token, for whoever called it    | `grant-token-exchange/TokenExchangeGrant`                 | the grant in `grant_types`, `token_exchange_from` with the clients whose tokens it may exchange  |
 | Asking for one exact thing, every time       | `rar/RichRequests`, with its types                        | `authorization_details_types`                                                                    |
 | Give a token up                              | `revocation/RevocationEndpoint`                           |                                                                                                  |
 | Keys and documents fetched for a client      | `client-documents`, which refuses private addresses       |                                                                                                  |

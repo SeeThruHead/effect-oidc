@@ -113,7 +113,7 @@ export class UserInfoEndpoint extends Context.Service<
 
       const userInfo = Effect.fn("UserInfoEndpoint.userInfo")(
         function* (use: Use) {
-          const { access, grant } = yield* grants.access(use.token)
+          const { access, grant, holder } = yield* grants.access(use.token)
           const isAllowed = yield* confirmations.allow(access.claims, use)
           if (!isAllowed || !isForUs(access.claims["aud"], config.issuer))
             return yield* invalidToken
@@ -124,7 +124,7 @@ export class UserInfoEndpoint extends Context.Service<
           if (signIn === undefined) return yield* invalidToken
 
           const account = yield* accounts.find(signIn.account)
-          const client = yield* clients.find(grant.client)
+          const client = yield* clients.find(holder)
           if (Option.isNone(account) || Option.isNone(client)) return yield* invalidToken
 
           const names = [

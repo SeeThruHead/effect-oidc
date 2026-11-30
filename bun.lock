@@ -352,6 +352,22 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/grant-token-exchange": {
+      "name": "@effect-oidc/grant-token-exchange",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/http": {
       "name": "@effect-oidc/http",
       "version": "0.0.0",
@@ -813,6 +829,7 @@
         "@effect-oidc/grant-client-credentials": "workspace:*",
         "@effect-oidc/grant-device": "workspace:*",
         "@effect-oidc/grant-refresh-token": "workspace:*",
+        "@effect-oidc/grant-token-exchange": "workspace:*",
         "@effect-oidc/http": "workspace:*",
         "@effect-oidc/http-api": "workspace:*",
         "@effect-oidc/implicit": "workspace:*",
@@ -954,6 +971,8 @@
     "@effect-oidc/grant-device": ["@effect-oidc/grant-device@workspace:packages/grant-device"],
 
     "@effect-oidc/grant-refresh-token": ["@effect-oidc/grant-refresh-token@workspace:packages/grant-refresh-token"],
+
+    "@effect-oidc/grant-token-exchange": ["@effect-oidc/grant-token-exchange@workspace:packages/grant-token-exchange"],
 
     "@effect-oidc/http": ["@effect-oidc/http@workspace:packages/http"],
 

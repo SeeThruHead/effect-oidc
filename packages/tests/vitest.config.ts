@@ -12,6 +12,7 @@ const shipped = [
   "grant-client-credentials",
   "grant-device",
   "grant-refresh-token",
+  "grant-token-exchange",
   "http",
   "http-api",
   "keys-rotating",

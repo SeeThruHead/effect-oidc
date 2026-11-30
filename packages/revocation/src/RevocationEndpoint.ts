@@ -27,8 +27,8 @@ export const layer = Layer.effectDiscard(
     const revokeAccess = Effect.fnUntraced(
       function* (text: string, client: ClientId) {
         const token = yield* decodeAccess(text)
-        const { grant } = yield* grants.access(token)
-        if (grant.client === client) yield* grants.forgetAccessToken(token)
+        const { holder } = yield* grants.access(token)
+        if (holder === client) yield* grants.forgetAccessToken(token)
       },
       Effect.catchTag(unknownTags, () => Effect.void),
     )

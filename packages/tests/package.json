@@ -21,6 +21,7 @@
     "@effect-oidc/grant-client-credentials": "workspace:*",
     "@effect-oidc/grant-device": "workspace:*",
     "@effect-oidc/grant-refresh-token": "workspace:*",
+    "@effect-oidc/grant-token-exchange": "workspace:*",
     "@effect-oidc/http": "workspace:*",
     "@effect-oidc/http-api": "workspace:*",
     "@effect-oidc/implicit": "workspace:*",

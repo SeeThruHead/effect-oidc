@@ -129,7 +129,7 @@ only by the winner. A loser reads again and is judged again, which makes it a re
 ### Security defaults
 
 PKCE S256 required (a confidential client may be exempted by name, which the Basic OP plan needs), exact redirect URI
-match, code lifetime 60 seconds, rotation always on, no implicit or hybrid response types, `iss` in every authorization
+match, code lifetime 60 seconds, rotation on unless a client with a secret or key waives it, no implicit or hybrid response types, `iss` in every authorization
 response (RFC 9207), no bearer token in a query string.
 
 Native apps (RFC 8252) are core: public clients with `none`, S256 that cannot be waived, claimed https URIs,

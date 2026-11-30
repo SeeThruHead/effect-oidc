@@ -22,6 +22,7 @@
     "@effect-oidc/implicit": "workspace:*",
     "@effect-oidc/introspection": "workspace:*",
     "@effect-oidc/keys-rotating": "workspace:*",
+    "@effect-oidc/ldap": "workspace:*",
     "@effect-oidc/logout": "workspace:*",
     "@effect-oidc/logout-backchannel": "workspace:*",
     "@effect-oidc/logout-frontchannel": "workspace:*",

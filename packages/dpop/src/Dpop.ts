@@ -9,7 +9,8 @@ import { RequestProofs, type RequestProof } from "@effect-oidc/core/RequestProof
 import { PATH as TOKEN_PATH } from "@effect-oidc/core/TokenEndpoint"
 import { TokenRules, type TokenRule } from "@effect-oidc/core/TokenRules"
 import { Effect, Layer, Option, Schema } from "effect"
-import { Proofs, Thumbprint, algorithms } from "./Proofs.ts"
+import type { Jwk } from "effect/jose"
+import { Proofs, Thumbprint, algorithms as allAlgorithms } from "./Proofs.ts"
 
 const HEADER = "dpop"
 
@@ -29,9 +30,12 @@ const missing = new InvalidDpopProof({ description: "a DPoP proof is required" }
 
 const otherKey = new InvalidDpopProof({ description: "the DPoP proof is by another key" })
 
-export type Options = { readonly required?: boolean }
+export type Options = {
+  readonly required?: boolean
+  readonly algorithms?: ReadonlyArray<Jwk.AsymmetricAlgorithm>
+}
 
-export const layer = ({ required = false }: Options = {}) =>
+export const layer = ({ algorithms = allAlgorithms, required = false }: Options = {}) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const { issuer } = yield* ProviderConfig
@@ -103,4 +107,4 @@ export const layer = ({ required = false }: Options = {}) =>
         Effect.succeed({ dpop_signing_alg_values_supported: [...algorithms] }),
       )
     }),
-  ).pipe(Layer.provide(Proofs.layer))
+  ).pipe(Layer.provide(Proofs.layer(algorithms)))

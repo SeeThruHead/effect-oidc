@@ -2,12 +2,13 @@ import { Context, Effect, Layer, Option, Record, Result, Schema } from "effect"
 import { Authorization } from "./Authorization.ts"
 import * as AuthorizationRequest from "./AuthorizationRequest.ts"
 import { acceptsRedirect, type Client } from "./Client.ts"
+import { hasSteps } from "./ClientDemands.ts"
 import { ClientRegistry } from "./ClientRegistry.ts"
 import * as Endpoint from "./Endpoint.ts"
 import { IdTokens } from "./IdTokens.ts"
 import { BrowserToken, ClientId } from "./Ids.ts"
 import { nothingPerformed } from "./Interaction.ts"
-import { InvalidRequest, orServerError, type OAuthError } from "./OAuthError.ts"
+import { InvalidRequest, ServerError, orServerError, type OAuthError } from "./OAuthError.ts"
 import * as Parameters from "./Parameters.ts"
 import { ProviderConfig } from "./ProviderConfig.ts"
 import { RequestExtensions } from "./RequestExtensions.ts"
@@ -25,6 +26,10 @@ import { Secrets } from "./Secrets.ts"
 import { Sessions } from "./Sessions.ts"
 
 const PATH = "/authorize"
+
+const unprotected = new ServerError({
+  description: "the client wants its requests protected in a way this provider cannot",
+})
 
 const decodeClientId = Schema.decodeUnknownOption(ClientId)
 
@@ -106,6 +111,9 @@ export class AuthorizationEndpoint extends Context.Service<
       const identify = Effect.fnUntraced(function* (call: Endpoint.Call) {
         const given = yield* Parameters.fromPairs(call.parameters)
         const client = yield* clientOf(given)
+        const installed = yield* resolution.names
+        if (!hasSteps(client, installed)) return yield* unprotected
+
         const steps = yield* resolution.all
         const resolved = yield* Effect.result(resolveWith(steps, client, given))
         const parameters = Result.getOrElse(resolved, () => given)

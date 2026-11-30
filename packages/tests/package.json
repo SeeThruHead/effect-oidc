@@ -15,6 +15,7 @@
     "@effect-oidc/client-documents": "workspace:*",
     "@effect-oidc/core": "workspace:*",
     "@effect-oidc/dpop": "workspace:*",
+    "@effect-oidc/fapi": "workspace:*",
     "@effect-oidc/federated-credentials": "workspace:*",
     "@effect-oidc/grant-authorization-code": "workspace:*",
     "@effect-oidc/grant-client-credentials": "workspace:*",

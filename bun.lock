@@ -251,6 +251,22 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/fapi": {
+      "name": "@effect-oidc/fapi",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/federated-credentials": {
       "name": "@effect-oidc/federated-credentials",
       "version": "0.0.0",
@@ -787,6 +803,7 @@
         "@effect-oidc/client-documents": "workspace:*",
         "@effect-oidc/core": "workspace:*",
         "@effect-oidc/dpop": "workspace:*",
+        "@effect-oidc/fapi": "workspace:*",
         "@effect-oidc/federated-credentials": "workspace:*",
         "@effect-oidc/grant-authorization-code": "workspace:*",
         "@effect-oidc/grant-client-credentials": "workspace:*",
@@ -921,6 +938,8 @@
     "@effect-oidc/dpop": ["@effect-oidc/dpop@workspace:packages/dpop"],
 
     "@effect-oidc/examples": ["@effect-oidc/examples@workspace:apps/examples"],
+
+    "@effect-oidc/fapi": ["@effect-oidc/fapi@workspace:packages/fapi"],
 
     "@effect-oidc/federated-credentials": ["@effect-oidc/federated-credentials@workspace:packages/federated-credentials"],
 

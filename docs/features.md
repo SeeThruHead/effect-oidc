@@ -63,6 +63,12 @@ discovery document, no rule. Some are also off for each client until its metadat
 | Where an address is, from an MMDB file   | `ip-location`   |
 | Reading and writing BER                  | `ber`           |
 
+For FAPI 2.0, put `fapi/Fapi` over the client registry and set a client's `security_profile` to `fapi2`, or
+`fapi2-message-signing`. Such a client must push its requests, use PKCE, bind its tokens and prove itself with a key or a
+certificate; one that has only a secret, or none, is not known at all. Give `Fapi.algorithms` to the DPoP, client
+assertion and request object layers, `audience: "IssuerOnly"` to client assertions, and `longest: Fapi.longestRequest` to
+request objects. A client that demands something whose layer is missing is refused.
+
 For client certificates the proxy in front must set its own header on every request, replacing whatever the caller sent,
 and `certificateHeader` in the HTTP options must name it. With `trust: "VerifiedByProxy"` the proxy checks certificates
 against your authority and an app is known by a name in its certificate. With `"AnyCertificate"` the proxy only passes

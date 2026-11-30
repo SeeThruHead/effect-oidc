@@ -7,10 +7,12 @@ import { Parameters, isRepeatable, joined } from "@effect-oidc/core/Parameters"
 import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
 import { PUSHED, RequestResolution, type ResolutionStep } from "@effect-oidc/core/RequestResolution"
 import { WebUrl } from "@effect-oidc/core/Uris"
-import { Array, DateTime, Effect, Layer, Option, Predicate, Record, Schema } from "effect"
+import { Array, DateTime, Duration, Effect, Layer, Option, Predicate, Record, Schema } from "effect"
 import { Jwk, Jwt } from "effect/jose"
 
 const TYPE = "oauth-authz-req+jwt"
+
+const SKEW_SECONDS = 10
 
 const Settings = Schema.Struct({
   request_uris: Schema.optionalKey(Schema.Array(Schema.String)),
@@ -51,10 +53,12 @@ const mustSign = new InvalidRequestObject({ description: "the request must be a 
 const settingsOf = (client: Client): typeof Settings.Type =>
   Option.getOrElse(decodeSettings(client.metadata), () => ({}))
 
-const allowedFor = (client: Client) => {
-  const algorithm = settingsOf(client).request_object_signing_alg
+type Algorithms = ReadonlyArray<Jwk.AsymmetricAlgorithm>
 
-  return algorithm === undefined ? ClientJwt.algorithms : [algorithm]
+const allowedFor = (client: Client, offered: Algorithms): Algorithms => {
+  const wanted = settingsOf(client).request_object_signing_alg
+
+  return offered.filter((algorithm) => wanted === undefined || algorithm === wanted)
 }
 
 const agrees = (claim: string | undefined, expected: string | undefined): boolean =>
@@ -70,7 +74,20 @@ const isFor = (client: Client, issuer: string, registered: Registered): boolean 
 const isTimely = (now: number, { exp, nbf }: Registered): boolean => {
   if (exp !== undefined && exp <= now) return false
 
-  return nbf === undefined || nbf <= now
+  return nbf === undefined || nbf <= now + SKEW_SECONDS
+}
+
+const isShort = (
+  now: number,
+  { aud, exp, nbf }: Registered,
+  longest: Duration.Duration | undefined,
+): boolean => {
+  if (longest === undefined) return true
+  if (aud === undefined || exp === undefined || nbf === undefined) return false
+
+  const seconds = Duration.toSeconds(longest)
+
+  return exp - nbf <= seconds && nbf >= now - seconds
 }
 
 const standsAlone = (client: Client, type: string | undefined, registered: Registered): boolean => {
@@ -96,9 +113,16 @@ const keptFrom = (outside: Outside, parameters: Parameters) =>
 export type Options = {
   readonly outside?: Outside
   readonly required?: boolean
+  readonly algorithms?: Algorithms
+  readonly longest?: Duration.Duration
 }
 
-export const layer = ({ outside = "Kept", required = false }: Options = {}) =>
+export const layer = ({
+  algorithms = ClientJwt.algorithms,
+  longest,
+  outside = "Kept",
+  required = false,
+}: Options = {}) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const { issuer } = yield* ProviderConfig
@@ -125,12 +149,13 @@ export const layer = ({ outside = "Kept", required = false }: Options = {}) =>
 
       const opened = Effect.fn("RequestObject.opened")(
         function* (client: Client, parameters: Parameters, token: string) {
-          const claims = yield* verifyJwt(client, token, allowedFor(client))
+          const claims = yield* verifyJwt(client, token, allowedFor(client, algorithms))
           const registered = yield* decodeRegistered(claims)
-          const now = yield* DateTime.now
+          const now = yield* Effect.map(DateTime.now, (at) => DateTime.toEpochMillis(at) / 1000)
           const isFitting = yield* fits(client, token, registered, parameters)
           if (!isFitting || !isFor(client, issuer, registered)) return yield* invalidObject
-          if (!isTimely(DateTime.toEpochMillis(now) / 1000, registered)) return yield* invalidObject
+          if (!isTimely(now, registered)) return yield* invalidObject
+          if (!isShort(now, registered, longest)) return yield* invalidObject
           if (Object.keys(claims).some((name) => carriers.has(name))) return yield* invalidObject
 
           const carried = Record.filter(claims, (_, name) => !registeredNames.has(name))
@@ -184,7 +209,7 @@ export const layer = ({ outside = "Kept", required = false }: Options = {}) =>
           request_uri_parameter_supported: true,
           require_request_uri_registration: true,
           require_signed_request_object: required,
-          request_object_signing_alg_values_supported: [...ClientJwt.algorithms],
+          request_object_signing_alg_values_supported: [...algorithms],
         }),
       )
     }),

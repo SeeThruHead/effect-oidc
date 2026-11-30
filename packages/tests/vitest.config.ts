@@ -6,6 +6,7 @@ const shipped = [
   "client-documents",
   "core",
   "dpop",
+  "fapi",
   "federated-credentials",
   "grant-authorization-code",
   "grant-client-credentials",

@@ -32,7 +32,7 @@ export type Thumbprint = typeof Thumbprint.Type
 const decodeHeader = Schema.decodeUnknownEffect(
   Schema.Struct({
     typ: Schema.Literal(TYPE),
-    alg: Schema.Literals(algorithms),
+    alg: Jwk.AsymmetricAlgorithm,
     jwk: Jwk.PublicJwk,
   }),
 )
@@ -79,58 +79,61 @@ export class Proofs extends Context.Service<
     ) => Effect.Effect<Thumbprint, InvalidDpopProof | ServerError>
   }
 >()("@effect-oidc/dpop/Proofs") {
-  static readonly layer = Layer.effect(
-    Proofs,
-    Effect.gen(function* () {
-      const digest = yield* Digest.Digest
-      const secrets = yield* Secrets
-      const signature = yield* Signature.Signature
-      const used = yield* Table.make("dpop-proofs", Schema.Struct({}))
+  static readonly layer = (offered: ReadonlyArray<Jwk.AsymmetricAlgorithm>) =>
+    Layer.effect(
+      Proofs,
+      Effect.gen(function* () {
+        const digest = yield* Digest.Digest
+        const secrets = yield* Secrets
+        const signature = yield* Signature.Signature
+        const used = yield* Table.make("dpop-proofs", Schema.Struct({}))
 
-      const opened = Effect.fnUntraced(
-        function* (proof: string) {
-          const { protectedHeader } = yield* Jwt.decodeUnverified(proof)
-          const { alg, jwk } = yield* decodeHeader(protectedHeader)
-          const key = yield* Jwk.importPublic(jwk, alg)
-          const { payload } = yield* Jws.verify(proof, key)
-          const claims = yield* decodeClaims(new TextDecoder().decode(payload))
-          const thumbprint = yield* Jwk.thumbprint(jwk)
+        const opened = Effect.fnUntraced(
+          function* (proof: string) {
+            const { protectedHeader } = yield* Jwt.decodeUnverified(proof)
+            const { alg, jwk } = yield* decodeHeader(protectedHeader)
+            if (!offered.includes(alg)) return yield* invalid
 
-          return { claims, thumbprint: Thumbprint.make(thumbprint) }
-        },
-        Effect.provideService(Signature.Signature, signature),
-        Effect.provideService(Digest.Digest, digest),
-        Effect.mapError(() => invalid),
-      )
+            const key = yield* Jwk.importPublic(jwk, alg)
+            const { payload } = yield* Jws.verify(proof, key)
+            const claims = yield* decodeClaims(new TextDecoder().decode(payload))
+            const thumbprint = yield* Jwk.thumbprint(jwk)
 
-      const isOver = Effect.fnUntraced(function* ({ ath }: Claims, token: string | undefined) {
-        if (token === undefined) return true
+            return { claims, thumbprint: Thumbprint.make(thumbprint) }
+          },
+          Effect.provideService(Signature.Signature, signature),
+          Effect.provideService(Digest.Digest, digest),
+          Effect.mapError(() => invalid),
+        )
 
-        const expected = yield* secrets.hash(token)
+        const isOver = Effect.fnUntraced(function* ({ ath }: Claims, token: string | undefined) {
+          if (token === undefined) return true
 
-        return ath === expected
-      })
+          const expected = yield* secrets.hash(token)
 
-      const isFirstUse = Effect.fnUntraced(function* (thumbprint: Thumbprint, { jti }: Claims) {
-        const now = yield* DateTime.now
-        const key = yield* secrets.hash(`${thumbprint} ${jti}`)
-        const expiresAt = DateTime.addDuration(now, FORGOTTEN_AFTER)
+          return ath === expected
+        })
 
-        return yield* used.insert(key, {}, { expiresAt })
-      })
+        const isFirstUse = Effect.fnUntraced(function* (thumbprint: Thumbprint, { jti }: Claims) {
+          const now = yield* DateTime.now
+          const key = yield* secrets.hash(`${thumbprint} ${jti}`)
+          const expiresAt = DateTime.addDuration(now, FORGOTTEN_AFTER)
 
-      const verify = Effect.fn("Proofs.verify")(function* (proof: string, expected: Expected) {
-        const { claims, thumbprint } = yield* opened(proof)
-        const now = yield* DateTime.now
-        if (!isForHere(claims, expected)) return yield* invalid
-        if (!isRecent(claims, DateTime.toEpochMillis(now) / 1000)) return yield* invalid
-        if (!(yield* isOver(claims, expected.token))) return yield* invalid
-        if (!(yield* isFirstUse(thumbprint, claims))) return yield* invalid
+          return yield* used.insert(key, {}, { expiresAt })
+        })
 
-        return thumbprint
-      }, orServerError)
+        const verify = Effect.fn("Proofs.verify")(function* (proof: string, expected: Expected) {
+          const { claims, thumbprint } = yield* opened(proof)
+          const now = yield* DateTime.now
+          if (!isForHere(claims, expected)) return yield* invalid
+          if (!isRecent(claims, DateTime.toEpochMillis(now) / 1000)) return yield* invalid
+          if (!(yield* isOver(claims, expected.token))) return yield* invalid
+          if (!(yield* isFirstUse(thumbprint, claims))) return yield* invalid
 
-      return Proofs.of({ verify })
-    }),
-  )
+          return thumbprint
+        }, orServerError)
+
+        return Proofs.of({ verify })
+      }),
+    )
 }

@@ -180,6 +180,7 @@ const clients = Effect.gen(function* () {
 })
 
 export type Options = Partial<Parameters<typeof ProviderConfig.layer>[0]> & {
+  readonly algorithms?: Parameters<typeof KeyStore.layerGenerated>[0]
   readonly records?: Layer.Layer<Records>
   readonly accounts?: Layer.Layer<AccountProvider>
   readonly access?: RegistrationEndpoint.Access
@@ -207,6 +208,7 @@ const bareOptions: Options = { registry: FixedClients, subjects: Subjects.layerP
 
 export const Foundation = ({
   accounts = AllAccounts,
+  algorithms = ["RS256", "ES384", "EdDSA"],
   records = Records.layerMemory,
   registry = AllClients,
   subjects = PairwiseSubjects,
@@ -216,7 +218,7 @@ export const Foundation = ({
     registry,
     ProviderConfig.layer({ issuer, ...config }),
     accounts,
-    KeyStore.layerGenerated(["RS256", "ES384", "EdDSA"]),
+    KeyStore.layerGenerated(algorithms),
     subjects,
   ).pipe(Layer.provideMerge(records), Layer.provideMerge(BunCrypto.layer))
 
@@ -227,7 +229,7 @@ const SingleLogout = Layer.mergeAll(BackChannelLogout.layer, FrontChannelLogout.
 
 const Dynamic = (access: RegistrationEndpoint.Access, requests?: RequestObject.Options) =>
   Layer.mergeAll(
-    ClientAssertion.layer,
+    ClientAssertion.layer(),
     RequestObject.layer(requests),
     Pairwise.layerRegistration,
     Implicit.layer([...Implicit.implicit, ...Implicit.hybrid]),

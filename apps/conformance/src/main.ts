@@ -122,7 +122,7 @@ const server = Effect.gen(function* () {
   )
 
   const Dynamic = Layer.mergeAll(
-    ClientAssertion.layer,
+    ClientAssertion.layer(),
     RequestObject.layer(),
     Implicit.layer([...Implicit.implicit, ...Implicit.hybrid]),
     Pairwise.layerRegistration,

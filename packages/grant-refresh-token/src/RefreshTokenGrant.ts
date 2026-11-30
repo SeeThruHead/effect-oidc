@@ -1,10 +1,11 @@
+import type { Client } from "@effect-oidc/core/Client"
 import { Grants } from "@effect-oidc/core/Grants"
 import { RefreshToken, type Scope } from "@effect-oidc/core/Ids"
 import { InvalidGrant, InvalidScope, orServerError } from "@effect-oidc/core/OAuthError"
 import * as Parameters from "@effect-oidc/core/Parameters"
 import { GrantTypes, type GrantType } from "@effect-oidc/core/TokenEndpoint"
 import { TokenIssuer } from "@effect-oidc/core/TokenIssuer"
-import { Effect, Layer, Schema } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 
 const decodeRequest = Parameters.decode(
   Schema.Struct({ refresh_token: Schema.String, scope: Schema.optionalKey(Schema.String) }),
@@ -13,6 +14,13 @@ const decodeRequest = Parameters.decode(
 const decodeToken = Schema.decodeEffect(RefreshToken)
 
 const invalidGrant = new InvalidGrant({ description: "the refresh token is not valid" })
+
+const decodeRotation = Schema.decodeUnknownOption(
+  Schema.Struct({ refresh_token_rotation: Schema.Literal(false) }),
+)
+
+const keepsItsToken = (client: Client): boolean =>
+  client.authentication._tag === "Confidential" && Option.isSome(decodeRotation(client.metadata))
 
 const narrowed = Effect.fnUntraced(function* (
   granted: ReadonlyArray<Scope>,
@@ -43,6 +51,12 @@ export const layer = Layer.effectDiscard(
         const scopes = yield* narrowed(current.scopes, request.scope)
         const bound = yield* grants.boundTo(token)
         const plan = yield* issuer.plan({ client, grant: current, scopes, presented, bound })
+        if (keepsItsToken(client)) {
+          const { grant } = yield* grants.refresh(token)
+
+          return yield* issuer.issue({ client, grant, plan, refreshToken: "Kept" })
+        }
+
         const grant = yield* grants.rotate({ token, client: client.id })
 
         return yield* issuer.issue({ client, grant, plan })

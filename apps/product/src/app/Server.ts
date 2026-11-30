@@ -148,7 +148,7 @@ const Features = Layer.mergeAll(
   RefreshTokenGrant.layer,
   RevocationEndpoint.layer,
   IntrospectionEndpoint.layer(),
-  ClientAssertion.layer,
+  ClientAssertion.layer(),
   FederatedCredentials.layer,
   PushedRequests.layer(),
   DeviceGrant.layer,

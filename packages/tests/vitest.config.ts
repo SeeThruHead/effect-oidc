@@ -5,6 +5,7 @@ const shipped = [
   "client-documents",
   "core",
   "grant-authorization-code",
+  "grant-client-credentials",
   "grant-refresh-token",
   "http",
   "http-api",

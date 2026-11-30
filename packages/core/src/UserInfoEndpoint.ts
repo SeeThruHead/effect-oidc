@@ -100,7 +100,10 @@ export class UserInfoEndpoint extends Context.Service<
           if (!access.scopes.some((scope) => scope === "openid"))
             return yield* new InsufficientScope({ description: "the openid scope is required" })
 
-          const account = yield* accounts.find(grant.signIn.account)
+          const { signIn } = grant
+          if (signIn === undefined) return yield* invalidToken
+
+          const account = yield* accounts.find(signIn.account)
           const client = yield* clients.find(grant.client)
           if (Option.isNone(account) || Option.isNone(client)) return yield* invalidToken
 
@@ -111,7 +114,7 @@ export class UserInfoEndpoint extends Context.Service<
 
           const claims = {
             ...pick(account.value.claims, names),
-            sub: yield* subjects.of(client.value, grant.signIn.account),
+            sub: yield* subjects.of(client.value, signIn.account),
           }
 
           return yield* rendered(client.value, claims)

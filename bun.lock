@@ -210,6 +210,22 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/grant-client-credentials": {
+      "name": "@effect-oidc/grant-client-credentials",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/grant-refresh-token": {
       "name": "@effect-oidc/grant-refresh-token",
       "version": "0.0.0",
@@ -550,6 +566,7 @@
         "@effect-oidc/client-documents": "workspace:*",
         "@effect-oidc/core": "workspace:*",
         "@effect-oidc/grant-authorization-code": "workspace:*",
+        "@effect-oidc/grant-client-credentials": "workspace:*",
         "@effect-oidc/grant-refresh-token": "workspace:*",
         "@effect-oidc/http": "workspace:*",
         "@effect-oidc/http-api": "workspace:*",
@@ -667,6 +684,8 @@
     "@effect-oidc/examples": ["@effect-oidc/examples@workspace:apps/examples"],
 
     "@effect-oidc/grant-authorization-code": ["@effect-oidc/grant-authorization-code@workspace:packages/grant-authorization-code"],
+
+    "@effect-oidc/grant-client-credentials": ["@effect-oidc/grant-client-credentials@workspace:packages/grant-client-credentials"],
 
     "@effect-oidc/grant-refresh-token": ["@effect-oidc/grant-refresh-token@workspace:packages/grant-refresh-token"],
 

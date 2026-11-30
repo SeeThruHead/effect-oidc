@@ -47,7 +47,7 @@ export type Access = typeof AccessEntry.Type
 
 export type NewGrant = {
   readonly client: ClientId
-  readonly signIn: SignIn
+  readonly signIn?: SignIn
   readonly session?: SessionId
   readonly scopes: ReadonlyArray<Scope>
   readonly nonce?: string
@@ -174,7 +174,7 @@ export class Grants extends Context.Service<
           generation: 0,
         }
         const tags = [
-          `account:${wanted.signIn.account}`,
+          ...(wanted.signIn === undefined ? [] : [`account:${wanted.signIn.account}`]),
           ...(wanted.session === undefined ? [] : [`session:${wanted.session}`]),
         ]
 

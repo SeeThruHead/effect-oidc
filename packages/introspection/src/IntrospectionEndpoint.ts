@@ -66,12 +66,18 @@ export const layer = (options: { readonly mayIntrospect?: MayIntrospect } = {}) 
           Effect.catchTag(unknownTags, () => Effect.succeedNone),
         )
 
+      const subjectOf = Effect.fnUntraced(function* (owner: Client, { signIn }: Grant) {
+        if (signIn === undefined) return {}
+
+        return { sub: yield* subjects.of(owner, signIn.account) }
+      })
+
       const describe = Effect.fnUntraced(function* (token: Described, owner: Client) {
         return {
           active: true,
           scope: token.scopes.join(" "),
           client_id: token.grant.client,
-          sub: yield* subjects.of(owner, token.grant.signIn.account),
+          ...(yield* subjectOf(owner, token.grant)),
           iss: issuer,
           iat: seconds(token.issuedAt),
           exp: seconds(token.expiresAt),

@@ -21,7 +21,7 @@ export type CodeBinding = typeof CodeBinding.Type
 export const Grant = Schema.Struct({
   id: GrantId,
   client: ClientId,
-  signIn: SignIn,
+  signIn: Schema.optionalKey(SignIn),
   session: Schema.optionalKey(SessionId),
   scopes: Schema.Array(Scope),
   nonce: Schema.optionalKey(Schema.String),

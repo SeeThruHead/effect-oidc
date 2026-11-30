@@ -1,0 +1,54 @@
+import type { Client } from "@effect-oidc/core/Client"
+import { Grants } from "@effect-oidc/core/Grants"
+import { InvalidScope, UnauthorizedClient, orServerError } from "@effect-oidc/core/OAuthError"
+import * as Parameters from "@effect-oidc/core/Parameters"
+import { ProviderConfig, type ScopeClaims } from "@effect-oidc/core/ProviderConfig"
+import { words } from "@effect-oidc/core/SpaceDelimited"
+import { GrantTypes, type GrantType } from "@effect-oidc/core/TokenEndpoint"
+import { TokenIssuer } from "@effect-oidc/core/TokenIssuer"
+import { Effect, Layer, Schema } from "effect"
+
+const decodeRequest = Parameters.decode(Schema.Struct({ scope: Schema.optionalKey(Schema.String) }))
+
+const hasNoPerson = (scope: string, known: ScopeClaims): boolean =>
+  scope !== "offline_access" && known[scope]?.length === 0
+
+const scopesFor = Effect.fnUntraced(function* (
+  client: Client,
+  asked: string | undefined,
+  known: ScopeClaims,
+) {
+  const own = client.scopes.filter((scope) => hasNoPerson(scope, known))
+  const names = asked === undefined ? own : words(asked)
+  if (names.length === 0)
+    return yield* new InvalidScope({ description: "the client has no scope of its own" })
+  if (!names.every((name) => own.some((scope) => scope === name)))
+    return yield* new InvalidScope({ description: "the client may not have this scope itself" })
+
+  return own.filter((scope) => names.some((name) => name === scope))
+})
+
+export const layer = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const { scopes: known } = yield* ProviderConfig
+    const grantTypes = yield* GrantTypes
+    const grants = yield* Grants
+    const issuer = yield* TokenIssuer
+
+    const exchange: GrantType = Effect.fn("ClientCredentialsGrant.exchange")(function* ({
+      client,
+      parameters,
+    }) {
+      if (client.authentication._tag === "Public")
+        return yield* new UnauthorizedClient({ description: "the client must prove who it is" })
+
+      const request = yield* decodeRequest(parameters)
+      const scopes = yield* scopesFor(client, request.scope, known)
+      const grant = yield* grants.open({ client: client.id, scopes })
+
+      return yield* issuer.issue({ client, grant, scopes })
+    }, orServerError)
+
+    yield* grantTypes.add("client_credentials", exchange)
+  }),
+)

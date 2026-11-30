@@ -92,12 +92,15 @@ export class IdTokens extends Context.Service<
           readonly code?: AuthorizationCode
         }) {
           const { client, grant } = options
-          const account = yield* accounts.find(grant.signIn.account)
+          const { signIn } = grant
+          if (signIn === undefined) return yield* new AccountGone()
+
+          const account = yield* accounts.find(signIn.account)
           if (Option.isNone(account)) return yield* new AccountGone()
 
           const now = yield* DateTime.now
           const issuedAt = seconds(now)
-          const subject = yield* subjects.of(client, grant.signIn.account)
+          const subject = yield* subjects.of(client, signIn.account)
           const digest = digestOf(client.idTokenAlgorithm)
           const hashes = {
             at_hash: yield* hashOf(digest, options.accessToken),
@@ -112,8 +115,8 @@ export class IdTokens extends Context.Service<
             ...pick(account.value.claims, names),
             ...defined({
               nonce: grant.generation === 0 ? grant.nonce : undefined,
-              acr: grant.signIn.acr,
-              amr: grant.signIn.amr,
+              acr: signIn.acr,
+              amr: signIn.amr,
               sid: grant.session,
               ...hashes,
             }),
@@ -122,7 +125,7 @@ export class IdTokens extends Context.Service<
             aud: client.id,
             iat: issuedAt,
             exp: issuedAt + Duration.toSeconds(lifetimes.idToken),
-            auth_time: seconds(grant.signIn.at),
+            auth_time: seconds(signIn.at),
           }
 
           return yield* signer.sign({

@@ -1,6 +1,7 @@
 import type { WebUrl } from "@effect-oidc/core/Uris"
+import { direct } from "@effect-oidc/outgoing/Outgoing"
 import { Context, Duration, Effect, Layer, Schema, Stream } from "effect"
-import { HttpClient, HttpClientRequest } from "effect/http"
+import { HttpClientRequest } from "effect/http"
 
 const TIMEOUT = Duration.seconds(5)
 
@@ -35,10 +36,7 @@ export class ClientDocuments extends Context.Service<
       ClientDocuments,
       Effect.gen(function* () {
         const mayFetch = options.mayFetch ?? publicOnly
-        const http = (yield* HttpClient.HttpClient).pipe(
-          HttpClient.followRedirects(0),
-          HttpClient.filterStatusOk,
-        )
+        const http = yield* direct
 
         const bounded = Effect.fnUntraced(function* (read: Read, chunk: Uint8Array) {
           const bytes = read.bytes + chunk.length

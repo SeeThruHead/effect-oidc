@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@effect-oidc/core": "workspace:*",
+    "@effect-oidc/outgoing": "workspace:*",
     "effect": "4.1.7"
   },
   "devDependencies": {

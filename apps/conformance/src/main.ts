@@ -53,10 +53,6 @@ const settings = Config.all({
 const CIPHERS =
   "TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384"
 
-const selfSigned: BunFetchRequestInit = { tls: { rejectUnauthorized: false } }
-
-const SelfSigned = Layer.succeed(FetchHttpClient.RequestInit, selfSigned)
-
 const AnyPassword = Layer.succeed(
   Authenticator,
   Authenticator.of({
@@ -164,7 +160,7 @@ const server = Effect.gen(function* () {
 
   const FapiFeatures = Layer.mergeAll(
     PushedRequests.layer({ required: true }),
-    Dpop.layer({ algorithms: Fapi.algorithms, required: true }),
+    Dpop.layer({ algorithms: Fapi.algorithms, nonces: true, required: true }),
     Jarm.layer,
     ClientAssertion.layer({ algorithms: Fapi.algorithms, audience: "IssuerOnly" }),
     signing
@@ -188,7 +184,7 @@ const server = Effect.gen(function* () {
     SingleLogout,
     dynamic ? Dynamic : Layer.empty,
     fapi ? FapiFeatures : Layer.empty,
-  ).pipe(Layer.provide(FetchHttpClient.layer), Layer.provide(SelfSigned))
+  ).pipe(Layer.provide(FetchHttpClient.layer))
 
   const Core = Features.pipe(Layer.provideMerge(Provider.layer), Layer.provideMerge(Foundation))
 

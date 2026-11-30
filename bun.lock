@@ -197,6 +197,7 @@
       "dependencies": {
         "@effect-oidc/core": "workspace:*",
         "@effect-oidc/grant-device": "workspace:*",
+        "@effect-oidc/outgoing": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -230,6 +231,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@effect-oidc/core": "workspace:*",
+        "@effect-oidc/outgoing": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -566,6 +568,7 @@
       "dependencies": {
         "@effect-oidc/core": "workspace:*",
         "@effect-oidc/logout": "workspace:*",
+        "@effect-oidc/outgoing": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -601,6 +604,21 @@
         "@effect-oidc/ber": "workspace:*",
         "@effect-oidc/client-documents": "workspace:*",
         "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
+    "packages/outgoing": {
+      "name": "@effect-oidc/outgoing",
+      "version": "0.0.0",
+      "dependencies": {
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -773,6 +791,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@effect-oidc/core": "workspace:*",
+        "@effect-oidc/outgoing": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -861,6 +880,7 @@
         "@effect-oidc/logout-backchannel": "workspace:*",
         "@effect-oidc/logout-frontchannel": "workspace:*",
         "@effect-oidc/mtls": "workspace:*",
+        "@effect-oidc/outgoing": "workspace:*",
         "@effect-oidc/pairwise": "workspace:*",
         "@effect-oidc/par": "workspace:*",
         "@effect-oidc/rar": "workspace:*",
@@ -1022,6 +1042,8 @@
     "@effect-oidc/logout-frontchannel": ["@effect-oidc/logout-frontchannel@workspace:packages/logout-frontchannel"],
 
     "@effect-oidc/mtls": ["@effect-oidc/mtls@workspace:packages/mtls"],
+
+    "@effect-oidc/outgoing": ["@effect-oidc/outgoing@workspace:packages/outgoing"],
 
     "@effect-oidc/pairwise": ["@effect-oidc/pairwise@workspace:packages/pairwise"],
 

@@ -17,6 +17,7 @@ const shipped = [
   "http",
   "http-api",
   "keys-rotating",
+  "outgoing",
   "pairwise",
   "par",
   "rar",

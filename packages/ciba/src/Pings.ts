@@ -3,8 +3,9 @@ import type { Client } from "@effect-oidc/core/Client"
 import { ClientId } from "@effect-oidc/core/Ids"
 import * as Outbox from "@effect-oidc/core/Outbox"
 import { WebUrl } from "@effect-oidc/core/Uris"
+import { direct } from "@effect-oidc/outgoing/Outgoing"
 import { Context, Duration, Effect, Layer, Option, Schema } from "effect"
-import { HttpClient, HttpClientRequest } from "effect/http"
+import { HttpClientRequest } from "effect/http"
 
 const TIMEOUT = Duration.seconds(5)
 
@@ -31,7 +32,7 @@ export class Pings extends Context.Service<Pings, Outbox.Outbox<Ping>>()(
     Pings,
     Effect.gen(function* () {
       const clients = yield* ClientRegistry
-      const http = yield* HttpClient.HttpClient
+      const http = yield* direct
 
       const deliver = Effect.fn("Pings.deliver")(function* ({ client, id, token }: Ping) {
         const found = yield* clients.find(client)
@@ -41,7 +42,7 @@ export class Pings extends Context.Service<Pings, Outbox.Outbox<Ping>>()(
         yield* HttpClientRequest.post(address.value).pipe(
           HttpClientRequest.bearerToken(token),
           HttpClientRequest.bodyJsonUnsafe({ auth_req_id: id }),
-          HttpClient.filterStatusOk(http).execute,
+          http.execute,
           Effect.timeout(TIMEOUT),
         )
       })

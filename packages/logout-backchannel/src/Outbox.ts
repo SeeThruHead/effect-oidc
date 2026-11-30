@@ -2,8 +2,9 @@ import { ClientRegistry } from "@effect-oidc/core/ClientRegistry"
 import { AccountId, ClientId, SessionId } from "@effect-oidc/core/Ids"
 import * as Deliveries from "@effect-oidc/core/Outbox"
 import { WebUrl } from "@effect-oidc/core/Uris"
+import { direct } from "@effect-oidc/outgoing/Outgoing"
 import { Context, Duration, Effect, Layer, Option, Schema } from "effect"
-import { HttpClient, HttpClientRequest } from "effect/http"
+import { HttpClientRequest } from "effect/http"
 import { LogoutTokens } from "./LogoutTokens.ts"
 
 const TIMEOUT = Duration.seconds(5)
@@ -23,7 +24,7 @@ export class Outbox extends Context.Service<Outbox, Deliveries.Outbox<Delivery>>
     Outbox,
     Effect.gen(function* () {
       const clients = yield* ClientRegistry
-      const http = yield* HttpClient.HttpClient
+      const http = yield* direct
       const tokens = yield* LogoutTokens
 
       const post = Effect.fn("Outbox.post")(function* (delivery: Delivery) {
@@ -34,7 +35,7 @@ export class Outbox extends Context.Service<Outbox, Deliveries.Outbox<Delivery>>
         const token = yield* tokens.sign({ ...delivery, client: client.value })
         yield* HttpClientRequest.post(delivery.uri).pipe(
           HttpClientRequest.bodyUrlParams({ logout_token: token }),
-          HttpClient.filterStatusOk(http).execute,
+          http.execute,
           Effect.timeout(TIMEOUT),
         )
       })

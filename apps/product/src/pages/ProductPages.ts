@@ -8,6 +8,7 @@ import type { Fields } from "../admin/Forms.ts"
 import type { ApiKeyView, AppView, SessionView } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
 import type { AuditEntry } from "../audit/AuditLog.ts"
+import type { Whereabouts } from "../audit/Whereabouts.ts"
 import type { Enrolment, Status } from "../passwords/Passwords.ts"
 import { displayName, type User } from "../users/User.ts"
 import * as Layout from "./Layout.ts"
@@ -247,6 +248,7 @@ export const accountPage = (view: {
   readonly audit: ReadonlyArray<AuditEntry>
   readonly password: Status | undefined
   readonly picture: Option.Option<string>
+  readonly whereabouts: Whereabouts
   readonly problem: string | undefined
 }): string =>
   Layout.layout(
@@ -270,9 +272,9 @@ export const accountPage = (view: {
         "What happened on your account, newest first (UTC)",
         Layout.table(
           ["When", "Who", "What", "From"],
-          auditRows(view.audit, () => "you"),
+          auditRows(view.audit, () => "you", view.whereabouts),
           "Nothing yet.",
-        ),
+        ) + view.whereabouts.credit,
       ),
       scriptTag,
       `<script src="${PictureScript.PATH}" defer></script>`,

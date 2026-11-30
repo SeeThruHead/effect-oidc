@@ -5,6 +5,7 @@ import { Config, Context, Effect, FileSystem, Layer, Option, Redacted } from "ef
 import { Username } from "../users/User.ts"
 import { readBranding, type Branding } from "./BrandingSettings.ts"
 import { readDirectorySettings, type DirectorySettings } from "./DirectorySettings.ts"
+import { readLocationSettings, type LocationSettings } from "./LocationSettings.ts"
 import { readMailSettings, type MailSettings } from "./MailSettings.ts"
 import { SettingsInvalid } from "./SettingsInvalid.ts"
 
@@ -32,6 +33,7 @@ export class Settings extends Context.Service<
     readonly mcp: boolean
     readonly openSignUp: boolean
     readonly signInNotices: boolean
+    readonly locations: Option.Option<LocationSettings>
   }
 >()("@effect-oidc/product/Settings") {
   static readonly layer = Layer.effect(
@@ -59,6 +61,7 @@ export class Settings extends Context.Service<
         branding: yield* readBranding(appName),
         mail: yield* readMailSettings(appName),
         directory: yield* readDirectorySettings,
+        locations: yield* readLocationSettings,
         emailSignIn: yield* Config.Boolean("OIDC_EMAIL_SIGN_IN").pipe(Config.withDefault(false)),
         passwords: yield* Config.Boolean("OIDC_PASSWORDS").pipe(Config.withDefault(false)),
         mcp: yield* Config.Boolean("OIDC_MCP").pipe(Config.withDefault(false)),

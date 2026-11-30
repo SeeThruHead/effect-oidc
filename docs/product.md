@@ -33,6 +33,16 @@ when the database does not.
 | `OIDC_SIGN_IN_NOTICES`        | `false`                    | mail people about a sign-in from a new address or browser             |
 | `OIDC_MCP`                    | `false`                    | serve the actions as MCP tools at `/api/mcp`, for API keys only       |
 
+### Locations
+
+The audit pages can show roughly where an address is. Nothing is looked up over the network and nothing more is kept.
+The file is read into memory, about 120 MB for DB-IP's. The pages credit whoever made it, as its licence asks.
+
+| Setting                       | Default | What                                                                                                                 |
+| ----------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------- |
+| `OIDC_LOCATIONS_DBIP_FILE`    | off     | [DB-IP's IP to City Lite](https://db-ip.com/db/download/ip-to-city-lite) MMDB, unpacked; free, CC BY 4.0, no account |
+| `OIDC_LOCATIONS_MAXMIND_FILE` | off     | MaxMind's GeoLite2 City MMDB instead, for those with a licence                                                       |
+
 ### Looks
 
 | Setting                | Default   | What                                                 |

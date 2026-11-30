@@ -6,6 +6,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Refused } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
+import { makeWhereabouts } from "../audit/Whereabouts.ts"
 import { Clients, type NewSecret } from "../clients/Clients.ts"
 import { Groups } from "../groups/Groups.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
@@ -55,6 +56,7 @@ export const layer = Layer.effectDiscard(
     const linkMail = yield* LinkMail
     const notices = yield* Notices
     const users = yield* Users
+    const whereaboutsOf = yield* makeWhereabouts
     const { by, change, frame, view } = yield* makeAdminGuard
 
     const showPeople = Effect.fnUntraced(function* (attempt: Attempt) {
@@ -324,7 +326,12 @@ export const layer = Layer.effectDiscard(
       }
 
       return Problems.html(
-        AdminPages.auditPage({ frame: frame("/admin/audit"), entries, nameOf }),
+        AdminPages.auditPage({
+          frame: frame("/admin/audit"),
+          entries,
+          nameOf,
+          whereabouts: whereaboutsOf(entries),
+        }),
         200,
       )
     })

@@ -2,6 +2,7 @@ import { escape } from "@effect-oidc/http/Html"
 import type { AccountId } from "@effect-oidc/core/Ids"
 import { DateTime, type Schema } from "effect"
 import type { AuditEntry, AuditEvent } from "../audit/AuditLog.ts"
+import type { Whereabouts } from "../audit/Whereabouts.ts"
 import type { ClientView } from "../clients/Clients.ts"
 import type { Group } from "../groups/Groups.ts"
 import * as Layout from "../pages/Layout.ts"
@@ -368,18 +369,20 @@ export const eventText = (event: AuditEvent): string => {
 export const auditRows = (
   entries: ReadonlyArray<AuditEntry>,
   nameOf: (account: AccountId) => string,
+  { placeOf }: Whereabouts,
 ): ReadonlyArray<ReadonlyArray<string>> =>
   entries.map(({ account, address, at, event }) => [
     escape(DateTime.formatIso(at).slice(0, 16).replace("T", " ")),
     escape(account === undefined ? "somebody" : nameOf(account)),
     escape(eventText(event)),
-    escape(address),
+    placeOf(address),
   ])
 
 export const auditPage = (view: {
   readonly frame: Layout.Frame
   readonly entries: ReadonlyArray<AuditEntry>
   readonly nameOf: (account: AccountId) => string
+  readonly whereabouts: Whereabouts
 }): string =>
   Layout.layout(
     view.frame,
@@ -388,8 +391,8 @@ export const auditPage = (view: {
       "What happened, newest first (UTC)",
       Layout.table(
         ["When", "Who", "What", "From"],
-        auditRows(view.entries, view.nameOf),
+        auditRows(view.entries, view.nameOf, view.whereabouts),
         "Nothing yet.",
-      ),
+      ) + view.whereabouts.credit,
     ) + `<p>${Layout.link("/admin/audit.ndjson", "Download all of it")}</p>`,
   )

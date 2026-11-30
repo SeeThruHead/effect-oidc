@@ -82,6 +82,7 @@
         "@effect-oidc/grant-refresh-token": "workspace:*",
         "@effect-oidc/http": "workspace:*",
         "@effect-oidc/introspection": "workspace:*",
+        "@effect-oidc/ip-location": "workspace:*",
         "@effect-oidc/keys-rotating": "workspace:*",
         "@effect-oidc/ldap": "workspace:*",
         "@effect-oidc/logout": "workspace:*",
@@ -333,6 +334,21 @@
       "version": "0.0.0",
       "dependencies": {
         "@effect-oidc/core": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/tsgo": "0.74.1",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+      },
+    },
+    "packages/ip-location": {
+      "name": "@effect-oidc/ip-location",
+      "version": "0.0.0",
+      "dependencies": {
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -643,6 +659,7 @@
         "@effect-oidc/http-api": "workspace:*",
         "@effect-oidc/implicit": "workspace:*",
         "@effect-oidc/introspection": "workspace:*",
+        "@effect-oidc/ip-location": "workspace:*",
         "@effect-oidc/keys-rotating": "workspace:*",
         "@effect-oidc/ldap": "workspace:*",
         "@effect-oidc/logout": "workspace:*",
@@ -774,6 +791,8 @@
     "@effect-oidc/implicit": ["@effect-oidc/implicit@workspace:packages/implicit"],
 
     "@effect-oidc/introspection": ["@effect-oidc/introspection@workspace:packages/introspection"],
+
+    "@effect-oidc/ip-location": ["@effect-oidc/ip-location@workspace:packages/ip-location"],
 
     "@effect-oidc/keys-rotating": ["@effect-oidc/keys-rotating@workspace:packages/keys-rotating"],
 

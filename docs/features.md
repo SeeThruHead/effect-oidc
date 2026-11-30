@@ -53,6 +53,7 @@ discovery document, no rule. Some are also off for each client until its metadat
 | Mail                                     | `smtp`          |
 | A directory                              | `ldap`          |
 | Sending people and groups to an app      | `scim`          |
+| Where an address is, from an MMDB file   | `ip-location`   |
 
 ## Adding your own
 

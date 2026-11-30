@@ -47,6 +47,7 @@ import * as JsonRoutes from "../api/JsonRoutes.ts"
 import * as McpTools from "../api/McpTools.ts"
 import * as AuditExport from "../audit/AuditExport.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
+import * as Whereabouts from "../audit/Whereabouts.ts"
 import { Clients, layerBcrypt } from "../clients/Clients.ts"
 import * as DirectoryRoutes from "../directory/DirectoryRoutes.ts"
 import { DirectorySync } from "../directory/DirectorySync.ts"
@@ -275,6 +276,7 @@ export const layer = Layer.mergeAll(
   Home,
 ).pipe(
   Layer.provide(Actions.layer),
+  Layer.provide(Whereabouts.layer),
   Layer.provide(InteractionRoutes.layerOptions({ stateCookie: false })),
   Layer.provideMerge(ProductPages.layer),
   Layer.provideMerge(layerCore),

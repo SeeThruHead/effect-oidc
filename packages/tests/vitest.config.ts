@@ -18,6 +18,7 @@ const shipped = [
   "request-object",
   "implicit",
   "introspection",
+  "ip-location",
   "ldap",
   "logout",
   "logout-backchannel",

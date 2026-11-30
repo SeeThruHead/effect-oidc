@@ -22,6 +22,7 @@
     "@effect-oidc/http-api": "workspace:*",
     "@effect-oidc/implicit": "workspace:*",
     "@effect-oidc/introspection": "workspace:*",
+    "@effect-oidc/ip-location": "workspace:*",
     "@effect-oidc/keys-rotating": "workspace:*",
     "@effect-oidc/ldap": "workspace:*",
     "@effect-oidc/logout": "workspace:*",

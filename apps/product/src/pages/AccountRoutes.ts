@@ -16,6 +16,7 @@ import { valueOf } from "../admin/Forms.ts"
 import { Refused } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
 import { AuditLog } from "../audit/AuditLog.ts"
+import { makeWhereabouts } from "../audit/Whereabouts.ts"
 import { LinkToken, OneTimeLinks } from "../links/OneTimeLinks.ts"
 import { Passwords } from "../passwords/Passwords.ts"
 import { Pictures } from "../users/Pictures.ts"
@@ -76,6 +77,7 @@ export const layer = Layer.effectDiscard(
     const startOwnSession = yield* makeStartOwnSession
     const users = yield* Users
     const visitors = yield* Visitors
+    const whereaboutsOf = yield* makeWhereabouts
     const route = Problems.shown(pages)
 
     const signedIn = Effect.flatMap(HttpServerRequest.HttpServerRequest, visitors.signedIn)
@@ -121,9 +123,11 @@ export const layer = Layer.effectDiscard(
         password: passwords.status(user.id),
         picture: pictures.addressFor(user.id),
       })
+      const audit = own.audit.slice(0, SHOWN_EVENTS)
       const page = accountPage({
         ...own,
-        audit: own.audit.slice(0, SHOWN_EVENTS),
+        audit,
+        whereabouts: whereaboutsOf(audit),
         password: passwords.isOn ? own.password : undefined,
         frame: { appName, theme, isAdmin: user.admin, current: "/account" },
         user,

@@ -1,3 +1,4 @@
+import * as Features from "../feature/Features.ts"
 import { Authorization } from "../authorization/Authorization.ts"
 import type { AuthorizationRequest } from "../authorization/AuthorizationRequest.ts"
 import { allowsGrant, type Client } from "../client/Client.ts"
@@ -116,7 +117,6 @@ export class Backchannel extends Context.Service<
       const approvers = yield* Approvers
       const authorization = yield* Authorization
       const clients = yield* ClientRegistry
-      const continuations = yield* Continuations
       const pings = yield* Pings
       const pushes = yield* Pushes
       const requests = yield* Requests
@@ -252,20 +252,22 @@ export class Backchannel extends Context.Service<
         location: `${approveUri}/done/${result}`,
       })
 
-      yield* continuations.add(CONTINUATION, {
-        granted: (key, grant) =>
-          requests.approve(key, grant).pipe(
-            Effect.tap(told),
-            Effect.map((won) => ending(Option.isSome(won) ? "allowed" : "late")),
-            orServerError,
-          ),
-        refused: (key) =>
-          requests.deny(key).pipe(
-            Effect.flatMap(told),
-            Effect.catch((error) => Effect.logError(error)),
-            Effect.as(ending("denied")),
-          ),
-      })
+      yield* Features.add([
+        Continuations.entry(CONTINUATION, {
+          granted: (key, grant) =>
+            requests.approve(key, grant).pipe(
+              Effect.tap(told),
+              Effect.map((won) => ending(Option.isSome(won) ? "allowed" : "late")),
+              orServerError,
+            ),
+          refused: (key) =>
+            requests.deny(key).pipe(
+              Effect.flatMap(told),
+              Effect.catch((error) => Effect.logError(error)),
+              Effect.as(ending("denied")),
+            ),
+        }),
+      ])
 
       return Backchannel.of({ start, approved, poll, verify })
     }),

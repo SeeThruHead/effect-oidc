@@ -3,14 +3,17 @@ import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Grants } from "@effect-oidc/provider/grant/Grants"
 import { AccessToken, Scope } from "@effect-oidc/provider/identifier/Ids"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
-import * as ClientCredentialsGrant from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
-import * as TokenExchangeGrant from "@effect-oidc/provider/token-exchange/TokenExchangeGrant"
-import * as JwtAccessToken from "@effect-oidc/provider/jwt-access-token/JwtAccessToken"
+import { ClientCredentialsGrant } from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
+import {
+  GRANT_TYPE,
+  TokenExchangeGrant,
+} from "@effect-oidc/provider/token-exchange/TokenExchangeGrant"
+import { JwtAccessToken } from "@effect-oidc/provider/jwt-access-token/JwtAccessToken"
 import { Certificates as Reader } from "@effect-oidc/provider/client-certificates/Certificates"
 import { read } from "@effect-oidc/x509/Certificate"
-import * as Mtls from "@effect-oidc/provider/client-certificates/Mtls"
+import { Mtls } from "@effect-oidc/provider/client-certificates/Mtls"
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
-import * as ResourceIndicators from "@effect-oidc/provider/resource-indicators/ResourceIndicators"
+import { ResourceIndicators } from "@effect-oidc/provider/resource-indicators/ResourceIndicators"
 import {
   Resource,
   ResourceId,
@@ -26,8 +29,6 @@ import { basic, bearer, claimsOf, codeIn, exchange, signIn, tokensIn } from "../
 import * as Provider from "../support/Provider.ts"
 
 const { secret, webClient } = Provider
-
-const { GRANT_TYPE } = TokenExchangeGrant
 
 const ACCESS_TOKEN = "urn:ietf:params:oauth:token-type:access_token"
 

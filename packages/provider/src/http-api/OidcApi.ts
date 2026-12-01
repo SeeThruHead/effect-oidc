@@ -1,4 +1,5 @@
 import { Endpoints, type Method } from "../endpoint/Endpoint.ts"
+import * as Features from "../feature/Features.ts"
 import { TokenResponse } from "../token/TokenIssuer.ts"
 import { HttpOptions } from "../http/HttpOptions.ts"
 import * as HttpEndpoints from "../http/HttpEndpoints.ts"
@@ -98,7 +99,7 @@ export const servedNames: ReadonlyArray<string> = [
 export class OidcApi extends HttpApi.make("oidc").add(OidcGroup) {}
 
 const makeHandler = Effect.gen(function* () {
-  const endpoints = yield* Endpoints
+  const endpoints = yield* Features.view(Endpoints)
   const options = yield* HttpOptions
 
   return Effect.fnUntraced(function* (name: string, method: Method) {

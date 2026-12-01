@@ -1,8 +1,6 @@
+import * as Features from "@effect-oidc/provider/feature/Features"
 import { Client } from "@effect-oidc/provider/client/Client"
-import {
-  ClientAuthentication,
-  EITHER_SECRET,
-} from "@effect-oidc/provider/client/ClientAuthentication"
+import { SecretChecks, EITHER_SECRET } from "@effect-oidc/provider/client/ClientAuthentication"
 import { ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import { ProviderConfig } from "@effect-oidc/provider/configuration/ProviderConfig"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
@@ -295,7 +293,5 @@ export class Clients extends Context.Service<
 }
 
 export const layerBcrypt = Layer.effectDiscard(
-  Effect.flatMap(ClientAuthentication, ({ secretChecks }) =>
-    secretChecks.add("bcrypt", isBcryptSecret),
-  ),
+  Features.add([SecretChecks.entry("bcrypt", isBcryptSecret)]),
 )

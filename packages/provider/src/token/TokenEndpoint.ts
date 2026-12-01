@@ -19,7 +19,8 @@ import {
 } from "../endpoint/OAuthError.ts"
 import * as Parameters from "../endpoint/Parameters.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
-import * as Registry from "../registry/Registry.ts"
+import * as Feature from "../feature/Feature.ts"
+import * as Features from "../feature/Features.ts"
 import { TokenResponse } from "./TokenIssuer.ts"
 import type { TokenRuleError } from "./TokenRules.ts"
 
@@ -38,22 +39,14 @@ export type GrantType = (request: {
   readonly presented: Presented
 }) => Effect.Effect<TokenResponse, GrantTypeError>
 
-export class GrantTypes extends Context.Service<GrantTypes, Registry.Registry<GrantType>>()(
-  "@effect-oidc/provider/token/GrantTypes",
-) {
-  static readonly layer = Layer.effect(GrantTypes, Registry.make<GrantType>("GrantTypes"))
-}
+export const GrantTypes = Feature.slot<GrantType>("GrantTypes")
 
 export type TokenCheck = (request: {
   readonly client: Client
   readonly presented: Presented
 }) => Effect.Effect<void, InvalidDpopProof | InvalidRequest | ServerError>
 
-export class TokenChecks extends Context.Service<TokenChecks, Registry.Registry<TokenCheck>>()(
-  "@effect-oidc/provider/token/TokenChecks",
-) {
-  static readonly layer = Layer.effect(TokenChecks, Registry.make<TokenCheck>("TokenChecks"))
-}
+export const TokenChecks = Feature.slot<TokenCheck>("TokenChecks")
 
 export type TokenError = GrantTypeError | InvalidClient | UnsupportedGrantType
 
@@ -82,8 +75,8 @@ export class TokenEndpoint extends Context.Service<
     Effect.gen(function* () {
       const { issuer } = yield* ProviderConfig
       const authentication = yield* ClientAuthentication
-      const checks = yield* TokenChecks
-      const grantTypes = yield* GrantTypes
+      const checks = yield* Features.view(TokenChecks)
+      const grantTypes = yield* Features.view(GrantTypes)
 
       const token = Effect.fn("TokenEndpoint.token")(function* (presented: Presented) {
         const client = yield* authentication.authenticate(presented)
@@ -103,31 +96,30 @@ export class TokenEndpoint extends Context.Service<
         return yield* grantType.value({ client, parameters: presented.parameters, presented })
       })
 
-      yield* Endpoint.install(
-        {
-          name: "token",
-          path: PATH,
-          methods: ["POST"],
-          crossOrigin: true,
-          handle: (call) =>
-            presentedBy(call).pipe(
-              Effect.flatMap(token),
-              Effect.flatMap(encode),
-              Effect.map(Endpoint.document),
-              orServerError,
-              Effect.catch((error) => Effect.succeed(Endpoint.failed("Basic")(error))),
-            ),
-        },
-        Effect.gen(function* () {
-          return {
-            token_endpoint: `${issuer}${PATH}`,
-            grant_types_supported: yield* grantTypes.names,
-            token_endpoint_auth_methods_supported: [
-              ...(yield* authentication.methods.names),
-              "none",
-            ],
-          }
-        }),
+      yield* Features.add(
+        Endpoint.features(
+          {
+            name: "token",
+            path: PATH,
+            methods: ["POST"],
+            crossOrigin: true,
+            handle: (call) =>
+              presentedBy(call).pipe(
+                Effect.flatMap(token),
+                Effect.flatMap(encode),
+                Effect.map(Endpoint.document),
+                orServerError,
+                Effect.catch((error) => Effect.succeed(Endpoint.failed("Basic")(error))),
+              ),
+          },
+          Effect.gen(function* () {
+            return {
+              token_endpoint: `${issuer}${PATH}`,
+              grant_types_supported: yield* grantTypes.names,
+              token_endpoint_auth_methods_supported: [...(yield* authentication.methods), "none"],
+            }
+          }),
+        ),
       )
 
       return TokenEndpoint.of({ token })

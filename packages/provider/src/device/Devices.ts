@@ -1,3 +1,4 @@
+import * as Features from "../feature/Features.ts"
 import { Authorization } from "../authorization/Authorization.ts"
 import type { AuthorizationRequest } from "../authorization/AuthorizationRequest.ts"
 import { allowsGrant, type Client } from "../client/Client.ts"
@@ -128,7 +129,6 @@ export class Devices extends Context.Service<
       const { issuer } = yield* ProviderConfig
       const authorization = yield* Authorization
       const clients = yield* ClientRegistry
-      const continuations = yield* Continuations
       const random = yield* SecureRandom.SecureRandom
       const secrets = yield* Secrets
       const sessions = yield* Sessions
@@ -250,18 +250,20 @@ export class Devices extends Context.Service<
         location: `${verificationUri}/${result}`,
       })
 
-      yield* continuations.add(CONTINUATION, {
-        granted: (key, grant) =>
-          devices.approve(key, grant).pipe(
-            Effect.map((won) => ending(Option.isSome(won) ? "allowed" : "late")),
-            orServerError,
-          ),
-        refused: (key) =>
-          devices.deny(key).pipe(
-            Effect.catch((error) => Effect.logError(error)),
-            Effect.as(ending("denied")),
-          ),
-      })
+      yield* Features.add([
+        Continuations.entry(CONTINUATION, {
+          granted: (key, grant) =>
+            devices.approve(key, grant).pipe(
+              Effect.map((won) => ending(Option.isSome(won) ? "allowed" : "late")),
+              orServerError,
+            ),
+          refused: (key) =>
+            devices.deny(key).pipe(
+              Effect.catch((error) => Effect.logError(error)),
+              Effect.as(ending("denied")),
+            ),
+        }),
+      ])
 
       return Devices.of({ start, approved, poll, verify })
     }),

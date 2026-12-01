@@ -1,7 +1,8 @@
 import { account, secondAccount } from "./Provider.ts"
 import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
-import * as SessionManagement from "@effect-oidc/provider/session-management/SessionManagement"
+import { SessionManagement } from "@effect-oidc/provider/session-management/SessionManagement"
 import { Authenticator, AuthenticatorError } from "@effect-oidc/provider/pages/Authenticator"
+import type { FeatureError } from "@effect-oidc/provider/feature/Features"
 import * as InteractionRoutes from "@effect-oidc/provider/pages/InteractionRoutes"
 import * as OidcApi from "@effect-oidc/provider/http-api/OidcApi"
 import * as LogoutRoutes from "@effect-oidc/provider/pages/LogoutRoutes"
@@ -71,7 +72,7 @@ const kept = (
     return isExpired(cookie) ? Record.remove(all, name) : { ...all, [name]: value }
   })
 
-type Routes = Layer.Layer<never, never, HttpRouter.HttpRouter>
+type Routes = Layer.Layer<never, FeatureError, HttpRouter.HttpRouter>
 
 type AllFeatures = Layer.Success<ReturnType<typeof Provider.layer>>
 

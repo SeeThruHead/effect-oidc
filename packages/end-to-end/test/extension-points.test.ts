@@ -1,6 +1,8 @@
+import * as Features from "@effect-oidc/provider/feature/Features"
 import { AccountProvider, releasedClaims } from "@effect-oidc/provider/account/AccountProvider"
 import {
   ClientAuthentication,
+  SecretChecks,
   EITHER_SECRET,
 } from "@effect-oidc/provider/client/ClientAuthentication"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
@@ -57,11 +59,11 @@ const Registry = Layer.unwrap(
 ).pipe(Layer.provide(Secrets.layer), Layer.provide(BunCrypto.layer))
 
 const OldSecrets = Layer.effectDiscard(
-  Effect.flatMap(ClientAuthentication, ({ secretChecks }) =>
-    secretChecks.add("old", (client, presented) =>
+  Features.add([
+    SecretChecks.entry("old", (client, presented) =>
       Effect.succeed(client.id === "basic" && Redacted.value(presented) === "an old secret"),
     ),
-  ),
+  ]),
 )
 
 const presentedAs = {

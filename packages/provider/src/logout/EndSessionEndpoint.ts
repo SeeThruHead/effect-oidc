@@ -1,3 +1,4 @@
+import * as Features from "../feature/Features.ts"
 import type { Client } from "../client/Client.ts"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
 import * as Endpoint from "../endpoint/Endpoint.ts"
@@ -208,15 +209,17 @@ export class EndSessionEndpoint extends Context.Service<
         ),
       )
 
-      yield* Endpoint.install(
-        {
-          name: "end_session",
-          path: PATH,
-          methods: ["GET", "POST"],
-          handle: (call) =>
-            Effect.catch(endSession(call), (error) => Effect.succeed(Endpoint.refused(error))),
-        },
-        Effect.succeed({ end_session_endpoint: `${issuer}${PATH}` }),
+      yield* Features.add(
+        Endpoint.features(
+          {
+            name: "end_session",
+            path: PATH,
+            methods: ["GET", "POST"],
+            handle: (call) =>
+              Effect.catch(endSession(call), (error) => Effect.succeed(Endpoint.refused(error))),
+          },
+          Effect.succeed({ end_session_endpoint: `${issuer}${PATH}` }),
+        ),
       )
 
       return EndSessionEndpoint.of({ confirm })

@@ -10,7 +10,8 @@ import {
   type ServerError,
 } from "../endpoint/OAuthError.ts"
 import type { Parameters } from "../endpoint/Parameters.ts"
-import * as Registry from "../registry/Registry.ts"
+import * as Feature from "../feature/Feature.ts"
+import * as Features from "../feature/Features.ts"
 import { Secrets } from "../storage/Secrets.ts"
 
 export type Presented = {
@@ -67,12 +68,16 @@ const uses = (client: Client, method: string): boolean => {
 
 const invalidClient = new InvalidClient({ description: "client authentication failed" })
 
+export const AuthenticationMethods = Feature.slot<Method>("AuthenticationMethods")
+
+export const UnlistedMethods = Feature.slot<Method>("UnlistedMethods")
+
+export const SecretChecks = Feature.slot<SecretCheck>("SecretChecks")
+
 export class ClientAuthentication extends Context.Service<
   ClientAuthentication,
   {
-    readonly methods: Registry.Registry<Method>
-    readonly unlistedMethods: Registry.Registry<Method>
-    readonly secretChecks: Registry.Registry<SecretCheck>
+    readonly methods: Effect.Effect<ReadonlyArray<string>>
     readonly authenticate: (
       presented: Presented,
     ) => Effect.Effect<Client, InvalidClient | InvalidRequest | ServerError>
@@ -83,19 +88,15 @@ export class ClientAuthentication extends Context.Service<
     Effect.gen(function* () {
       const clients = yield* ClientRegistry
       const secrets = yield* Secrets
-      const methods = yield* Registry.make<Method>("ClientAuthentication")
-
-      const unlistedMethods = yield* Registry.make<Method>("ClientAuthentication.unlistedMethods")
-
-      const secretChecks = yield* Registry.make<SecretCheck>("ClientAuthentication.secretChecks")
+      const methods = yield* Features.view(AuthenticationMethods)
+      const unlistedMethods = yield* Features.view(UnlistedMethods)
+      const secretChecks = yield* Features.view(SecretChecks)
 
       const isHashed: SecretCheck = Effect.fnUntraced(function* ({ authentication }, secret) {
         const hash = yield* secrets.hash(Redacted.value(secret))
 
         return authentication._tag === "Confidential" && authentication.secrets.includes(hash)
       })
-
-      yield* secretChecks.add("hash", isHashed)
 
       const secretMethod = (
         name: string,
@@ -123,16 +124,19 @@ export class ClientAuthentication extends Context.Service<
           })),
       }
 
-      yield* methods.add(
-        "client_secret_basic",
-        secretMethod("client_secret_basic", ({ authorization }) =>
-          Option.flatMap(authorization, basicCredentials),
+      yield* Features.add([
+        SecretChecks.entry("hash", isHashed),
+        AuthenticationMethods.entry(
+          "client_secret_basic",
+          secretMethod("client_secret_basic", ({ authorization }) =>
+            Option.flatMap(authorization, basicCredentials),
+          ),
         ),
-      )
-      yield* methods.add(
-        "client_secret_post",
-        secretMethod("client_secret_post", ({ parameters }) => postedCredentials(parameters)),
-      )
+        AuthenticationMethods.entry(
+          "client_secret_post",
+          secretMethod("client_secret_post", ({ parameters }) => postedCredentials(parameters)),
+        ),
+      ])
 
       const claimed = Effect.fnUntraced(function* (presented: Presented) {
         const all = [...(yield* methods.all), ...(yield* unlistedMethods.all)]
@@ -164,7 +168,7 @@ export class ClientAuthentication extends Context.Service<
         return client.value
       })
 
-      return ClientAuthentication.of({ methods, unlistedMethods, secretChecks, authenticate })
+      return ClientAuthentication.of({ methods: methods.names, authenticate })
     }),
   )
 }

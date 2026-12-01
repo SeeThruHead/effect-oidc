@@ -3,6 +3,7 @@ import {
   AuthorizationDemands,
 } from "@effect-oidc/provider/authorization/Authorization"
 import * as Endpoint from "@effect-oidc/provider/endpoint/Endpoint"
+import * as Features from "@effect-oidc/provider/feature/Features"
 import { AccessDenied } from "@effect-oidc/provider/endpoint/OAuthError"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer } from "effect"
@@ -11,10 +12,7 @@ import { Site, visitor } from "../support/Browser.ts"
 import { authorizeUrl, codeIn, signIn } from "../support/Flow.ts"
 import * as Provider from "../support/Provider.ts"
 
-const extension = (
-  name: string,
-  answer: Endpoint.Answer,
-): Parameters<typeof Endpoint.install>[0] => ({
+const extension = (name: string, answer: Endpoint.Answer): Endpoint.Endpoint => ({
   name,
   path: `/${name}`,
   methods: ["POST"],
@@ -22,28 +20,26 @@ const extension = (
 })
 
 const Extensions = Layer.effectDiscard(
-  Effect.gen(function* () {
-    yield* Endpoint.install(
+  Features.add([
+    ...Endpoint.features(
       extension("make", Endpoint.answer({ _tag: "Created", body: { made: true } })),
-    )
-    const checks = yield* AuthorizationChecks
-    yield* checks.add("no-grace", ({ session }) =>
+    ),
+    AuthorizationChecks.entry("no-grace", ({ session }) =>
       session.signIn.account === "grace"
         ? new AccessDenied({ description: "grace may not use this app" })
         : Effect.void,
-    )
-    const demands = yield* AuthorizationDemands
-    yield* demands.add("code-for-posted", ({ client, session }) =>
+    ),
+    AuthorizationDemands.entry("code-for-posted", ({ client, session }) =>
       client.id === "posted" ? (session.signIn.amr ?? []).includes("otp") : true,
-    )
-    yield* demands.add("not-the-first-minute", ({ client, session }) =>
+    ),
+    AuthorizationDemands.entry("not-the-first-minute", ({ client, session }) =>
       client.id === "strict" ? DateTime.toEpochMillis(session.signIn.at) >= 60_000 : true,
-    )
-    yield* Endpoint.install(extension("quiet", Endpoint.answer({ _tag: "Empty" })))
-    yield* Endpoint.install(
+    ),
+    ...Endpoint.features(extension("quiet", Endpoint.answer({ _tag: "Empty" }))),
+    ...Endpoint.features(
       extension("leave", { reply: { _tag: "Empty" }, session: { _tag: "End" } }),
-    )
-  }),
+    ),
+  ]),
 )
 
 const Installed = Site.layerWith({ stateCookie: false }).pipe(

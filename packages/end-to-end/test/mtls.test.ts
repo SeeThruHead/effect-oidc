@@ -3,10 +3,10 @@ import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Scope } from "@effect-oidc/provider/identifier/Ids"
 import { standardScopes } from "@effect-oidc/provider/configuration/ProviderConfig"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
-import * as ClientCredentialsGrant from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
+import { ClientCredentialsGrant } from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
 import { Certificates as Reader } from "@effect-oidc/provider/client-certificates/Certificates"
 import { read } from "@effect-oidc/x509/Certificate"
-import * as Mtls from "@effect-oidc/provider/client-certificates/Mtls"
+import { Mtls, type Options } from "@effect-oidc/provider/client-certificates/Mtls"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
@@ -88,7 +88,7 @@ const Clients = Layer.unwrap(
   }),
 ).pipe(Layer.provide(Secrets.layer), Layer.provide(BunCrypto.layer))
 
-const siteWith = (options: Mtls.Options, certificateHeader?: string) =>
+const siteWith = (options: Options, certificateHeader?: string) =>
   Site.layerWith({
     stateCookie: false,
     ...(certificateHeader === undefined ? {} : { certificateHeader }),

@@ -1,12 +1,14 @@
+import * as Features from "../feature/Features.ts"
+import type { Feature } from "../feature/Feature.ts"
 import * as Assertions from "../client-documents/Assertions.ts"
 import * as ClientJwt from "../client-documents/ClientJwt.ts"
 import { KeySource } from "../client-documents/ClientKeys.ts"
 import type { Client } from "../client/Client.ts"
-import { ClientAuthentication, type Method } from "../client/ClientAuthentication.ts"
+import { type Method, UnlistedMethods } from "../client/ClientAuthentication.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Table from "../storage/Table.ts"
-import { Array, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Context, Array, DateTime, Effect, Option, Schema } from "effect"
 
 export const FederatedIdentity = Schema.Struct({
   issuer: Schema.NonEmptyString,
@@ -55,50 +57,54 @@ const trustedIn = (
     (identity) => identity.issuer === issuer && identity.subject === subject,
   )
 
-export const layer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const { issuer: ourselves } = yield* ProviderConfig
-    const { unlistedMethods } = yield* ClientAuthentication
-    const secrets = yield* Secrets
-    const used = yield* Table.make("federated-tokens", Schema.Struct({}))
-    const verifyJwt = yield* ClientJwt.makeSourceVerifier
+export class FederatedCredentials extends Context.Service<FederatedCredentials, Feature>()(
+  "@effect-oidc/provider/federated-credentials/FederatedCredentials",
+) {
+  static readonly layer = Features.layer(
+    FederatedCredentials,
+    Effect.gen(function* () {
+      const { issuer: ourselves } = yield* ProviderConfig
+      const secrets = yield* Secrets
+      const used = yield* Table.make("federated-tokens", Schema.Struct({}))
+      const verifyJwt = yield* ClientJwt.makeSourceVerifier
 
-    const isFirstUse = Effect.fnUntraced(function* (client: Client, token: Token) {
-      if (token.jti === undefined) return false
-      const key = yield* secrets.hash(`${client.id} ${token.iss} ${token.jti}`)
-      const expiresAt = DateTime.fromEpochSeconds(Assertions.forgetAfter(token))
+      const isFirstUse = Effect.fnUntraced(function* (client: Client, token: Token) {
+        if (token.jti === undefined) return false
+        const key = yield* secrets.hash(`${client.id} ${token.iss} ${token.jti}`)
+        const expiresAt = DateTime.fromEpochSeconds(Assertions.forgetAfter(token))
 
-      return yield* used.insert(key, {}, { expiresAt })
-    })
+        return yield* used.insert(key, {}, { expiresAt })
+      })
 
-    const accepts = Effect.fn("FederatedCredentials.accepts")(
-      function* (client: Client, presented: Assertions.Presented) {
-        const trusted = trustedIn(client, presented)
-        if (Option.isNone(trusted)) return false
+      const accepts = Effect.fn("FederatedCredentials.accepts")(
+        function* (client: Client, presented: Assertions.Presented) {
+          const trusted = trustedIn(client, presented)
+          if (Option.isNone(trusted)) return false
 
-        const { audience = ourselves, single_use } = trusted.value
-        const claims = yield* verifyJwt(trusted.value, presented.token, ClientJwt.algorithms)
-        const token = yield* decodeToken(claims)
-        const now = yield* DateTime.now
-        if (!Array.ensure(token.aud).includes(audience)) return false
-        if (!Assertions.isCurrent(DateTime.toEpochMillis(now) / 1000, token)) return false
+          const { audience = ourselves, single_use } = trusted.value
+          const claims = yield* verifyJwt(trusted.value, presented.token, ClientJwt.algorithms)
+          const token = yield* decodeToken(claims)
+          const now = yield* DateTime.now
+          if (!Array.ensure(token.aud).includes(audience)) return false
+          if (!Assertions.isCurrent(DateTime.toEpochMillis(now) / 1000, token)) return false
 
-        return single_use === undefined || (yield* isFirstUse(client, token))
-      },
-      Effect.catch((error) => Effect.as(Effect.logDebug(error), false)),
-    )
+          return single_use === undefined || (yield* isFirstUse(client, token))
+        },
+        Effect.catch((error) => Effect.as(Effect.logDebug(error), false)),
+      )
 
-    const method: Method = {
-      claim: ({ parameters }) =>
-        Assertions.presentedIn(parameters).pipe(
-          Option.filter((presented) => !Assertions.isFromClient(presented)),
-          Option.map((presented) => ({
-            client: parameters["client_id"] ?? presented.subject,
-            verify: (client) => accepts(client, presented),
-          })),
-        ),
-    }
+      const method: Method = {
+        claim: ({ parameters }) =>
+          Assertions.presentedIn(parameters).pipe(
+            Option.filter((presented) => !Assertions.isFromClient(presented)),
+            Option.map((presented) => ({
+              client: parameters["client_id"] ?? presented.subject,
+              verify: (client) => accepts(client, presented),
+            })),
+          ),
+      }
 
-    yield* unlistedMethods.add("federated", method)
-  }),
-)
+      return [UnlistedMethods.entry("federated", method)]
+    }),
+  )
+}

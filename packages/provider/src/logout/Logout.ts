@@ -2,7 +2,8 @@ import type { Client } from "../client/Client.ts"
 import { ClientRegistry, type ClientRegistryError } from "../client/ClientRegistry.ts"
 import type { Grant } from "../grant/Grant.ts"
 import { Grants, type GrantsUnavailable } from "../grant/Grants.ts"
-import * as Registry from "../registry/Registry.ts"
+import * as Feature from "../feature/Feature.ts"
+import * as Features from "../feature/Features.ts"
 import { Sessions, type Session, type SessionsUnavailable } from "../session/Sessions.ts"
 import { Array, Context, Effect, Layer, Schema } from "effect"
 
@@ -29,10 +30,11 @@ export type LogoutError =
 const keepsWorking = (grant: Grant): boolean =>
   grant.scopes.some((scope) => scope === "offline_access")
 
+export const LogoutSteps = Feature.slot<LogoutStep>("LogoutSteps")
+
 export class Logout extends Context.Service<
   Logout,
   {
-    readonly steps: Registry.Registry<LogoutStep>
     readonly end: (session: Session) => Effect.Effect<Frames, LogoutError>
   }
 >()("@effect-oidc/provider/logout/Logout") {
@@ -42,7 +44,7 @@ export class Logout extends Context.Service<
       const grants = yield* Grants
       const sessions = yield* Sessions
       const clients = yield* ClientRegistry
-      const steps = yield* Registry.make<LogoutStep>("LogoutSteps")
+      const steps = yield* Features.view(LogoutSteps)
 
       const clientsIn = Effect.fnUntraced(function* (opened: ReadonlyArray<Grant>) {
         const ids = Array.dedupe(opened.map((grant) => grant.client))
@@ -64,7 +66,7 @@ export class Logout extends Context.Service<
         return frames.flat()
       })
 
-      return Logout.of({ steps, end })
+      return Logout.of({ end })
     }),
   )
 }

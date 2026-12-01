@@ -1,5 +1,5 @@
 import { KeyStore } from "@effect-oidc/provider/keys/KeyStore"
-import * as Jarm from "@effect-oidc/provider/signed-responses/Jarm"
+import { Jarm } from "@effect-oidc/provider/signed-responses/Jarm"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
 import { Jwk, Jwks, Jwt } from "effect/jose"
@@ -143,13 +143,13 @@ layer(site)("a signed authorization response", (it) => {
 
       assert.deepInclude(reply.json, {
         response_modes_supported: [
-          "query",
-          "fragment",
           "form_post",
-          "query.jwt",
-          "fragment.jwt",
           "form_post.jwt",
+          "fragment",
+          "fragment.jwt",
           "jwt",
+          "query",
+          "query.jwt",
         ],
         authorization_signing_alg_values_supported: ["RS256", "ES384", "EdDSA"],
       })

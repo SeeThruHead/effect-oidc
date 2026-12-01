@@ -1,4 +1,4 @@
-import * as ClientAssertion from "@effect-oidc/provider/client-assertion/ClientAssertion"
+import { ClientAssertion } from "@effect-oidc/provider/client-assertion/ClientAssertion"
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import { ClientKeys } from "@effect-oidc/provider/client-documents/ClientKeys"
 import * as Provider from "@effect-oidc/provider/Provider"
@@ -6,20 +6,23 @@ import { ProviderConfig } from "@effect-oidc/provider/configuration/ProviderConf
 import { Records } from "@effect-oidc/provider/storage/Records"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { Subjects } from "@effect-oidc/provider/account/Subjects"
-import * as AuthorizationCodeGrant from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
-import * as RefreshTokenGrant from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
+import { AuthorizationCodeGrant } from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
+import { RefreshTokenGrant } from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
 import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
-import * as IntrospectionEndpoint from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
+import { IntrospectionEndpoint } from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
 import { RotatingKeys } from "@effect-oidc/provider/rotating-keys/RotatingKeys"
-import * as BackChannelLogout from "@effect-oidc/provider/back-channel-logout/BackChannelLogout"
-import * as FrontChannelLogout from "@effect-oidc/provider/front-channel-logout/FrontChannelLogout"
+import { BackChannelLogout } from "@effect-oidc/provider/back-channel-logout/BackChannelLogout"
+import { FrontChannelLogout } from "@effect-oidc/provider/front-channel-logout/FrontChannelLogout"
 import { EndSessionEndpoint } from "@effect-oidc/provider/logout/EndSessionEndpoint"
 import { Logout } from "@effect-oidc/provider/logout/Logout"
 import { Connector } from "@effect-oidc/provider/outgoing/Connector"
 import { Outgoing } from "@effect-oidc/provider/outgoing/Outgoing"
-import * as RegistrationEndpoint from "@effect-oidc/provider/client-registration/RegistrationEndpoint"
+import {
+  RegistrationEndpoint,
+  type Access,
+} from "@effect-oidc/provider/client-registration/RegistrationEndpoint"
 import { Registrations } from "@effect-oidc/provider/client-registration/Registrations"
-import * as RevocationEndpoint from "@effect-oidc/provider/revocation/RevocationEndpoint"
+import { RevocationEndpoint } from "@effect-oidc/provider/revocation/RevocationEndpoint"
 import * as InteractionRoutes from "@effect-oidc/provider/pages/InteractionRoutes"
 import * as LogoutRoutes from "@effect-oidc/provider/pages/LogoutRoutes"
 import { Pages } from "@effect-oidc/provider/pages/Pages"
@@ -86,7 +89,7 @@ const SingleLogout = LogoutChannels.pipe(
   Layer.provideMerge(Logout.layer),
 )
 
-const accessFor = (token: Option.Option<Redacted.Redacted>): RegistrationEndpoint.Access =>
+const accessFor = (token: Option.Option<Redacted.Redacted>): Access =>
   Option.match(token, {
     onNone: () => ({ _tag: "Open" }),
     onSome: (known) => ({ _tag: "Token", token: known }),

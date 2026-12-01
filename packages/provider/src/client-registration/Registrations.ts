@@ -1,4 +1,5 @@
 import { ClientDocuments } from "../client-documents/ClientDocuments.ts"
+import * as Features from "../feature/Features.ts"
 import { Client } from "../client/Client.ts"
 import { ClientAuthentication } from "../client/ClientAuthentication.ts"
 import { ClientId, SecretHash } from "../identifier/Ids.ts"
@@ -6,7 +7,7 @@ import { KeyStore } from "../keys/KeyStore.ts"
 import { InvalidClientMetadata, InvalidRedirectUri } from "../endpoint/OAuthError.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import type { RecordsError } from "../storage/Records.ts"
-import * as Registry from "../registry/Registry.ts"
+import * as Feature from "../feature/Feature.ts"
 import { ResponseTypes, normalized } from "../authorization/ResponseType.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Table from "../storage/Table.ts"
@@ -73,10 +74,11 @@ const keysAreClear = (metadata: ClientMetadata): boolean => {
   return given <= 1
 }
 
+export const RegistrationChecks = Feature.slot<RegistrationCheck>("RegistrationChecks")
+
 export class Registrations extends Context.Service<
   Registrations,
   {
-    readonly checks: Registry.Registry<RegistrationCheck>
     readonly register: (metadata: Schema.Json) => Effect.Effect<Issued, RegistrationError>
     readonly find: (client: ClientId) => Effect.Effect<Option.Option<Registered>, RecordsError>
     readonly replace: (
@@ -92,14 +94,14 @@ export class Registrations extends Context.Service<
       Effect.gen(function* () {
         const config = yield* ProviderConfig
         const authentication = yield* ClientAuthentication
-        const grantTypes = yield* GrantTypes
-        const responseTypes = yield* ResponseTypes
+        const grantTypes = yield* Features.view(GrantTypes)
+        const responseTypes = yield* Features.view(ResponseTypes)
         const keys = yield* KeyStore
         const documents = yield* ClientDocuments
         const secrets = yield* Secrets
         const clients = yield* Table.make("clients", Client)
         const registrations = yield* Table.make("registrations", Registered)
-        const checks = yield* Registry.make<RegistrationCheck>("RegistrationChecks")
+        const checks = yield* Features.view(RegistrationChecks)
 
         const checkAddresses = Effect.fnUntraced(function* (given: Schema.JsonObject) {
           const addresses = FETCHED.flatMap((name) => Array.ensure(given[name] ?? []))
@@ -108,7 +110,7 @@ export class Registrations extends Context.Service<
         })
 
         const checkOffered = Effect.fnUntraced(function* (metadata: ClientMetadata) {
-          const methods = yield* authentication.methods.names
+          const methods = yield* authentication.methods
           const grants = yield* grantTypes.names
           const responses = yield* responseTypes.names
           const algorithms: ReadonlyArray<string> = yield* keys.algorithms
@@ -219,7 +221,7 @@ export class Registrations extends Context.Service<
           yield* registrations.remove(client)
         })
 
-        return Registrations.of({ checks, register, find: registrations.find, replace, remove })
+        return Registrations.of({ register, find: registrations.find, replace, remove })
       }),
     )
 }

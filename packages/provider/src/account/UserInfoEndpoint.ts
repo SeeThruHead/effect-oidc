@@ -1,3 +1,4 @@
+import * as Features from "../feature/Features.ts"
 import { Array, Context, Effect, Layer, Option, Schema } from "effect"
 import { AccountProvider, releasedClaims } from "./AccountProvider.ts"
 import { type ClaimSet, pick, requestedClaims } from "./Claims.ts"
@@ -142,23 +143,25 @@ export class UserInfoEndpoint extends Context.Service<
         orServerError,
       )
 
-      yield* Endpoint.install(
-        {
-          name: "userinfo",
-          path: PATH,
-          methods: ["GET", "POST"],
-          crossOrigin: true,
-          handle: (call) =>
-            presentedToken(call).pipe(
-              Effect.flatMap((presented) => userInfo({ ...presented, call, url })),
-              Effect.map(answerFor),
-              Effect.catch((error) => Effect.succeed(Endpoint.failed(schemeIn(call))(error))),
-            ),
-        },
-        Effect.map(keys.algorithms, (algorithms) => ({
-          userinfo_endpoint: url,
-          userinfo_signing_alg_values_supported: [...algorithms],
-        })),
+      yield* Features.add(
+        Endpoint.features(
+          {
+            name: "userinfo",
+            path: PATH,
+            methods: ["GET", "POST"],
+            crossOrigin: true,
+            handle: (call) =>
+              presentedToken(call).pipe(
+                Effect.flatMap((presented) => userInfo({ ...presented, call, url })),
+                Effect.map(answerFor),
+                Effect.catch((error) => Effect.succeed(Endpoint.failed(schemeIn(call))(error))),
+              ),
+          },
+          Effect.map(keys.algorithms, (algorithms) => ({
+            userinfo_endpoint: url,
+            userinfo_signing_alg_values_supported: [...algorithms],
+          })),
+        ),
       )
 
       return UserInfoEndpoint.of({ userInfo })

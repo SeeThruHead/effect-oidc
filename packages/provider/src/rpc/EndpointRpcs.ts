@@ -1,4 +1,5 @@
 import { Answer, Call, Endpoints } from "../endpoint/Endpoint.ts"
+import * as Features from "../feature/Features.ts"
 import { Effect, Option, Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
 
@@ -18,7 +19,7 @@ export class EndpointRpcs extends RpcGroup.make(
 
 export const layer = EndpointRpcs.toLayer(
   Effect.gen(function* () {
-    const endpoints = yield* Endpoints
+    const endpoints = yield* Features.view(Endpoints)
 
     return EndpointRpcs.of({
       "oidc.endpoints": () => endpoints.names,

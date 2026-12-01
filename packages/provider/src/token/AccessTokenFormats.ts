@@ -1,10 +1,10 @@
-import { Context, Layer, type DateTime, type Effect, type Option } from "effect"
+import type { DateTime, Effect, Option } from "effect"
 import type { ClaimSet } from "../account/Claims.ts"
 import type { Client } from "../client/Client.ts"
 import type { Grant } from "../grant/Grant.ts"
 import type { AccessToken, Scope } from "../identifier/Ids.ts"
 import type { ServerError } from "../endpoint/OAuthError.ts"
-import * as Registry from "../registry/Registry.ts"
+import * as Feature from "../feature/Feature.ts"
 
 export type AccessTokenFormat = (options: {
   readonly client: Client
@@ -15,12 +15,4 @@ export type AccessTokenFormat = (options: {
   readonly expiresAt: DateTime.Utc
 }) => Effect.Effect<Option.Option<AccessToken>, ServerError>
 
-export class AccessTokenFormats extends Context.Service<
-  AccessTokenFormats,
-  Registry.Registry<AccessTokenFormat>
->()("@effect-oidc/provider/token/AccessTokenFormats") {
-  static readonly layer = Layer.effect(
-    AccessTokenFormats,
-    Registry.make<AccessTokenFormat>("AccessTokenFormats"),
-  )
-}
+export const AccessTokenFormats = Feature.slot<AccessTokenFormat>("AccessTokenFormats")

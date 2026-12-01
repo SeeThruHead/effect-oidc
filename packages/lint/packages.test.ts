@@ -51,6 +51,14 @@ it.effect.each(shipped)(
   }),
 )
 
+it.effect("the provider depends on Effect alone", () =>
+  Effect.gen(function* () {
+    const { dependencies } = yield* manifestOf("provider")
+
+    assert.deepStrictEqual(Object.keys(dependencies), ["effect"])
+  }),
+)
+
 it.effect.each(shipped)(
   "%s exports each public module by name, and nothing internal",
   Effect.fn(function* (name) {

@@ -1,4 +1,4 @@
-import { Array, Context, Effect, Layer, Record } from "effect"
+import { Array, Record, type Effect } from "effect"
 import type { ClaimSet } from "../account/Claims.ts"
 import type { Client } from "../client/Client.ts"
 import type { Presented } from "../client/ClientAuthentication.ts"
@@ -7,7 +7,7 @@ import type { Grant } from "../grant/Grant.ts"
 import type { Scope } from "../identifier/Ids.ts"
 import type { DpopNonceRequired, InvalidDpopProof, InvalidGrant } from "../endpoint/OAuthError.ts"
 import type { ExtensionError } from "../authorization/RequestExtensions.ts"
-import * as Registry from "../registry/Registry.ts"
+import * as Feature from "../feature/Feature.ts"
 
 export type TokenRequest = {
   readonly client: Client
@@ -48,8 +48,4 @@ export const keepsBinding = (required: Bound, given: Bound): boolean =>
 export const claimsOf = ({ bound, claims }: AccessContent): ClaimSet =>
   Record.isEmptyRecord(bound) ? claims : { ...claims, cnf: { ...bound } }
 
-export class TokenRules extends Context.Service<TokenRules, Registry.Registry<TokenRule>>()(
-  "@effect-oidc/provider/token/TokenRules",
-) {
-  static readonly layer = Layer.effect(TokenRules, Registry.make<TokenRule>("TokenRules"))
-}
+export const TokenRules = Feature.slot<TokenRule>("TokenRules")

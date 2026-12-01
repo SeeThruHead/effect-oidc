@@ -4,9 +4,9 @@ import { Interactions } from "@effect-oidc/provider/interaction/Interactions"
 import { InvalidAuthorizationDetails } from "@effect-oidc/provider/endpoint/OAuthError"
 import { RequestExtensions } from "@effect-oidc/provider/authorization/RequestExtensions"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
-import * as DeviceGrant from "@effect-oidc/provider/device/DeviceGrant"
+import { DeviceGrant } from "@effect-oidc/provider/device/DeviceGrant"
 import { Devices, GRANT_TYPE, userCodeFrom } from "@effect-oidc/provider/device/Devices"
-import * as RichRequests from "@effect-oidc/provider/rich-requests/RichRequests"
+import { RichRequests, type DetailType } from "@effect-oidc/provider/rich-requests/RichRequests"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect, Layer, Option, Schema } from "effect"
@@ -28,7 +28,7 @@ const { secret, webClient } = Provider
 
 const encode = Schema.encodeSync(Schema.fromJsonString(Schema.Json))
 
-const payment: RichRequests.DetailType = {
+const payment: DetailType = {
   type: "payment",
   read: Effect.fnUntraced(function* (detail) {
     if (detail["amount"] === undefined)
@@ -39,7 +39,7 @@ const payment: RichRequests.DetailType = {
   describe: ({ amount }) => `Pay <${encode(amount ?? 0)}>`,
 }
 
-const statement: RichRequests.DetailType = {
+const statement: DetailType = {
   type: "statement",
   read: (detail) => Effect.succeed(detail),
   describe: () => "Read your statements",

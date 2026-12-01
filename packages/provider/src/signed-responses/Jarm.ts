@@ -1,3 +1,5 @@
+import * as Features from "../feature/Features.ts"
+import type { Feature } from "../feature/Feature.ts"
 import type { Client } from "../client/Client.ts"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
 import * as Endpoint from "../endpoint/Endpoint.ts"
@@ -11,7 +13,7 @@ import {
   type Target,
 } from "../authorization/ResponseMode.ts"
 import { TokenSigner } from "../token/TokenSigner.ts"
-import { DateTime, Duration, Effect, Layer, Option, Record, Schema } from "effect"
+import { Context, DateTime, Duration, Effect, Option, Record, Schema } from "effect"
 
 const LIFETIME = Duration.minutes(10)
 
@@ -29,58 +31,60 @@ const algorithmOf = (client: Client): string =>
 
 const carriers = Record.toEntries(sends)
 
-export const layer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const { issuer } = yield* ProviderConfig
-    const clients = yield* ClientRegistry
-    const keys = yield* KeyStore
-    const metadata = yield* Endpoint.Metadata
-    const modes = yield* ResponseModes
-    const signer = yield* TokenSigner
+export class Jarm extends Context.Service<Jarm, Feature>()(
+  "@effect-oidc/provider/signed-responses/Jarm",
+) {
+  static readonly layer = Features.layer(
+    Jarm,
+    Effect.gen(function* () {
+      const { issuer } = yield* ProviderConfig
+      const clients = yield* ClientRegistry
+      const keys = yield* KeyStore
+      const signer = yield* TokenSigner
 
-    const signed = Effect.fn("Jarm.signed")(function* (target: Target, fields: Fields) {
-      const client = yield* clients.find(target.client).pipe(Effect.flatMap(Effect.fromOption))
-      const now = yield* DateTime.now
-      const expiresAt = DateTime.addDuration(now, LIFETIME)
+      const signed = Effect.fn("Jarm.signed")(function* (target: Target, fields: Fields) {
+        const client = yield* clients.find(target.client).pipe(Effect.flatMap(Effect.fromOption))
+        const now = yield* DateTime.now
+        const expiresAt = DateTime.addDuration(now, LIFETIME)
 
-      return yield* signer.sign({
-        algorithm: algorithmOf(client),
-        type: "JWT",
-        claims: {
-          ...fields,
-          iss: issuer,
-          aud: client.id,
-          exp: Math.floor(DateTime.toEpochMillis(expiresAt) / 1000),
-        },
+        return yield* signer.sign({
+          algorithm: algorithmOf(client),
+          type: "JWT",
+          claims: {
+            ...fields,
+            iss: issuer,
+            aud: client.id,
+            exp: Math.floor(DateTime.toEpochMillis(expiresAt) / 1000),
+          },
+        })
       })
-    })
 
-    const sending =
-      (send: Send): Send =>
-      (target, fields) =>
-        signed(target, fields).pipe(
-          Effect.flatMap((response) => send(target, { response })),
-          Effect.catch((error) =>
-            Effect.as(Effect.logError(error), {
-              _tag: "Refused" as const,
-              code: "server_error",
-              description: "the answer could not be signed",
-            }),
-          ),
-        )
+      const sending =
+        (send: Send): Send =>
+        (target, fields) =>
+          signed(target, fields).pipe(
+            Effect.flatMap((response) => send(target, { response })),
+            Effect.catch((error) =>
+              Effect.as(Effect.logError(error), {
+                _tag: "Refused" as const,
+                code: "server_error",
+                description: "the answer could not be signed",
+              }),
+            ),
+          )
 
-    yield* Effect.forEach(
-      carriers,
-      ([name, { carrier, send }]) =>
-        modes.add(`${name}.jwt`, { _tag: "Sends", carrier, send: sending(send) }),
-      { discard: true },
-    )
-    yield* modes.add("jwt", { _tag: "StandsFor", mode: (usual) => `${usual}.jwt` })
-    yield* metadata.add(
-      "jarm",
-      Effect.map(keys.algorithms, (algorithms) => ({
-        authorization_signing_alg_values_supported: [...algorithms],
-      })),
-    )
-  }),
-)
+      return [
+        ...carriers.map(([name, { carrier, send }]) =>
+          ResponseModes.entry(`${name}.jwt`, { _tag: "Sends", carrier, send: sending(send) }),
+        ),
+        ResponseModes.entry("jwt", { _tag: "StandsFor", mode: (usual) => `${usual}.jwt` }),
+        Endpoint.Metadata.entry(
+          "jarm",
+          Effect.map(keys.algorithms, (algorithms) => ({
+            authorization_signing_alg_values_supported: [...algorithms],
+          })),
+        ),
+      ]
+    }),
+  )
+}

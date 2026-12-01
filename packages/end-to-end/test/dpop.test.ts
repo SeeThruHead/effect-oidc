@@ -3,9 +3,9 @@ import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Confirmations } from "@effect-oidc/provider/token/Confirmations"
 import { AccessToken } from "@effect-oidc/provider/identifier/Ids"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
-import * as Dpop from "@effect-oidc/provider/key-bound-tokens/Dpop"
-import * as JwtAccessToken from "@effect-oidc/provider/jwt-access-token/JwtAccessToken"
-import * as PushedRequests from "@effect-oidc/provider/pushed-requests/PushedRequests"
+import { Dpop, type Options } from "@effect-oidc/provider/key-bound-tokens/Dpop"
+import { JwtAccessToken } from "@effect-oidc/provider/jwt-access-token/JwtAccessToken"
+import { PushedRequests } from "@effect-oidc/provider/pushed-requests/PushedRequests"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Redacted, Schema } from "effect"
@@ -58,7 +58,7 @@ const Clients = Layer.unwrap(
   }),
 ).pipe(Layer.provide(Secrets.layer), Layer.provide(BunCrypto.layer))
 
-const siteWith = (options?: Dpop.Options) =>
+const siteWith = (options?: Options) =>
   Layer.unwrap(
     Effect.map(Failing.Faults, (faults) =>
       Site.layer.pipe(

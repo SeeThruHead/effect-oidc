@@ -1,4 +1,5 @@
 import { Context, Effect, Layer, Option, Record, Result, Schema } from "effect"
+import * as Features from "../feature/Features.ts"
 import { Authorization } from "./Authorization.ts"
 import * as AuthorizationRequest from "./AuthorizationRequest.ts"
 import { acceptsRedirect, type Client } from "../client/Client.ts"
@@ -53,9 +54,9 @@ export class AuthorizationEndpoint extends Context.Service<
     Effect.gen(function* () {
       const config = yield* ProviderConfig
       const clients = yield* ClientRegistry
-      const modes = yield* ResponseModes
-      const types = yield* ResponseTypes
-      const resolution = yield* RequestResolution
+      const modes = yield* Features.view(ResponseModes)
+      const types = yield* Features.view(ResponseTypes)
+      const resolution = yield* Features.view(RequestResolution)
       const extensions = yield* RequestExtensions
       const scopes = yield* Scopes
       const sessions = yield* Sessions
@@ -212,13 +213,15 @@ export class AuthorizationEndpoint extends Context.Service<
         Effect.catch((error) => Effect.succeed(Endpoint.refused(error))),
       )
 
-      yield* Endpoint.install(
-        { name: "authorization", path: PATH, methods: ["GET", "POST"], handle: authorize },
-        Effect.map(types.names, (names) => ({
-          authorization_endpoint: `${config.issuer}${PATH}`,
-          response_types_supported: [...names],
-          code_challenge_methods_supported: ["S256"],
-        })),
+      yield* Features.add(
+        Endpoint.features(
+          { name: "authorization", path: PATH, methods: ["GET", "POST"], handle: authorize },
+          Effect.map(types.names, (names) => ({
+            authorization_endpoint: `${config.issuer}${PATH}`,
+            response_types_supported: [...names],
+            code_challenge_methods_supported: ["S256"],
+          })),
+        ),
       )
 
       return AuthorizationEndpoint.of({ authorize, validate })

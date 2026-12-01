@@ -11,7 +11,7 @@ import {
   UnsupportedResponseType,
 } from "../endpoint/OAuthError.ts"
 import * as Parameters from "../endpoint/Parameters.ts"
-import type { Registry } from "../registry/Registry.ts"
+import type { View } from "../feature/Features.ts"
 import { Extensions } from "./RequestExtensions.ts"
 import { Target } from "./ResponseMode.ts"
 import { normalized, type ResponseType } from "./ResponseType.ts"
@@ -109,7 +109,7 @@ const checkUnsupported = Effect.fnUntraced(function* (parameters: Parameters.Par
 const responseTypeOf = Effect.fnUntraced(function* (
   client: Client,
   parameters: Parameters.Parameters,
-  types: Registry<ResponseType>,
+  types: View<ResponseType>,
 ) {
   const asked = parameters["response_type"]
   if (asked === undefined)
@@ -167,7 +167,7 @@ export const parse = Effect.fn("AuthorizationRequest.parse")(function* (options:
   readonly target: Target
   readonly parameters: Parameters.Parameters
   readonly scopes: ReadonlyArray<Scope>
-  readonly types: Registry<ResponseType>
+  readonly types: View<ResponseType>
   readonly subjectOf: (hint: string) => Effect.Effect<Subject, InvalidRequest>
 }) {
   const { client, parameters, target } = options

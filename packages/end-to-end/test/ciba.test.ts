@@ -1,5 +1,6 @@
+import * as Features from "@effect-oidc/provider/feature/Features"
 import { Approvers, ApproversUnavailable } from "@effect-oidc/provider/approval/Approvers"
-import * as CibaGrant from "@effect-oidc/provider/approval/CibaGrant"
+import { CibaGrant } from "@effect-oidc/provider/approval/CibaGrant"
 import { GRANT_TYPE } from "@effect-oidc/provider/approval/Backchannel"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Pings } from "@effect-oidc/provider/approval/Pings"
@@ -10,9 +11,9 @@ import { RequestExtensions } from "@effect-oidc/provider/authorization/RequestEx
 import { InvalidDpopProof } from "@effect-oidc/provider/endpoint/OAuthError"
 import { TokenRules } from "@effect-oidc/provider/token/TokenRules"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
-import * as AuthorizationCodeGrant from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
+import { AuthorizationCodeGrant } from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
 import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
-import * as RequestObject from "@effect-oidc/provider/signed-requests/RequestObject"
+import { RequestObject } from "@effect-oidc/provider/signed-requests/RequestObject"
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import { ClientKeys } from "@effect-oidc/provider/client-documents/ClientKeys"
 import * as ApprovalRoutes from "@effect-oidc/provider/pages/ApprovalRoutes"
@@ -108,13 +109,13 @@ const pushing = {
 }
 
 const Unlucky = Layer.effectDiscard(
-  Effect.flatMap(TokenRules, (rules) =>
-    rules.add("unlucky", ({ client }) =>
+  Features.add([
+    TokenRules.entry("unlucky", ({ client }) =>
       client.id === "unlucky"
         ? Effect.fail(new InvalidDpopProof({ description: "never" }))
         : Effect.succeed({}),
     ),
-  ),
+  ]),
 )
 
 const Clients = Layer.unwrap(

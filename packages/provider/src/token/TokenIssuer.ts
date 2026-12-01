@@ -1,4 +1,5 @@
 import { Array, Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
+import * as Features from "../feature/Features.ts"
 import { AccessTokenFormats } from "./AccessTokenFormats.ts"
 import type { ClaimSet } from "../account/Claims.ts"
 import type { Client } from "../client/Client.ts"
@@ -86,10 +87,10 @@ export class TokenIssuer extends Context.Service<
     Effect.gen(function* () {
       const { lifetimes } = yield* ProviderConfig
       const confirmations = yield* Confirmations
-      const formats = yield* AccessTokenFormats
+      const formats = yield* Features.view(AccessTokenFormats)
       const grants = yield* Grants
       const idTokens = yield* IdTokens
-      const rules = yield* TokenRules
+      const rules = yield* Features.view(TokenRules)
 
       const plan = Effect.fn("TokenIssuer.plan")(function* (request: TokenRequest) {
         const { bound = {}, scopes } = request

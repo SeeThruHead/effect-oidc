@@ -1,7 +1,9 @@
-import { Context, Effect, Layer, Option, Schema } from "effect"
+import { Context, Effect, Option, Schema } from "effect"
 import type { Reply } from "../endpoint/Endpoint.ts"
 import { ClientId } from "../identifier/Ids.ts"
-import * as Registry from "../registry/Registry.ts"
+import * as Feature from "../feature/Feature.ts"
+import * as Features from "../feature/Features.ts"
+import type { View } from "../feature/Features.ts"
 import { RedirectUri } from "../identifier/Uris.ts"
 
 export const Target = Schema.Struct({
@@ -45,26 +47,23 @@ export const sends = {
 
 export const defaultMode: UsualMode = "query"
 
-export class ResponseModes extends Context.Service<
-  ResponseModes,
-  Registry.Registry<ResponseMode>
->()("@effect-oidc/provider/authorization/ResponseModes") {
-  static readonly layer = Layer.effect(
-    ResponseModes,
-    Effect.gen(function* () {
-      const modes = yield* Registry.make<ResponseMode>("ResponseModes")
+export const ResponseModes = Feature.slot<ResponseMode>("ResponseModes")
 
-      yield* modes.add("query", sends.query)
-      yield* modes.add("fragment", sends.fragment)
-      yield* modes.add("form_post", sends.form_post)
-
-      return modes
-    }),
+export class StandardModes extends Context.Service<StandardModes, Feature.Feature>()(
+  "@effect-oidc/provider/authorization/StandardModes",
+) {
+  static readonly layer = Features.layer(
+    StandardModes,
+    Effect.succeed([
+      ResponseModes.entry("query", sends.query),
+      ResponseModes.entry("fragment", sends.fragment),
+      ResponseModes.entry("form_post", sends.form_post),
+    ]),
   )
 }
 
 export const resolveMode = Effect.fnUntraced(function* (
-  modes: Registry.Registry<ResponseMode>,
+  modes: View<ResponseMode>,
   name: string,
   usual: UsualMode,
 ) {
@@ -73,10 +72,7 @@ export const resolveMode = Effect.fnUntraced(function* (
   return Option.map(found, (mode) => (mode._tag === "StandsFor" ? mode.mode(usual) : name))
 })
 
-export const sendingMode = Effect.fnUntraced(function* (
-  modes: Registry.Registry<ResponseMode>,
-  name: string,
-) {
+export const sendingMode = Effect.fnUntraced(function* (modes: View<ResponseMode>, name: string) {
   const found = yield* modes.find(name)
 
   return Option.filter(found, (mode) => mode._tag === "Sends")

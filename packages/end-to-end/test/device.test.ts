@@ -1,3 +1,4 @@
+import * as Features from "@effect-oidc/provider/feature/Features"
 import {
   AuthorizationChecks,
   AuthorizationFields,
@@ -7,7 +8,7 @@ import { Grants } from "@effect-oidc/provider/grant/Grants"
 import { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import { AccessDenied } from "@effect-oidc/provider/endpoint/OAuthError"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
-import * as DeviceGrant from "@effect-oidc/provider/device/DeviceGrant"
+import { DeviceGrant } from "@effect-oidc/provider/device/DeviceGrant"
 import { GRANT_TYPE, userCodeFrom } from "@effect-oidc/provider/device/Devices"
 import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
 import { Authenticator } from "@effect-oidc/provider/pages/Authenticator"
@@ -16,7 +17,7 @@ import * as InteractionRoutes from "@effect-oidc/provider/pages/InteractionRoute
 import { Pages } from "@effect-oidc/provider/pages/Pages"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
+import { Context, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { Site, visitor, type Visitor } from "../support/Browser.ts"
 import { authorizeUrl, basic, bearer, interactionOf, tokensIn } from "../support/Flow.ts"
@@ -53,21 +54,42 @@ const Passwords = Layer.succeed(
 )
 
 const ClosedToAll = Layer.effectDiscard(
-  Effect.flatMap(AuthorizationChecks, (checks) =>
-    checks.add(
+  Features.add([
+    AuthorizationChecks.entry(
       "closed",
       Effect.fnUntraced(function* ({ client }) {
         if (client.id === "closed") return yield* new AccessDenied({ description: "closed" })
       }),
     ),
-  ),
+  ]),
 )
+
+class Seen extends Context.Service<Seen, Ref.Ref<ReadonlyArray<string>>>()(
+  "@effect-oidc/end-to-end/Seen",
+) {
+  static readonly layer = Layer.effect(
+    Seen,
+    Effect.gen(function* () {
+      const seen = yield* Ref.make<ReadonlyArray<string>>([])
+      yield* Features.add([
+        AuthorizationFields.entry("seen", ({ client }) =>
+          Effect.as(
+            Ref.update(seen, (all) => [...all, client.id]),
+            {},
+          ),
+        ),
+      ])
+
+      return seen
+    }),
+  )
+}
 
 const features = Layer.unwrap(
   Effect.map(Failing.Faults, (faults) => {
     const provided = Layer.succeed(Failing.Faults, faults)
 
-    return Layer.mergeAll(DeviceGrant.layer, ClosedToAll).pipe(
+    return Layer.mergeAll(DeviceGrant.layer, ClosedToAll, Seen.layer).pipe(
       Layer.provideMerge(
         Provider.layer({
           records: Failing.records.pipe(Layer.provide(provided)),
@@ -298,14 +320,8 @@ layer(site)("a device", (test) => {
     Effect.gen(function* () {
       const device = yield* visitor
       const ada = yield* visitor
-      const fields = yield* AuthorizationFields
-      const seen = yield* Ref.make<ReadonlyArray<string>>([])
-      yield* fields.add("seen", ({ client }) =>
-        Effect.as(
-          Ref.update(seen, (all) => [...all, client.id]),
-          {},
-        ),
-      )
+      const seen = yield* Seen
+      yield* Ref.set(seen, [])
       const closed = yield* start(device, "openid", "closed")
       const refused = yield* signIn(ada, closed.user_code)
       const reply = yield* poll(device, closed.device_code, "closed")

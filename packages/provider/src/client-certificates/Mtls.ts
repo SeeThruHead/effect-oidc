@@ -1,17 +1,19 @@
+import * as Features from "../feature/Features.ts"
+import type { Feature } from "../feature/Feature.ts"
 import { ClientDocuments } from "../client-documents/ClientDocuments.ts"
 import type { Client } from "../client/Client.ts"
 import {
-  ClientAuthentication,
   type Method,
   type Presented,
+  AuthenticationMethods,
 } from "../client/ClientAuthentication.ts"
-import { Confirmations } from "../token/Confirmations.ts"
+import { ConfirmationKinds } from "../token/Confirmations.ts"
 import * as Endpoint from "../endpoint/Endpoint.ts"
 import { InvalidRequest, orServerError } from "../endpoint/OAuthError.ts"
 import { TokenChecks, type TokenCheck } from "../token/TokenEndpoint.ts"
 import { TokenRules, type TokenRule } from "../token/TokenRules.ts"
 import { WebUrl } from "../identifier/Uris.ts"
-import { Effect, Layer, Option, Record, Schema } from "effect"
+import { Context, Effect, Option, Record, Schema } from "effect"
 import { Digest } from "effect/crypto"
 import { Base64, Base64Url } from "effect/encoding"
 import { Certificates, type AlternativeName, type Certificate } from "./Certificates.ts"
@@ -112,115 +114,117 @@ export type Options = {
   readonly aliases?: Readonly<Record<string, string>>
 }
 
-export const layer = ({ aliases, trust }: Options) =>
-  Layer.effectDiscard(
-    Effect.gen(function* () {
-      const authentication = yield* ClientAuthentication
-      const tokenChecks = yield* TokenChecks
-      const certificates = yield* Certificates
-      const confirmations = yield* Confirmations
-      const digest = yield* Digest.Digest
-      const documents = yield* ClientDocuments
-      const metadata = yield* Endpoint.Metadata
-      const rules = yield* TokenRules
-      const name = trust === "VerifiedByProxy" ? VERIFIED : SELF_SIGNED
+export class Mtls extends Context.Service<Mtls, Feature>()(
+  "@effect-oidc/provider/client-certificates/Mtls",
+) {
+  static readonly layer = ({ aliases, trust }: Options) =>
+    Features.layer(
+      Mtls,
+      Effect.gen(function* () {
+        const certificates = yield* Certificates
+        const digest = yield* Digest.Digest
+        const documents = yield* ClientDocuments
+        const name = trust === "VerifiedByProxy" ? VERIFIED : SELF_SIGNED
 
-      const certificateIn = Effect.fnUntraced(function* (header: string) {
-        const bytes = yield* Effect.fromOption(bytesIn(header))
-        const certificate = yield* certificates.read(bytes)
-        const hash = yield* digest.digest(Digest.sha256, bytes)
-        const shown: Shown = {
-          ...certificate,
-          der: Base64.encode(bytes),
-          thumbprint: Base64Url.encode(hash),
+        const certificateIn = Effect.fnUntraced(function* (header: string) {
+          const bytes = yield* Effect.fromOption(bytesIn(header))
+          const certificate = yield* certificates.read(bytes)
+          const hash = yield* digest.digest(Digest.sha256, bytes)
+          const shown: Shown = {
+            ...certificate,
+            der: Base64.encode(bytes),
+            thumbprint: Base64Url.encode(hash),
+          }
+
+          return shown
+        })
+
+        const thumbprintIn = Effect.fnUntraced(function* (proofs: Endpoint.Call["proofs"]) {
+          const certificate = yield* Effect.option(certificateIn(proofs[PROOF] ?? ""))
+
+          return Option.map(certificate, ({ thumbprint }) => thumbprint)
+        })
+
+        const keysOf = Effect.fnUntraced(function* (client: Client) {
+          const { jwks, jwks_uri } = Option.getOrElse(decodeSource(client.metadata), () => ({
+            jwks: noKeys,
+            jwks_uri: undefined,
+          }))
+          if (jwks_uri === undefined) return jwks ?? noKeys
+
+          const text = yield* documents.text(jwks_uri)
+
+          return yield* decodeKeySet(text)
+        })
+
+        const isItsOwn = Effect.fnUntraced(function* (client: Client, certificate: Shown) {
+          if (trust === "VerifiedByProxy") return fits(client, certificate)
+
+          const keys = yield* keysOf(client)
+
+          return isAmong(keys, certificate)
+        })
+
+        const accepts = Effect.fn("Mtls.accepts")(
+          function* (client: Client, header: string) {
+            if (client.authentication._tag === "Public") return true
+            if (client.authentication.method !== name) return false
+
+            const certificate = yield* certificateIn(header)
+
+            return yield* isItsOwn(client, certificate)
+          },
+          Effect.catch((error) => Effect.as(Effect.logDebug(error), false)),
+        )
+
+        const method: Method = {
+          claim: (presented) =>
+            Option.all({
+              client: Option.fromUndefinedOr(presented.parameters["client_id"]),
+              header: Option.fromUndefinedOr(presented.proofs[PROOF]),
+            }).pipe(
+              Option.filter(() => carriesNothingElse(presented)),
+              Option.map(({ client, header }) => ({
+                client,
+                verify: (found) => accepts(found, header),
+              })),
+            ),
         }
 
-        return shown
-      })
+        const bindingFor = Effect.fnUntraced(function* (client: Client, presented: Presented) {
+          if (Option.isNone(decodeDemand(client.metadata))) return {}
 
-      const thumbprintIn = Effect.fnUntraced(function* (proofs: Endpoint.Call["proofs"]) {
-        const certificate = yield* Effect.option(certificateIn(proofs[PROOF] ?? ""))
+          const thumbprint = yield* thumbprintIn(presented.proofs)
+          if (Option.isNone(thumbprint)) return yield* missing
 
-        return Option.map(certificate, ({ thumbprint }) => thumbprint)
-      })
+          return { bound: { [CONFIRMATION]: thumbprint.value } }
+        }, orServerError)
 
-      const keysOf = Effect.fnUntraced(function* (client: Client) {
-        const { jwks, jwks_uri } = Option.getOrElse(decodeSource(client.metadata), () => ({
-          jwks: noKeys,
-          jwks_uri: undefined,
-        }))
-        if (jwks_uri === undefined) return jwks ?? noKeys
+        const check: TokenCheck = ({ client, presented }) =>
+          Effect.asVoid(bindingFor(client, presented))
 
-        const text = yield* documents.text(jwks_uri)
+        const rule: TokenRule = ({ client, presented }) => bindingFor(client, presented)
 
-        return yield* decodeKeySet(text)
-      })
+        return [
+          AuthenticationMethods.entry(name, method),
+          TokenChecks.entry("mtls", check),
+          TokenRules.entry("mtls", rule),
+          ConfirmationKinds.entry(CONFIRMATION, {
+            scheme: "Bearer",
+            confirms: Effect.fn("Mtls.confirms")(function* (value, { call }) {
+              const thumbprint = yield* thumbprintIn(call.proofs)
 
-      const isItsOwn = Effect.fnUntraced(function* (client: Client, certificate: Shown) {
-        if (trust === "VerifiedByProxy") return fits(client, certificate)
-
-        const keys = yield* keysOf(client)
-
-        return isAmong(keys, certificate)
-      })
-
-      const accepts = Effect.fn("Mtls.accepts")(
-        function* (client: Client, header: string) {
-          if (client.authentication._tag === "Public") return true
-          if (client.authentication.method !== name) return false
-
-          const certificate = yield* certificateIn(header)
-
-          return yield* isItsOwn(client, certificate)
-        },
-        Effect.catch((error) => Effect.as(Effect.logDebug(error), false)),
-      )
-
-      const method: Method = {
-        claim: (presented) =>
-          Option.all({
-            client: Option.fromUndefinedOr(presented.parameters["client_id"]),
-            header: Option.fromUndefinedOr(presented.proofs[PROOF]),
-          }).pipe(
-            Option.filter(() => carriesNothingElse(presented)),
-            Option.map(({ client, header }) => ({
-              client,
-              verify: (found) => accepts(found, header),
-            })),
+              return Option.contains(thumbprint, value)
+            }),
+          }),
+          Endpoint.Metadata.entry(
+            "mtls",
+            Effect.succeed({
+              tls_client_certificate_bound_access_tokens: true,
+              ...(aliases === undefined ? {} : { mtls_endpoint_aliases: { ...aliases } }),
+            }),
           ),
-      }
-
-      const bindingFor = Effect.fnUntraced(function* (client: Client, presented: Presented) {
-        if (Option.isNone(decodeDemand(client.metadata))) return {}
-
-        const thumbprint = yield* thumbprintIn(presented.proofs)
-        if (Option.isNone(thumbprint)) return yield* missing
-
-        return { bound: { [CONFIRMATION]: thumbprint.value } }
-      }, orServerError)
-
-      const check: TokenCheck = ({ client, presented }) =>
-        Effect.asVoid(bindingFor(client, presented))
-
-      const rule: TokenRule = ({ client, presented }) => bindingFor(client, presented)
-
-      yield* authentication.methods.add(name, method)
-      yield* tokenChecks.add("mtls", check)
-      yield* rules.add("mtls", rule)
-      yield* confirmations.registry.add(CONFIRMATION, {
-        scheme: "Bearer",
-        confirms: Effect.fn("Mtls.confirms")(function* (value, { call }) {
-          const thumbprint = yield* thumbprintIn(call.proofs)
-
-          return Option.contains(thumbprint, value)
-        }),
-      })
-      yield* metadata.add(
-        "mtls",
-        Effect.succeed({
-          tls_client_certificate_bound_access_tokens: true,
-          ...(aliases === undefined ? {} : { mtls_endpoint_aliases: { ...aliases } }),
-        }),
-      )
-    }),
-  )
+        ]
+      }),
+    )
+}

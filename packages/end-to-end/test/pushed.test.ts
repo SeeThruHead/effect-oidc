@@ -2,7 +2,7 @@ import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Records } from "@effect-oidc/provider/storage/Records"
 import { PUSHED } from "@effect-oidc/provider/authorization/RequestResolution"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
-import * as PushedRequests from "@effect-oidc/provider/pushed-requests/PushedRequests"
+import { PushedRequests, type Options } from "@effect-oidc/provider/pushed-requests/PushedRequests"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect, Layer, Option, Schema } from "effect"
@@ -50,7 +50,7 @@ const storedFor = Effect.fnUntraced(function* (uri: string) {
   return yield* Schema.decodeUnknownEffect(Stored)(Option.getOrThrow(found).value)
 })
 
-const siteWith = (options?: PushedRequests.Options, changes: Provider.Options = {}) =>
+const siteWith = (options?: Options, changes: Provider.Options = {}) =>
   Site.layer.pipe(
     Layer.provideMerge(
       PushedRequests.layer(options).pipe(Layer.provideMerge(Provider.layer(changes))),

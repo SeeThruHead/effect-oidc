@@ -1,12 +1,14 @@
+import * as Features from "../feature/Features.ts"
+import type { Feature } from "../feature/Feature.ts"
 import * as Assertions from "../client-documents/Assertions.ts"
 import * as ClientJwt from "../client-documents/ClientJwt.ts"
 import type { Client } from "../client/Client.ts"
-import { ClientAuthentication, type Method } from "../client/ClientAuthentication.ts"
+import { type Method, AuthenticationMethods } from "../client/ClientAuthentication.ts"
 import * as Endpoint from "../endpoint/Endpoint.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Table from "../storage/Table.ts"
-import { Array, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Context, Array, DateTime, Effect, Option, Schema } from "effect"
 import { Jwk } from "effect/jose"
 
 const NAME = "private_key_jwt"
@@ -58,68 +60,75 @@ export type Options = {
   readonly audience?: "AnyEndpoint" | "IssuerOnly"
 }
 
-export const layer = ({
-  algorithms = ClientJwt.algorithms,
-  audience = "AnyEndpoint",
-}: Options = {}) =>
-  Layer.effectDiscard(
-    Effect.gen(function* () {
-      const { issuer } = yield* ProviderConfig
-      const authentication = yield* ClientAuthentication
-      const metadata = yield* Endpoint.Metadata
-      const endpoints = yield* Endpoint.Endpoints
-      const secrets = yield* Secrets
-      const used = yield* Table.make("client-assertions", Schema.Struct({}))
-      const verifyJwt = yield* ClientJwt.makeVerifier
+export class ClientAssertion extends Context.Service<ClientAssertion, Feature>()(
+  "@effect-oidc/provider/client-assertion/ClientAssertion",
+) {
+  static readonly layer = ({
+    algorithms = ClientJwt.algorithms,
+    audience = "AnyEndpoint",
+  }: Options = {}) =>
+    Features.layer(
+      ClientAssertion,
+      Effect.gen(function* () {
+        const { issuer } = yield* ProviderConfig
+        const endpoints = yield* Features.view(Endpoint.Endpoints)
+        const secrets = yield* Secrets
+        const used = yield* Table.make("client-assertions", Schema.Struct({}))
+        const verifyJwt = yield* ClientJwt.makeVerifier
 
-      const audiences = Effect.map(endpoints.all, (installed) => [
-        issuer,
-        ...installed.filter(() => audience === "AnyEndpoint").map(({ path }) => `${issuer}${path}`),
-      ])
+        const audiences = Effect.map(endpoints.all, (installed) => [
+          issuer,
+          ...installed
+            .filter(() => audience === "AnyEndpoint")
+            .map(({ path }) => `${issuer}${path}`),
+        ])
 
-      const isOneOfOurs = ({ aud }: Assertion): boolean =>
-        audience === "AnyEndpoint" || aud === issuer
+        const isOneOfOurs = ({ aud }: Assertion): boolean =>
+          audience === "AnyEndpoint" || aud === issuer
 
-      const isFirstUse = Effect.fnUntraced(function* (client: Client, assertion: Assertion) {
-        const key = yield* secrets.hash(`${client.id} ${assertion.jti}`)
-        const expiresAt = DateTime.fromEpochSeconds(Assertions.forgetAfter(assertion))
+        const isFirstUse = Effect.fnUntraced(function* (client: Client, assertion: Assertion) {
+          const key = yield* secrets.hash(`${client.id} ${assertion.jti}`)
+          const expiresAt = DateTime.fromEpochSeconds(Assertions.forgetAfter(assertion))
 
-        return yield* used.insert(key, {}, { expiresAt })
-      })
+          return yield* used.insert(key, {}, { expiresAt })
+        })
 
-      const accepts = Effect.fn("ClientAssertion.accepts")(
-        function* (client: Client, token: string) {
-          if (!isOurs(client)) return false
+        const accepts = Effect.fn("ClientAssertion.accepts")(
+          function* (client: Client, token: string) {
+            if (!isOurs(client)) return false
 
-          const claims = yield* verifyJwt(client, token, allowedFor(client, algorithms))
-          const assertion = yield* decodeAssertion(claims)
-          const now = yield* DateTime.now
-          const ours = yield* audiences
-          if (!isFor(client, ours, assertion) || !isOneOfOurs(assertion)) return false
-          if (!isTimely(DateTime.toEpochMillis(now) / 1000, assertion)) return false
+            const claims = yield* verifyJwt(client, token, allowedFor(client, algorithms))
+            const assertion = yield* decodeAssertion(claims)
+            const now = yield* DateTime.now
+            const ours = yield* audiences
+            if (!isFor(client, ours, assertion) || !isOneOfOurs(assertion)) return false
+            if (!isTimely(DateTime.toEpochMillis(now) / 1000, assertion)) return false
 
-          return yield* isFirstUse(client, assertion)
-        },
-        Effect.catch((error) => Effect.as(Effect.logDebug(error), false)),
-      )
+            return yield* isFirstUse(client, assertion)
+          },
+          Effect.catch((error) => Effect.as(Effect.logDebug(error), false)),
+        )
 
-      const method: Method = {
-        claim: ({ parameters }) =>
-          Assertions.presentedIn(parameters).pipe(
-            Option.filter(Assertions.isFromClient),
-            Option.map(({ subject, token }) => ({
-              client: subject,
-              verify: (found) => accepts(found, token),
-            })),
+        const method: Method = {
+          claim: ({ parameters }) =>
+            Assertions.presentedIn(parameters).pipe(
+              Option.filter(Assertions.isFromClient),
+              Option.map(({ subject, token }) => ({
+                client: subject,
+                verify: (found) => accepts(found, token),
+              })),
+            ),
+        }
+
+        return [
+          AuthenticationMethods.entry(NAME, method),
+          Endpoint.Metadata.entry(
+            "client_assertion",
+            Effect.succeed({
+              token_endpoint_auth_signing_alg_values_supported: [...algorithms],
+            }),
           ),
-      }
-
-      yield* authentication.methods.add(NAME, method)
-      yield* metadata.add(
-        "client_assertion",
-        Effect.succeed({
-          token_endpoint_auth_signing_alg_values_supported: [...algorithms],
-        }),
-      )
-    }),
-  )
+        ]
+      }),
+    )
+}

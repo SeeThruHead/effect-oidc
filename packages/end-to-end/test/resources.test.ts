@@ -5,9 +5,9 @@ import { KeyStore } from "@effect-oidc/provider/keys/KeyStore"
 import { standardScopes } from "@effect-oidc/provider/configuration/ProviderConfig"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { TokenIssuer } from "@effect-oidc/provider/token/TokenIssuer"
-import * as ClientCredentialsGrant from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
-import * as JwtAccessToken from "@effect-oidc/provider/jwt-access-token/JwtAccessToken"
-import * as ResourceIndicators from "@effect-oidc/provider/resource-indicators/ResourceIndicators"
+import { ClientCredentialsGrant } from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
+import { JwtAccessToken, type Options } from "@effect-oidc/provider/jwt-access-token/JwtAccessToken"
+import { ResourceIndicators } from "@effect-oidc/provider/resource-indicators/ResourceIndicators"
 import {
   Resource,
   ResourceId,
@@ -107,7 +107,7 @@ const Clients = Layer.unwrap(
   }),
 ).pipe(Layer.provide(Secrets.layer), Layer.provide(BunCrypto.layer))
 
-const siteWith = (options?: JwtAccessToken.Options) =>
+const siteWith = (options?: Options) =>
   Site.layer.pipe(
     Layer.provideMerge(
       Layer.mergeAll(

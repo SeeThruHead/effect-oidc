@@ -4,7 +4,7 @@ import { AccountId, ClientId, Scope } from "@effect-oidc/provider/identifier/Ids
 import { standardScopes } from "@effect-oidc/provider/configuration/ProviderConfig"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { IdTokens } from "@effect-oidc/provider/token/IdTokens"
-import * as ClientCredentialsGrant from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
+import { ClientCredentialsGrant } from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"

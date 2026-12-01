@@ -49,7 +49,8 @@ const Features = Layer.mergeAll(
 ).pipe(Layer.provideMerge(Provider.layer))
 ```
 
-A feature registers its endpoint, its part of the discovery document and its rules while the program is built. Per-client
+A feature adds its endpoint, its part of the discovery document and its rules while the program is built, all at once; two
+that add the same name fail. [Features](features.md) says how to add your own. Per-client
 settings are the client's registered metadata, under the names the specifications use
 (`backchannel_logout_uri`, `subject_type`, `request_uris`).
 

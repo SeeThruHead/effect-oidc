@@ -3,7 +3,8 @@ import type { ClaimSet } from "../account/Claims.ts"
 import type { Call, Scheme } from "../endpoint/Endpoint.ts"
 import type { AccessToken } from "../identifier/Ids.ts"
 import type { ServerError, TokenNonceRequired } from "../endpoint/OAuthError.ts"
-import * as Registry from "../registry/Registry.ts"
+import * as Feature from "../feature/Feature.ts"
+import * as Features from "../feature/Features.ts"
 
 export const Bound = Schema.Record(Schema.String, Schema.String)
 export type Bound = typeof Bound.Type
@@ -27,10 +28,11 @@ const decodeBound = Schema.decodeUnknownOption(Bound)
 const boundIn = (claims: ClaimSet): Bound =>
   Option.getOrElse(decodeBound(claims["cnf"]), () => ({}))
 
+export const ConfirmationKinds = Feature.slot<Confirmation>("Confirmations")
+
 export class Confirmations extends Context.Service<
   Confirmations,
   {
-    readonly registry: Registry.Registry<Confirmation>
     readonly schemeOf: (bound: Bound) => Effect.Effect<Scheme>
     readonly schemeFor: (claims: ClaimSet) => Effect.Effect<Scheme>
     readonly allow: (claims: ClaimSet, use: Use) => Effect.Effect<boolean, ConfirmationError>
@@ -39,17 +41,17 @@ export class Confirmations extends Context.Service<
   static readonly layer = Layer.effect(
     Confirmations,
     Effect.gen(function* () {
-      const registry = yield* Registry.make<Confirmation>("Confirmations")
+      const kinds = yield* Features.view(ConfirmationKinds)
 
       const schemeOf = Effect.fnUntraced(function* (bound: Bound) {
-        const found = yield* Effect.forEach(Record.keys(bound), registry.find)
+        const found = yield* Effect.forEach(Record.keys(bound), kinds.find)
         const schemes = Array.getSomes(found).map(({ scheme }) => scheme)
 
         return schemes.find((scheme) => scheme !== "Bearer") ?? "Bearer"
       })
 
       const confirms = Effect.fnUntraced(function* (name: string, value: string, use: Use) {
-        const confirmation = yield* registry.find(name)
+        const confirmation = yield* kinds.find(name)
         if (Option.isNone(confirmation)) return false
 
         return yield* confirmation.value.confirms(value, use)
@@ -66,7 +68,6 @@ export class Confirmations extends Context.Service<
       })
 
       return Confirmations.of({
-        registry,
         schemeOf,
         schemeFor: (claims) => schemeOf(boundIn(claims)),
         allow,

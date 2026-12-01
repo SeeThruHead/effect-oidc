@@ -1,4 +1,5 @@
 import { Array, Context, Effect, Layer, Record, Schema } from "effect"
+import * as Features from "../feature/Features.ts"
 import { Jwk } from "effect/jose"
 import type { ClaimSet } from "../account/Claims.ts"
 import * as Endpoint from "../endpoint/Endpoint.ts"
@@ -28,9 +29,9 @@ export class Discovery extends Context.Service<
     Discovery,
     Effect.gen(function* () {
       const config = yield* ProviderConfig
-      const metadata = yield* Endpoint.Metadata
+      const metadata = yield* Features.view(Endpoint.Metadata)
       const keys = yield* KeyStore
-      const modes = yield* ResponseModes
+      const modes = yield* Features.view(ResponseModes)
       const scopes = yield* Scopes
       const subjects = yield* Subjects
 
@@ -64,20 +65,24 @@ export class Discovery extends Context.Service<
         Effect.orDie,
       )
 
-      yield* Endpoint.install({
-        name: "discovery",
-        path: PATH,
-        methods: ["GET"],
-        crossOrigin: true,
-        handle: () => Effect.map(document, Endpoint.published),
-      })
-      yield* Endpoint.install({
-        name: "jwks",
-        path: JWKS_PATH,
-        methods: ["GET"],
-        crossOrigin: true,
-        handle: () => Effect.map(keySet, Endpoint.published),
-      })
+      yield* Features.add(
+        Endpoint.features({
+          name: "discovery",
+          path: PATH,
+          methods: ["GET"],
+          crossOrigin: true,
+          handle: () => Effect.map(document, Endpoint.published),
+        }),
+      )
+      yield* Features.add(
+        Endpoint.features({
+          name: "jwks",
+          path: JWKS_PATH,
+          methods: ["GET"],
+          crossOrigin: true,
+          handle: () => Effect.map(keySet, Endpoint.published),
+        }),
+      )
 
       return Discovery.of({ document, keySet })
     }),

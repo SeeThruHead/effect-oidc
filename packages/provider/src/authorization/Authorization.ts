@@ -19,7 +19,8 @@ import {
   type ServerError,
 } from "../endpoint/OAuthError.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
-import * as Registry from "../registry/Registry.ts"
+import * as Feature from "../feature/Feature.ts"
+import * as Features from "../feature/Features.ts"
 import { RequestExtensions } from "./RequestExtensions.ts"
 import { ResponseModes, sendingMode, type Fields, type Target } from "./ResponseMode.ts"
 import { ResponseTypes } from "./ResponseType.ts"
@@ -50,15 +51,7 @@ export type AuthorizationCheck = (attempted: {
   readonly session: Session
 }) => Effect.Effect<void, AccessDenied | ServerError>
 
-export class AuthorizationChecks extends Context.Service<
-  AuthorizationChecks,
-  Registry.Registry<AuthorizationCheck>
->()("@effect-oidc/provider/authorization/AuthorizationChecks") {
-  static readonly layer = Layer.effect(
-    AuthorizationChecks,
-    Registry.make<AuthorizationCheck>("AuthorizationChecks"),
-  )
-}
+export const AuthorizationChecks = Feature.slot<AuthorizationCheck>("AuthorizationChecks")
 
 export type AuthorizationDemand = (attempted: {
   readonly client: Client
@@ -66,15 +59,7 @@ export type AuthorizationDemand = (attempted: {
   readonly session: Session
 }) => boolean
 
-export class AuthorizationDemands extends Context.Service<
-  AuthorizationDemands,
-  Registry.Registry<AuthorizationDemand>
->()("@effect-oidc/provider/authorization/AuthorizationDemands") {
-  static readonly layer = Layer.effect(
-    AuthorizationDemands,
-    Registry.make<AuthorizationDemand>("AuthorizationDemands"),
-  )
-}
+export const AuthorizationDemands = Feature.slot<AuthorizationDemand>("AuthorizationDemands")
 
 export type AuthorizationCompletion = (completed: {
   readonly client: Client
@@ -82,27 +67,13 @@ export type AuthorizationCompletion = (completed: {
   readonly session: Session
 }) => Effect.Effect<void, AccessDenied | InvalidRequestUri | ServerError>
 
-export class AuthorizationCompletions extends Context.Service<
-  AuthorizationCompletions,
-  Registry.Registry<AuthorizationCompletion>
->()("@effect-oidc/provider/authorization/AuthorizationCompletions") {
-  static readonly layer = Layer.effect(
-    AuthorizationCompletions,
-    Registry.make<AuthorizationCompletion>("AuthorizationCompletions"),
-  )
-}
+export const AuthorizationCompletions = Feature.slot<AuthorizationCompletion>(
+  "AuthorizationCompletions",
+)
 
 const tooWeak = new AccessDenied({ description: "this app asks for a stronger sign-in" })
 
-export class AuthorizationFields extends Context.Service<
-  AuthorizationFields,
-  Registry.Registry<AuthorizationField>
->()("@effect-oidc/provider/authorization/AuthorizationFields") {
-  static readonly layer = Layer.effect(
-    AuthorizationFields,
-    Registry.make<AuthorizationField>("AuthorizationFields"),
-  )
-}
+export const AuthorizationFields = Feature.slot<AuthorizationField>("AuthorizationFields")
 
 const merged = (all: Fields, each: Fields): Fields => ({ ...all, ...each })
 
@@ -134,14 +105,14 @@ export class Authorization extends Context.Service<
     Authorization,
     Effect.gen(function* () {
       const { issuer, lifetimes, sharedSession } = yield* ProviderConfig
-      const modes = yield* ResponseModes
-      const types = yield* ResponseTypes
-      const extraFields = yield* AuthorizationFields
-      const checks = yield* AuthorizationChecks
-      const completions = yield* AuthorizationCompletions
-      const demands = yield* AuthorizationDemands
+      const modes = yield* Features.view(ResponseModes)
+      const types = yield* Features.view(ResponseTypes)
+      const extraFields = yield* Features.view(AuthorizationFields)
+      const checks = yield* Features.view(AuthorizationChecks)
+      const completions = yield* Features.view(AuthorizationCompletions)
+      const demands = yield* Features.view(AuthorizationDemands)
       const requestExtensions = yield* RequestExtensions
-      const continuations = yield* Continuations
+      const continuations = yield* Features.view(Continuations)
       const grants = yield* Grants
       const consents = yield* Consents
       const subjects = yield* Subjects

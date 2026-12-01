@@ -1,5 +1,5 @@
 import type { ClaimSet } from "@effect-oidc/provider/account/Claims"
-import * as PushedRequests from "@effect-oidc/provider/pushed-requests/PushedRequests"
+import { PushedRequests } from "@effect-oidc/provider/pushed-requests/PushedRequests"
 import type * as RequestObject from "@effect-oidc/provider/signed-requests/RequestObject"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"

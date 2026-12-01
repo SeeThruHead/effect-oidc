@@ -1,8 +1,8 @@
-import { Context, Effect, Layer, Schema } from "effect"
+import { Effect, Schema } from "effect"
 import type { ClaimSet } from "../account/Claims.ts"
 import { BrowserToken, InteractionId, SessionId, SessionToken } from "../identifier/Ids.ts"
 import * as OAuthError from "./OAuthError.ts"
-import * as Registry from "../registry/Registry.ts"
+import * as Feature from "../feature/Feature.ts"
 
 export const Method = Schema.Literals(["GET", "POST", "PUT", "DELETE"])
 export type Method = typeof Method.Type
@@ -100,26 +100,14 @@ export const failed =
 export const refused = (error: OAuthError.OAuthError): Answer =>
   answer({ _tag: "Refused", code: OAuthError.codeOf(error), description: error.description })
 
-export class Endpoints extends Context.Service<Endpoints, Registry.Registry<Endpoint>>()(
-  "@effect-oidc/provider/endpoint/Endpoints",
-) {
-  static readonly layer = Layer.effect(Endpoints, Registry.make<Endpoint>("Endpoints"))
-}
+export const Endpoints = Feature.slot<Endpoint>("Endpoints")
 
-export class Metadata extends Context.Service<
-  Metadata,
-  Registry.Registry<Effect.Effect<ClaimSet>>
->()("@effect-oidc/provider/endpoint/Metadata") {
-  static readonly layer = Layer.effect(Metadata, Registry.make<Effect.Effect<ClaimSet>>("Metadata"))
-}
+export const Metadata = Feature.slot<Effect.Effect<ClaimSet>>("Metadata")
 
-export const install = Effect.fnUntraced(function* (
+export const features = (
   endpoint: Endpoint,
   metadata: Effect.Effect<ClaimSet> = Effect.succeed({}),
-) {
-  const endpoints = yield* Endpoints
-  const contributions = yield* Metadata
-
-  yield* endpoints.add(endpoint.name, endpoint)
-  yield* contributions.add(endpoint.name, metadata)
-})
+): ReadonlyArray<Feature.Feature> => [
+  Endpoints.entry(endpoint.name, endpoint),
+  Metadata.entry(endpoint.name, metadata),
+]

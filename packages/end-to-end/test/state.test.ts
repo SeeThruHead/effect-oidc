@@ -5,7 +5,6 @@ import { IdTokens } from "@effect-oidc/provider/token/IdTokens"
 import { ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import { KeyStore } from "@effect-oidc/provider/keys/KeyStore"
 import { Records } from "@effect-oidc/provider/storage/Records"
-import * as Registry from "@effect-oidc/provider/registry/Registry"
 import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import * as Table from "@effect-oidc/provider/storage/Table"
 import { BunCrypto } from "@effect/platform-bun"
@@ -121,23 +120,6 @@ layer(providerLayer())("state", (provided) => {
       }).pipe(Effect.provide(ClientRegistry.layerRecords)),
     )
   })
-})
-
-describe("registries", () => {
-  it.effect("refuse the same name twice and keep their order", () =>
-    Effect.gen(function* () {
-      const registry = yield* Registry.make<number>("numbers")
-      yield* registry.add("one", 1)
-      yield* registry.add("two", 2)
-      const exit = yield* Effect.exit(registry.add("one", 3))
-      const names = yield* registry.names
-      const all = yield* registry.all
-
-      assert.isTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause))
-      assert.deepStrictEqual(names, ["one", "two"])
-      assert.deepStrictEqual(all, [1, 2])
-    }),
-  )
 })
 
 describe("the key store", () => {

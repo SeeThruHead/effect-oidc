@@ -1,14 +1,16 @@
+import * as Features from "../feature/Features.ts"
+import type { Feature } from "../feature/Feature.ts"
 import type { Client } from "../client/Client.ts"
-import { Confirmations } from "../token/Confirmations.ts"
+import { ConfirmationKinds } from "../token/Confirmations.ts"
 import * as Endpoint from "../endpoint/Endpoint.ts"
 import { InvalidDpopProof, InvalidRequest, TokenNonceRequired } from "../endpoint/OAuthError.ts"
 import { Parameters } from "../endpoint/Parameters.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
-import { RequestExtensions } from "../authorization/RequestExtensions.ts"
+import { extensionEntry } from "../authorization/RequestExtensions.ts"
 import { RequestProofs, type RequestProof } from "../authorization/RequestProofs.ts"
 import { PATH as TOKEN_PATH, TokenChecks, type TokenCheck } from "../token/TokenEndpoint.ts"
 import { TokenRules, type TokenRule } from "../token/TokenRules.ts"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Context, Effect, Layer, Option, Schema } from "effect"
 import type { Jwk } from "effect/jose"
 import { Nonces } from "./Nonces.ts"
 import { Proofs, Thumbprint, algorithms as allAlgorithms } from "./Proofs.ts"
@@ -37,94 +39,99 @@ export type Options = {
   readonly algorithms?: ReadonlyArray<Jwk.AsymmetricAlgorithm>
 }
 
-export const layer = ({
-  algorithms = allAlgorithms,
-  nonces = false,
-  required = false,
-}: Options = {}) =>
-  Layer.effectDiscard(
-    Effect.gen(function* () {
-      const { issuer } = yield* ProviderConfig
-      const checks = yield* TokenChecks
-      const confirmations = yield* Confirmations
-      const extensions = yield* RequestExtensions
-      const metadata = yield* Endpoint.Metadata
-      const proofs = yield* Proofs
-      const requestProofs = yield* RequestProofs
-      const rules = yield* TokenRules
-      const tokenUrl = `${issuer}${TOKEN_PATH}`
+export class Dpop extends Context.Service<Dpop, Feature>()(
+  "@effect-oidc/provider/key-bound-tokens/Dpop",
+) {
+  static readonly layer = ({
+    algorithms = allAlgorithms,
+    nonces = false,
+    required = false,
+  }: Options = {}) =>
+    Features.layer(
+      Dpop,
+      Effect.gen(function* () {
+        const { issuer } = yield* ProviderConfig
+        const proofs = yield* Proofs
+        const tokenUrl = `${issuer}${TOKEN_PATH}`
 
-      const check: TokenCheck = Effect.fn("Dpop.check")(function* ({ client, presented }) {
-        const isRequired = required || isDemandedBy(client)
-        if (presented.proofs[HEADER] === undefined && isRequired) return yield* missing
-      })
+        const check: TokenCheck = Effect.fn("Dpop.check")(function* ({ client, presented }) {
+          const isRequired = required || isDemandedBy(client)
+          if (presented.proofs[HEADER] === undefined && isRequired) return yield* missing
+        })
 
-      const rule: TokenRule = Effect.fn("Dpop.rule")(function* ({ client, grant, presented }) {
-        const proof = presented.proofs[HEADER]
-        const isCode = presented.parameters["grant_type"] === "authorization_code"
-        const promised = isCode ? grant.extensions?.[NAME] : undefined
-        const isRequired = required || isDemandedBy(client) || promised !== undefined
-        if (proof === undefined && isRequired) return yield* missing
-        if (proof === undefined) return {}
+        const rule: TokenRule = Effect.fn("Dpop.rule")(function* ({ client, grant, presented }) {
+          const proof = presented.proofs[HEADER]
+          const isCode = presented.parameters["grant_type"] === "authorization_code"
+          const promised = isCode ? grant.extensions?.[NAME] : undefined
+          const isRequired = required || isDemandedBy(client) || promised !== undefined
+          if (proof === undefined && isRequired) return yield* missing
+          if (proof === undefined) return {}
 
-        const jkt = yield* proofs.verify(proof, { method: "POST", url: tokenUrl })
-        if (promised !== undefined && promised !== jkt) return yield* otherKey
+          const jkt = yield* proofs.verify(proof, { method: "POST", url: tokenUrl })
+          if (promised !== undefined && promised !== jkt) return yield* otherKey
 
-        return { bound: { [CONFIRMATION]: jkt } }
-      })
+          return { bound: { [CONFIRMATION]: jkt } }
+        })
 
-      const pushed: RequestProof = Effect.fn("Dpop.pushed")(function* ({ call, parameters, url }) {
-        const proof = call.proofs[HEADER]
-        if (proof === undefined) return parameters
-
-        const jkt = yield* proofs.verify(proof, { method: call.method, url })
-        const promised = parameters[NAME] ?? jkt
-        if (promised !== jkt) return yield* otherKey
-
-        return Parameters.make(Object.fromEntries([...Object.entries(parameters), [NAME, jkt]]))
-      })
-
-      yield* checks.add("dpop", check)
-      yield* rules.add("dpop", rule)
-      yield* requestProofs.add("dpop", pushed)
-      yield* extensions.add({
-        name: NAME,
-        asksEveryTime: false,
-        describe: () => [],
-        read: Effect.fn("Dpop.read")(function* ({ parameters }) {
-          const text = parameters[NAME]
-          if (text === undefined) return Option.none()
-
-          return yield* Effect.asSome(
-            Effect.mapError(
-              decodeThumbprint(text),
-              () => new InvalidRequest({ description: "dpop_jkt is not a key thumbprint" }),
-            ),
-          )
-        }),
-      })
-      yield* confirmations.registry.add(CONFIRMATION, {
-        scheme: "DPoP",
-        confirms: Effect.fn("Dpop.confirms")(function* (value, { call, token, url }) {
+        const pushed: RequestProof = Effect.fn("Dpop.pushed")(function* ({
+          call,
+          parameters,
+          url,
+        }) {
           const proof = call.proofs[HEADER]
-          if (proof === undefined) return false
+          if (proof === undefined) return parameters
 
-          return yield* proofs.verify(proof, { method: call.method, url, token }).pipe(
-            Effect.map((jkt) => jkt === value),
-            Effect.catchTags({
-              InvalidDpopProof: () => Effect.succeed(false),
-              DpopNonceRequired: ({ description, nonce }) =>
-                new TokenNonceRequired({ description, nonce }),
+          const jkt = yield* proofs.verify(proof, { method: call.method, url })
+          const promised = parameters[NAME] ?? jkt
+          if (promised !== jkt) return yield* otherKey
+
+          return Parameters.make(Object.fromEntries([...Object.entries(parameters), [NAME, jkt]]))
+        })
+
+        return [
+          TokenChecks.entry("dpop", check),
+          TokenRules.entry("dpop", rule),
+          RequestProofs.entry("dpop", pushed),
+          extensionEntry({
+            name: NAME,
+            asksEveryTime: false,
+            describe: () => [],
+            read: Effect.fn("Dpop.read")(function* ({ parameters }) {
+              const text = parameters[NAME]
+              if (text === undefined) return Option.none()
+
+              return yield* Effect.asSome(
+                Effect.mapError(
+                  decodeThumbprint(text),
+                  () => new InvalidRequest({ description: "dpop_jkt is not a key thumbprint" }),
+                ),
+              )
             }),
-          )
-        }),
-      })
-      yield* metadata.add(
-        "dpop",
-        Effect.succeed({ dpop_signing_alg_values_supported: [...algorithms] }),
-      )
-    }),
-  ).pipe(
-    Layer.provide(Proofs.layer(algorithms)),
-    Layer.provide(nonces ? Nonces.layer : Nonces.layerOff),
-  )
+          }),
+          ConfirmationKinds.entry(CONFIRMATION, {
+            scheme: "DPoP",
+            confirms: Effect.fn("Dpop.confirms")(function* (value, { call, token, url }) {
+              const proof = call.proofs[HEADER]
+              if (proof === undefined) return false
+
+              return yield* proofs.verify(proof, { method: call.method, url, token }).pipe(
+                Effect.map((jkt) => jkt === value),
+                Effect.catchTags({
+                  InvalidDpopProof: () => Effect.succeed(false),
+                  DpopNonceRequired: ({ description, nonce }) =>
+                    new TokenNonceRequired({ description, nonce }),
+                }),
+              )
+            }),
+          }),
+          Endpoint.Metadata.entry(
+            "dpop",
+            Effect.succeed({ dpop_signing_alg_values_supported: [...algorithms] }),
+          ),
+        ]
+      }),
+    ).pipe(
+      Layer.provide(Proofs.layer(algorithms)),
+      Layer.provide(nonces ? Nonces.layer : Nonces.layerOff),
+    )
+}

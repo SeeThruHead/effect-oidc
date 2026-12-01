@@ -5,8 +5,14 @@ import { InvalidClientMetadata } from "../endpoint/OAuthError.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import { Subjects } from "../account/Subjects.ts"
 import { WebUrl } from "../identifier/Uris.ts"
-import { Registrations, type RegistrationCheck } from "../client-registration/Registrations.ts"
-import { Array, Effect, Layer, Option, Redacted, Schema } from "effect"
+import type { Feature } from "../feature/Feature.ts"
+import * as Features from "../feature/Features.ts"
+import {
+  RegistrationChecks,
+  Registrations,
+  type RegistrationCheck,
+} from "../client-registration/Registrations.ts"
+import { Array, Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 
 const Settings = Schema.Struct({
   subject_type: Schema.optionalKey(Schema.Literals(["public", "pairwise"])),
@@ -58,36 +64,41 @@ const hosts = (uris: ReadonlyArray<string>): ReadonlyArray<string> => Array.dedu
 
 const refuse = (description: string) => new InvalidClientMetadata({ description })
 
-export const layerRegistration = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const documents = yield* ClientDocuments
-    const registrations = yield* Registrations
+export class PairwiseRegistration extends Context.Service<PairwiseRegistration, Feature>()(
+  "@effect-oidc/provider/pairwise-subjects/PairwiseRegistration",
+) {
+  static readonly layer = Features.layer(
+    PairwiseRegistration,
+    Effect.gen(function* () {
+      const documents = yield* ClientDocuments
+      yield* Registrations
 
-    const listed = Effect.fnUntraced(function* (url: WebUrl) {
-      return yield* documents.text(url).pipe(
-        Effect.flatMap(decodeUris),
-        Effect.mapError(() => refuse("sector_identifier_uri could not be read")),
-      )
-    })
+      const listed = Effect.fnUntraced(function* (url: WebUrl) {
+        return yield* documents.text(url).pipe(
+          Effect.flatMap(decodeUris),
+          Effect.mapError(() => refuse("sector_identifier_uri could not be read")),
+        )
+      })
 
-    const check: RegistrationCheck = Effect.fn("Pairwise.check")(function* ({
-      given,
-      redirectUris,
-    }) {
-      const settings = yield* Effect.mapError(decodeSector(given), () =>
-        refuse("subject_type or sector_identifier_uri is not valid"),
-      )
-      if (settings.sector_identifier_uri === undefined) {
-        const isClear = settings.subject_type !== "pairwise" || hosts(redirectUris).length === 1
+      const check: RegistrationCheck = Effect.fn("Pairwise.check")(function* ({
+        given,
+        redirectUris,
+      }) {
+        const settings = yield* Effect.mapError(decodeSector(given), () =>
+          refuse("subject_type or sector_identifier_uri is not valid"),
+        )
+        if (settings.sector_identifier_uri === undefined) {
+          const isClear = settings.subject_type !== "pairwise" || hosts(redirectUris).length === 1
 
-        return isClear ? undefined : yield* refuse("sector_identifier_uri is required")
-      }
+          return isClear ? undefined : yield* refuse("sector_identifier_uri is required")
+        }
 
-      const allowed = yield* listed(settings.sector_identifier_uri)
-      if (!redirectUris.every((uri) => allowed.includes(uri)))
-        return yield* refuse("sector_identifier_uri does not list every redirect URI")
-    })
+        const allowed = yield* listed(settings.sector_identifier_uri)
+        if (!redirectUris.every((uri) => allowed.includes(uri)))
+          return yield* refuse("sector_identifier_uri does not list every redirect URI")
+      })
 
-    yield* registrations.checks.add("pairwise", check)
-  }),
-)
+      return [RegistrationChecks.entry("pairwise", check)]
+    }),
+  )
+}

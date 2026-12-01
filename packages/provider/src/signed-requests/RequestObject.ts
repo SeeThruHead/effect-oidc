@@ -1,3 +1,5 @@
+import * as Features from "../feature/Features.ts"
+import type { Feature } from "../feature/Feature.ts"
 import { ClientDocuments } from "../client-documents/ClientDocuments.ts"
 import * as ClientJwt from "../client-documents/ClientJwt.ts"
 import type { Client } from "../client/Client.ts"
@@ -12,7 +14,17 @@ import {
   type ResolutionStep,
 } from "../authorization/RequestResolution.ts"
 import { WebUrl } from "../identifier/Uris.ts"
-import { Array, DateTime, Duration, Effect, Layer, Option, Predicate, Record, Schema } from "effect"
+import {
+  Context,
+  Array,
+  DateTime,
+  Duration,
+  Effect,
+  Option,
+  Predicate,
+  Record,
+  Schema,
+} from "effect"
 import { Jwk, Jwt } from "effect/jose"
 
 const TYPE = "oauth-authz-req+jwt"
@@ -122,100 +134,108 @@ export type Options = {
   readonly longest?: Duration.Duration
 }
 
-export const layer = ({
-  algorithms = ClientJwt.algorithms,
-  longest,
-  outside = "Kept",
-  required = false,
-}: Options = {}) =>
-  Layer.effectDiscard(
-    Effect.gen(function* () {
-      const { issuer } = yield* ProviderConfig
-      const documents = yield* ClientDocuments
-      const resolution = yield* RequestResolution
-      const metadata = yield* Endpoint.Metadata
-      const verifyJwt = yield* ClientJwt.makeVerifier
+export class RequestObject extends Context.Service<RequestObject, Feature>()(
+  "@effect-oidc/provider/signed-requests/RequestObject",
+) {
+  static readonly layer = ({
+    algorithms = ClientJwt.algorithms,
+    longest,
+    outside = "Kept",
+    required = false,
+  }: Options = {}) =>
+    Features.layer(
+      RequestObject,
+      Effect.gen(function* () {
+        const { issuer } = yield* ProviderConfig
+        const documents = yield* ClientDocuments
+        const verifyJwt = yield* ClientJwt.makeVerifier
 
-      const isRequiredOf = (client: Client): boolean =>
-        required || Option.isSome(decodeDemand(client.metadata))
+        const isRequiredOf = (client: Client): boolean =>
+          required || Option.isSome(decodeDemand(client.metadata))
 
-      const fits = Effect.fnUntraced(function* (
-        client: Client,
-        token: string,
-        registered: Registered,
-        parameters: Parameters,
-      ) {
-        if (outside === "Kept") return agrees(registered.response_type, parameters["response_type"])
+        const fits = Effect.fnUntraced(function* (
+          client: Client,
+          token: string,
+          registered: Registered,
+          parameters: Parameters,
+        ) {
+          if (outside === "Kept")
+            return agrees(registered.response_type, parameters["response_type"])
 
-        const { protectedHeader } = yield* Jwt.decodeUnverified(token)
+          const { protectedHeader } = yield* Jwt.decodeUnverified(token)
 
-        return standsAlone(client, protectedHeader.typ, registered)
-      })
+          return standsAlone(client, protectedHeader.typ, registered)
+        })
 
-      const opened = Effect.fn("RequestObject.opened")(
-        function* (client: Client, parameters: Parameters, token: string) {
-          const claims = yield* verifyJwt(client, token, allowedFor(client, algorithms))
-          const registered = yield* decodeRegistered(claims)
-          const now = yield* Effect.map(DateTime.now, (at) => DateTime.toEpochMillis(at) / 1000)
-          const isFitting = yield* fits(client, token, registered, parameters)
-          if (!isFitting || !isFor(client, issuer, registered)) return yield* invalidObject
-          if (!isTimely(now, registered)) return yield* invalidObject
-          if (!isShort(now, registered, longest)) return yield* invalidObject
-          if (Object.keys(claims).some((name) => carriers.has(name))) return yield* invalidObject
+        const opened = Effect.fn("RequestObject.opened")(
+          function* (client: Client, parameters: Parameters, token: string) {
+            const claims = yield* verifyJwt(client, token, allowedFor(client, algorithms))
+            const registered = yield* decodeRegistered(claims)
+            const now = yield* Effect.map(DateTime.now, (at) => DateTime.toEpochMillis(at) / 1000)
+            const isFitting = yield* fits(client, token, registered, parameters)
+            if (!isFitting || !isFor(client, issuer, registered)) return yield* invalidObject
+            if (!isTimely(now, registered)) return yield* invalidObject
+            if (!isShort(now, registered, longest)) return yield* invalidObject
+            if (Object.keys(claims).some((name) => carriers.has(name))) return yield* invalidObject
 
-          const carried = Record.filter(claims, (_, name) => !registeredNames.has(name))
-          const values = yield* Effect.forEach(
-            Record.toEntries(carried),
-            Effect.fnUntraced(function* ([name, value]) {
-              return [name, yield* asText(name, value)] as const
+            const carried = Record.filter(claims, (_, name) => !registeredNames.has(name))
+            const values = yield* Effect.forEach(
+              Record.toEntries(carried),
+              Effect.fnUntraced(function* ([name, value]) {
+                return [name, yield* asText(name, value)] as const
+              }),
+            )
+
+            return Parameters.make(
+              Object.fromEntries([...keptFrom(outside, parameters), ...values]),
+            )
+          },
+          Effect.mapError(() => invalidObject),
+        )
+
+        const fetched = Effect.fn("RequestObject.fetched")(
+          function* (client: Client, uri: string) {
+            const known = settingsOf(client).request_uris ?? []
+            if (!known.includes(uri))
+              return yield* new InvalidRequestUri({ description: "request_uri is not registered" })
+
+            const url = yield* decodeUrl(uri)
+
+            return yield* documents.text(url)
+          },
+          Effect.mapError(
+            () => new InvalidRequestUri({ description: "request_uri could not be used" }),
+          ),
+        )
+
+        const step: ResolutionStep = Effect.fn("RequestObject.resolve")(
+          function* (client, parameters, given) {
+            const { request, request_uri } = given
+            if (request_uri?.startsWith(PUSHED)) return parameters
+            if (request !== undefined && request_uri !== undefined) return yield* invalidObject
+            if (request !== undefined) return yield* opened(client, parameters, request)
+            if (request_uri === undefined && isRequiredOf(client)) return yield* mustSign
+            if (request_uri === undefined) return parameters
+
+            const token = yield* fetched(client, request_uri)
+
+            return yield* opened(client, parameters, token.trim())
+          },
+        )
+
+        return [
+          RequestResolution.entry("request_object", step),
+          Endpoint.Metadata.entry(
+            "request_object",
+            Effect.succeed({
+              request_parameter_supported: true,
+              request_uri_parameter_supported: true,
+              require_request_uri_registration: true,
+              require_signed_request_object: required,
+              request_object_signing_alg_values_supported: [...algorithms],
             }),
-          )
-
-          return Parameters.make(Object.fromEntries([...keptFrom(outside, parameters), ...values]))
-        },
-        Effect.mapError(() => invalidObject),
-      )
-
-      const fetched = Effect.fn("RequestObject.fetched")(
-        function* (client: Client, uri: string) {
-          const known = settingsOf(client).request_uris ?? []
-          if (!known.includes(uri))
-            return yield* new InvalidRequestUri({ description: "request_uri is not registered" })
-
-          const url = yield* decodeUrl(uri)
-
-          return yield* documents.text(url)
-        },
-        Effect.mapError(
-          () => new InvalidRequestUri({ description: "request_uri could not be used" }),
-        ),
-      )
-
-      const step: ResolutionStep = Effect.fn("RequestObject.resolve")(
-        function* (client, parameters, given) {
-          const { request, request_uri } = given
-          if (request_uri?.startsWith(PUSHED)) return parameters
-          if (request !== undefined && request_uri !== undefined) return yield* invalidObject
-          if (request !== undefined) return yield* opened(client, parameters, request)
-          if (request_uri === undefined && isRequiredOf(client)) return yield* mustSign
-          if (request_uri === undefined) return parameters
-
-          const token = yield* fetched(client, request_uri)
-
-          return yield* opened(client, parameters, token.trim())
-        },
-      )
-
-      yield* resolution.add("request_object", step)
-      yield* metadata.add(
-        "request_object",
-        Effect.succeed({
-          request_parameter_supported: true,
-          request_uri_parameter_supported: true,
-          require_request_uri_registration: true,
-          require_signed_request_object: required,
-          request_object_signing_alg_values_supported: [...algorithms],
-        }),
-      )
-    }),
-  )
+          ),
+        ]
+      }),
+    )
+}

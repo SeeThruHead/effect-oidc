@@ -5,6 +5,7 @@ import {
   type Endpoint,
   type Method,
 } from "../endpoint/Endpoint.ts"
+import * as Features from "../feature/Features.ts"
 import { BrowserToken, SessionToken } from "../identifier/Ids.ts"
 import { Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, type HttpServerResponse } from "effect/http"
@@ -109,7 +110,7 @@ export const layerExcept = (names: ReadonlyArray<string>) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const router = yield* HttpRouter.HttpRouter
-      const endpoints = yield* Endpoints
+      const endpoints = yield* Features.view(Endpoints)
       const options = yield* HttpOptions
       const all = yield* endpoints.all
       const installed = all.filter(({ name }) => !names.includes(name))

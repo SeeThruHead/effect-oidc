@@ -251,6 +251,34 @@
     },
     {
       "files": [
+        "**/provider/src/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@effect-oidc/*/internal/**",
+                  "../**/internal/**"
+                ],
+                "message": "what is internal belongs to the folder it is in"
+              },
+              {
+                "group": [
+                  "@effect-oidc/**",
+                  "@effect/**"
+                ],
+                "message": "the provider depends on effect alone"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "**/provider/src/account/**",
         "**/provider/src/authorization/**",
         "**/provider/src/client/**",
@@ -332,6 +360,34 @@
                   "@effect/*"
                 ],
                 "message": "the core is free of transport and storage"
+              },
+              {
+                "group": [
+                  "@effect-oidc/**",
+                  "@effect/**"
+                ],
+                "message": "the provider depends on effect alone"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "**/provider/src/**/*.test.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@effect-oidc/*/internal/**",
+                  "../**/internal/**"
+                ],
+                "message": "what is internal belongs to the folder it is in"
               }
             ]
           }

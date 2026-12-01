@@ -9,7 +9,8 @@ import type {
   ServerError,
 } from "../endpoint/OAuthError.ts"
 import type { Parameters } from "../endpoint/Parameters.ts"
-import * as Registry from "../registry/Registry.ts"
+import * as Feature from "../feature/Feature.ts"
+import * as Features from "../feature/Features.ts"
 
 export const Extensions = Schema.Record(Schema.String, Schema.Json)
 export type Extensions = typeof Extensions.Type
@@ -36,10 +37,14 @@ export type RequestExtension = {
   ) => Effect.Effect<Option.Option<Schema.Json>, ExtensionError>
 }
 
+export const ExtensionKinds = Feature.slot<RequestExtension>("RequestExtensions")
+
+export const extensionEntry = (kind: RequestExtension): Feature.Feature =>
+  ExtensionKinds.entry(kind.name, kind)
+
 export class RequestExtensions extends Context.Service<
   RequestExtensions,
   {
-    readonly add: (extension: RequestExtension) => Effect.Effect<void>
     readonly read: (request: ExtensionRequest) => Effect.Effect<Extensions, ExtensionError>
     readonly asksEveryTime: (extensions: Extensions | undefined) => Effect.Effect<boolean>
     readonly describe: (extensions: Extensions | undefined) => Effect.Effect<ReadonlyArray<string>>
@@ -48,16 +53,16 @@ export class RequestExtensions extends Context.Service<
   static readonly layer = Layer.effect(
     RequestExtensions,
     Effect.gen(function* () {
-      const registry = yield* Registry.make<RequestExtension>("RequestExtensions")
+      const kinds = yield* Features.view(ExtensionKinds)
 
       const read = Effect.fn("RequestExtensions.read")(function* (request: ExtensionRequest) {
-        const all = yield* registry.all
+        const all = yield* kinds.all
         const values = yield* Effect.forEach(
           all,
-          Effect.fnUntraced(function* (extension) {
-            const value = yield* extension.read(request)
+          Effect.fnUntraced(function* ({ name, read: readOne }) {
+            const value = yield* readOne(request)
 
-            return Option.map(value, (present) => [extension.name, present] as const)
+            return Option.map(value, (present) => [name, present] as const)
           }),
         )
 
@@ -66,11 +71,11 @@ export class RequestExtensions extends Context.Service<
 
       const presentIn = (extensions: Extensions = {}) =>
         Effect.map(
-          registry.all,
-          Array.flatMap((extension) =>
-            Option.match(Option.fromUndefinedOr(extensions[extension.name]), {
+          kinds.all,
+          Array.flatMap((each) =>
+            Option.match(Option.fromUndefinedOr(extensions[each.name]), {
               onNone: () => [],
-              onSome: (value) => [{ extension, value }],
+              onSome: (value) => [{ extension: each, value }],
             }),
           ),
         )
@@ -86,7 +91,6 @@ export class RequestExtensions extends Context.Service<
         )
 
       return RequestExtensions.of({
-        add: (extension) => registry.add(extension.name, extension),
         read,
         asksEveryTime,
         describe,

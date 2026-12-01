@@ -62,28 +62,68 @@ asked for (a DPoP proof, a client certificate). `Reply` is a tagged union: `Json
 and a `Reply` into its response, so it holds no protocol rule. Each endpoint also exists as a typed service
 (`TokenEndpoint.token(...)`) whose error channel is a union of `OAuthError` classes, one per registered error code.
 
-### The extension point
+### Features
 
-The core has a fixed set of registries. A feature is a Layer that adds to them while the program is built, the way a
-route layer adds to `HttpRouter`. Without the layer, the feature is absent: no route, no metadata, no behaviour.
+A feature is a value. It has entries, each a name and a value for one slot: a grant type, an endpoint, a token rule. Two
+features combine into one; the empty feature changes nothing; a name that is in a slot twice is a `DuplicateEntry`.
+Combining is associative, and what a slot holds does not depend on the order, because entries are read by name. These
+are property tests of `feature/Feature`. The slots are listed in [Features](features.md).
 
-| Registry                    | What an extension adds                                       | Used by                                        |
-| --------------------------- | ------------------------------------------------------------ | ---------------------------------------------- |
-| `Endpoints`                 | an endpoint                                                  | every adapter derives its routes from the list |
-| `Metadata`                  | fields of the discovery document                             | Discovery                                      |
-| `GrantTypes`                | a `grant_type` and its handler                               | Token endpoint                                 |
-| `ClientAuthentication`      | an authentication method                                     | every endpoint that authenticates clients      |
-| `RequestResolution`         | a step that turns `request` or `request_uri` into parameters | PAR, JAR, request objects                      |
-| `AuthorizationChecks`       | a check on the resolved request, given the client            | FAPI, RAR, resource indicators                 |
-| `ResponseModes`             | an encoding of the authorization response                    | fragment, form_post, JARM                      |
-| `Confirmations`             | a way to bind a token to a key, and to check it              | DPoP, mTLS                                     |
-| `Subjects`                  | a way to make a subject identifier                           | pairwise                                       |
-| `RequestExtensions`         | a parameter kept on the grant, and what it says to a person  | resource indicators, RAR                       |
-| `TokenRules`                | what a token request changes about its access token          | resource indicators, RAR                       |
-| `AccessTokenFormats`        | another form of access token                                 | JWT access tokens                              |
-| `Scopes`                    | where more scopes come from                                  | resource indicators                            |
-| `AuthorizationFields`       | a field of the authorization response                        | session management                             |
-| `LogoutSteps` (in `logout`) | a step run, in order, when a session ends                    | back-channel, front-channel                    |
+A feature's layer makes the value and adds it, in one step, to the provider's one `Features`. Every read is of that
+combined value. The first read of a slot closes it: an entry that comes later fails its layer with `AddedTooLate`, so a
+list that was read half filled is a failure at start and not a feature that is missing. A layer gives a service named
+after the feature, so a feature that relies on another asks for it and its type says so.
+
+Before, each feature appended to 18 registries, and an append was a read and then a write:
+
+```ts
+const current = yield * Ref.get(entries)
+if (current.some(([taken]) => taken === name)) return yield * Effect.die(duplicate)
+yield * Ref.set(entries, [...current, [name, entry]])
+```
+
+Two hundred features added at once by fibers that yield often left one. The test of that fails on the old code and passes
+on this:
+
+```ts
+const added =
+  yield *
+  Ref.modify(state, (current) => {
+    const result = whole(current, features)
+
+    return [Result.map(result, ([feature]) => feature), next(current, result)]
+  })
+```
+
+The other design is to have no shared cell at all: `Provider.layer(features)` takes the combined value and builds the
+provider from it. It was tried, with three features:
+
+```ts
+type Feature<R> = {
+  readonly tokenRules: Entries<Effect.Effect<TokenRule, never, Early | R>>
+  readonly grantTypes: Entries<Effect.Effect<GrantType, never, Middle | R>>
+  readonly endpoints: Entries<Effect.Effect<Endpoint, never, Late | R>>
+}
+
+Provider.layer([refresh, dpop, device]).pipe(Layer.provide(Devices.layer))
+// Layer<..., ..., Authorization | Grants | TokenIssuer | ...>
+```
+
+and left, because the provider and its features need each other:
+
+- The token issuer needs the token rules, and a grant type needs the token issuer. So entries come in three phases, and
+  the author of a feature has to know which parts of the provider exist in which.
+- `Authorization` asks the device feature what to do once a person agrees, and `Devices` calls `Authorization` to ask
+  them. As a value that does not close: the last line above still needs an `Authorization`. Devices, approvals, logout
+  and registration would each be cut in two, with the halves provided on either side of the provider.
+- A feature with state of its own would no longer bring it: the one who composes would, in the right phase.
+- The phases are not in the types unless a feature has three type parameters; with one, a grant type that asks for
+  something too late fails when it is built.
+
+With layers the cycle is closed by reading at the time of a request, features stay layers beside `Provider.layer`, and the
+cell is reached only through `add` and `view`. What the value design would have ruled out by type (a duplicate, a late or
+lost entry, an order that depends on who was built first) is ruled out by the one `modify`, the closing read and the
+order by name.
 
 Provider-wide options are arguments of the layer. Per-client options are fields of the client's metadata, which the
 extension decodes with its own Schema, so the core's `Client` never grows a field per extension. A setting is off until

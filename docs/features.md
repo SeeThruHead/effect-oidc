@@ -83,7 +83,7 @@ discovery document, no rule. Some are also off for each client until its metadat
 | Records, tables, secrets and an outbox               | `storage`       |
 | Identifiers and addresses                            | `identifier`    |
 | Lifecycle rules as data                              | `rule`          |
-| What features add to                                 | `registry`      |
+| What a feature is, and the slots it fills            | `feature`       |
 
 ## Beside the provider
 
@@ -123,25 +123,41 @@ each mode needs its own.
 
 ## Adding your own
 
-A layer adds to the registry that fits. Each is a service in the provider.
+A feature is a value: entries, each with a name, for slots. `Features.layer` adds one while the program is built.
 
-| Registry                               | To add                                                                          |
-| -------------------------------------- | ------------------------------------------------------------------------------- |
-| `RequestExtensions`                    | a parameter of a request that stays with the grant, and what to tell the person |
-| `TokenChecks`                          | what every token request of a client must come with                             |
-| `TokenRules`                           | what a token request changes about its token                                    |
-| `Confirmations`                        | how a token bound to something is presented                                     |
-| `RequestProofs`                        | a proof that comes with a pushed request                                        |
-| `AccessTokenFormats`                   | another form of access token                                                    |
-| `Scopes`                               | where more scopes come from                                                     |
-| `Endpoints`, `Metadata`                | an endpoint, and its part of the discovery document                             |
-| `GrantTypes`                           | a grant at the token endpoint                                                   |
-| `ResponseTypes`, `ResponseModes`       | what an authorization answers with, and how it travels                          |
-| `RequestResolution`                    | another way for a request to arrive                                             |
-| `AuthorizationChecks`                  | who may use a client; a person who may not is refused                           |
-| `AuthorizationDemands`                 | what a session must be for a client; one that falls short signs in again        |
-| `AuthorizationFields`                  | something more in the answer                                                    |
-| `Continuations`                        | something else to do once a person agrees, such as releasing a device           |
-| `ClientAuthentication.methods`         | a way for a client to prove itself, advertised and open to registration         |
-| `ClientAuthentication.unlistedMethods` | one that is neither                                                             |
-| `ClientAuthentication.secretChecks`    | another kind of stored secret                                                   |
+```ts
+class OnlyStaff extends Context.Service<OnlyStaff, Feature>()("OnlyStaff") {
+  static readonly layer = Features.layer(
+    OnlyStaff,
+    Effect.map(Staff, (staff) => [
+      AuthorizationChecks.entry("only_staff", ({ session }) => staff.check(session.signIn.account)),
+    ]),
+  )
+}
+```
+
+A name that is in a slot already, or an entry that comes after its slot was read, fails the layer. A feature that relies
+on another asks for it (`yield* Logout`), and then its type says so.
+
+| Slot                                              | Where                               | To add                                                                          |
+| ------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------- |
+| `ExtensionKinds`                                  | `authorization/RequestExtensions`   | a parameter of a request that stays with the grant, and what to tell the person |
+| `TokenChecks`                                     | `token/TokenEndpoint`               | what every token request of a client must come with                             |
+| `TokenRules`                                      | `token/TokenRules`                  | what a token request changes about its token                                    |
+| `ConfirmationKinds`                               | `token/Confirmations`               | how a token bound to something is presented                                     |
+| `RequestProofs`                                   | `authorization/RequestProofs`       | a proof that comes with a pushed request                                        |
+| `AccessTokenFormats`                              | `token/AccessTokenFormats`          | another form of access token                                                    |
+| `ScopeSources`                                    | `account/Scopes`                    | where more scopes come from                                                     |
+| `Endpoints`, `Metadata`                           | `endpoint/Endpoint`                 | an endpoint, and its part of the discovery document                             |
+| `GrantTypes`                                      | `token/TokenEndpoint`               | a grant at the token endpoint                                                   |
+| `ResponseTypes`, `ResponseModes`                  | `authorization`                     | what an authorization answers with, and how it travels                          |
+| `RequestResolution`                               | `authorization/RequestResolution`   | another way for a request to arrive                                             |
+| `AuthorizationChecks`                             | `authorization/Authorization`       | who may use a client; a person who may not is refused                           |
+| `AuthorizationDemands`                            | `authorization/Authorization`       | what a session must be for a client; one that falls short signs in again        |
+| `AuthorizationFields`, `AuthorizationCompletions` | `authorization/Authorization`       | something more in the answer, and what to do before there is one                |
+| `Continuations`                                   | `authorization/Continuations`       | something else to do once a person agrees, such as releasing a device           |
+| `AuthenticationMethods`                           | `client/ClientAuthentication`       | a way for a client to prove itself, advertised and open to registration         |
+| `UnlistedMethods`                                 | `client/ClientAuthentication`       | one that is neither                                                             |
+| `SecretChecks`                                    | `client/ClientAuthentication`       | another kind of stored secret                                                   |
+| `LogoutSteps`                                     | `logout/Logout`                     | something to do when a session ends                                             |
+| `RegistrationChecks`                              | `client-registration/Registrations` | what a client that registers itself must satisfy                                |

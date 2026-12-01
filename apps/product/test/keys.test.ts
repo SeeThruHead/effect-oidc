@@ -1,3 +1,4 @@
+import * as Features from "@effect-oidc/provider/feature/Features"
 import { AuthorizationFields } from "@effect-oidc/provider/authorization/Authorization"
 import { Client } from "@effect-oidc/provider/client/Client"
 import { ClientId } from "@effect-oidc/provider/identifier/Ids"
@@ -145,7 +146,7 @@ layer(Product.layer.pipe(Layer.provideMerge(BunServices.layer)))("API keys", (it
   it.effect("signing in to an app is in the audit log", () =>
     Effect.gen(function* () {
       const audit = yield* AuditLog
-      const fields = yield* AuthorizationFields
+      const fields = yield* Features.view(AuthorizationFields)
       const sessions = yield* Sessions
       const dan = yield* person("audit-dan")
       const at = yield* DateTime.now

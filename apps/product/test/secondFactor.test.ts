@@ -1,3 +1,4 @@
+import * as Features from "@effect-oidc/provider/feature/Features"
 import { AuthorizationDemands } from "@effect-oidc/provider/authorization/Authorization"
 import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
@@ -23,7 +24,7 @@ const isGoodEnough = Effect.fnUntraced(function* (
   amr: ReadonlyArray<string> | undefined,
 ) {
   const clients = yield* Clients
-  const demands = yield* AuthorizationDemands
+  const demands = yield* Features.view(AuthorizationDemands)
   const sessions = yield* Sessions
   const { user } = yield* Product.person(`with-${(amr ?? ["nothing"]).join("-")}`)
   const { view } = yield* clients.create({ ...settings, ...changes })

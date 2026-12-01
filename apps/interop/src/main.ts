@@ -9,12 +9,12 @@ import { ProviderConfig } from "@effect-oidc/provider/configuration/ProviderConf
 import { Records } from "@effect-oidc/provider/storage/Records"
 import { Subjects } from "@effect-oidc/provider/account/Subjects"
 import { Issuer } from "@effect-oidc/provider/identifier/Uris"
-import * as ClientCredentialsGrant from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
+import { ClientCredentialsGrant } from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
 import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
-import * as IntrospectionEndpoint from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
+import { IntrospectionEndpoint } from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
 import { Certificates } from "@effect-oidc/provider/client-certificates/Certificates"
 import { read } from "@effect-oidc/x509/Certificate"
-import * as Mtls from "@effect-oidc/provider/client-certificates/Mtls"
+import { Mtls, type Options } from "@effect-oidc/provider/client-certificates/Mtls"
 import { Connector } from "@effect-oidc/provider/outgoing/Connector"
 import { Outgoing } from "@effect-oidc/provider/outgoing/Outgoing"
 import * as InteractionRoutes from "@effect-oidc/provider/pages/InteractionRoutes"
@@ -32,7 +32,7 @@ const settings = Config.all({
 })
 
 const workerWith = (
-  trust: Mtls.Options["trust"],
+  trust: Options["trust"],
   certificate: string,
 ): Pick<Client, "authentication" | "metadata"> => {
   const bound = { tls_client_certificate_bound_access_tokens: true }

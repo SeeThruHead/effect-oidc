@@ -4,6 +4,7 @@ import {
   AuthorizationFields,
 } from "@effect-oidc/provider/authorization/Authorization"
 import type { Client } from "@effect-oidc/provider/client/Client"
+import * as Features from "@effect-oidc/provider/feature/Features"
 import { AccessDenied, orServerError } from "@effect-oidc/provider/endpoint/OAuthError"
 import { Effect, Layer, Option, Schema } from "effect"
 import { AuditLog, fromInside } from "../audit/AuditLog.ts"
@@ -36,9 +37,6 @@ const denied = new AccessDenied({ description: "you are not in a group that may 
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
-    const checks = yield* AuthorizationChecks
-    const demands = yield* AuthorizationDemands
-    const fields = yield* AuthorizationFields
     const users = yield* Users
     const audit = yield* AuditLog
 
@@ -48,27 +46,27 @@ export const layer = Layer.effectDiscard(
       return yield* denied
     })
 
-    yield* checks.add("allowed_groups", ({ client, session }) =>
-      Effect.gen(function* () {
-        const { account } = session.signIn
-        const found = yield* users.find(account)
-        const allowed = Option.filter(found, (user) => !user.disabled && mayUse(client, user))
-        if (Option.isNone(allowed)) return yield* refuse(client, account)
-      }).pipe(orServerError),
-    )
-
-    yield* demands.add(
-      "second_factor",
-      ({ client, session }) => !needsSecondFactor(client) || hasSecondFactor(session.signIn.amr),
-    )
-
-    yield* fields.add("audit", ({ client, session }) =>
-      audit
-        .append({ _tag: "AppAuthorized", client: client.id }, session.signIn.account, fromInside)
-        .pipe(
-          Effect.catch((error) => Effect.logError(error)),
-          Effect.as({}),
-        ),
-    )
+    yield* Features.add([
+      AuthorizationChecks.entry("allowed_groups", ({ client, session }) =>
+        Effect.gen(function* () {
+          const { account } = session.signIn
+          const found = yield* users.find(account)
+          const allowed = Option.filter(found, (user) => !user.disabled && mayUse(client, user))
+          if (Option.isNone(allowed)) return yield* refuse(client, account)
+        }).pipe(orServerError),
+      ),
+      AuthorizationDemands.entry(
+        "second_factor",
+        ({ client, session }) => !needsSecondFactor(client) || hasSecondFactor(session.signIn.amr),
+      ),
+      AuthorizationFields.entry("audit", ({ client, session }) =>
+        audit
+          .append({ _tag: "AppAuthorized", client: client.id }, session.signIn.account, fromInside)
+          .pipe(
+            Effect.catch((error) => Effect.logError(error)),
+            Effect.as({}),
+          ),
+      ),
+    ])
   }),
 )

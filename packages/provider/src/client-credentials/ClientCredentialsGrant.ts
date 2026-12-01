@@ -1,3 +1,5 @@
+import * as Features from "../feature/Features.ts"
+import type { Feature } from "../feature/Feature.ts"
 import type { Client } from "../client/Client.ts"
 import { Grants } from "../grant/Grants.ts"
 import { InvalidScope, UnauthorizedClient, orServerError } from "../endpoint/OAuthError.ts"
@@ -8,7 +10,7 @@ import { Scopes } from "../account/Scopes.ts"
 import { words } from "../endpoint/SpaceDelimited.ts"
 import { GrantTypes, type GrantType } from "../token/TokenEndpoint.ts"
 import { TokenIssuer } from "../token/TokenIssuer.ts"
-import { Effect, Layer, Schema } from "effect"
+import { Context, Effect, Schema } from "effect"
 
 const decodeRequest = Parameters.decode(Schema.Struct({ scope: Schema.optionalKey(Schema.String) }))
 
@@ -30,32 +32,36 @@ const scopesFor = Effect.fnUntraced(function* (
   return own.filter((scope) => names.some((name) => name === scope))
 })
 
-export const layer = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const knownScopes = yield* Scopes
-    const requestExtensions = yield* RequestExtensions
-    const grantTypes = yield* GrantTypes
-    const grants = yield* Grants
-    const issuer = yield* TokenIssuer
+export class ClientCredentialsGrant extends Context.Service<ClientCredentialsGrant, Feature>()(
+  "@effect-oidc/provider/client-credentials/ClientCredentialsGrant",
+) {
+  static readonly layer = Features.layer(
+    ClientCredentialsGrant,
+    Effect.gen(function* () {
+      const knownScopes = yield* Scopes
+      const requestExtensions = yield* RequestExtensions
+      const grants = yield* Grants
+      const issuer = yield* TokenIssuer
 
-    const exchange: GrantType = Effect.fn("ClientCredentialsGrant.exchange")(function* ({
-      client,
-      parameters,
-      presented,
-    }) {
-      if (client.authentication._tag === "Public")
-        return yield* new UnauthorizedClient({ description: "the client must prove who it is" })
+      const exchange: GrantType = Effect.fn("ClientCredentialsGrant.exchange")(function* ({
+        client,
+        parameters,
+        presented,
+      }) {
+        if (client.authentication._tag === "Public")
+          return yield* new UnauthorizedClient({ description: "the client must prove who it is" })
 
-      const request = yield* decodeRequest(parameters)
-      const known = yield* knownScopes.known
-      const scopes = yield* scopesFor(client, request.scope, known)
-      const extensions = yield* requestExtensions.read({ client, parameters, scopes })
-      const grant = yield* grants.open({ client: client.id, scopes, extensions })
-      const plan = yield* issuer.plan({ client, grant, scopes, presented })
+        const request = yield* decodeRequest(parameters)
+        const known = yield* knownScopes.known
+        const scopes = yield* scopesFor(client, request.scope, known)
+        const extensions = yield* requestExtensions.read({ client, parameters, scopes })
+        const grant = yield* grants.open({ client: client.id, scopes, extensions })
+        const plan = yield* issuer.plan({ client, grant, scopes, presented })
 
-      return yield* issuer.issue({ client, grant, plan })
-    }, orServerError)
+        return yield* issuer.issue({ client, grant, plan })
+      }, orServerError)
 
-    yield* grantTypes.add("client_credentials", exchange)
-  }),
-)
+      return [GrantTypes.entry("client_credentials", exchange)]
+    }),
+  )
+}

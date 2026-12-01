@@ -1,11 +1,17 @@
-import * as ClientAssertion from "@effect-oidc/provider/client-assertion/ClientAssertion"
+import { ClientAssertion } from "@effect-oidc/provider/client-assertion/ClientAssertion"
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import { ClientKeys } from "@effect-oidc/provider/client-documents/ClientKeys"
-import * as Implicit from "@effect-oidc/provider/implicit/Implicit"
+import { Implicit, hybrid, implicit } from "@effect-oidc/provider/implicit/Implicit"
 import * as Pairwise from "@effect-oidc/provider/pairwise-subjects/Pairwise"
-import * as RegistrationEndpoint from "@effect-oidc/provider/client-registration/RegistrationEndpoint"
+import {
+  RegistrationEndpoint,
+  type Access,
+} from "@effect-oidc/provider/client-registration/RegistrationEndpoint"
 import { Registrations } from "@effect-oidc/provider/client-registration/Registrations"
-import * as RequestObject from "@effect-oidc/provider/signed-requests/RequestObject"
+import {
+  RequestObject,
+  type Options as RequestObjectOptions,
+} from "@effect-oidc/provider/signed-requests/RequestObject"
 import { AccountProvider, type Account } from "@effect-oidc/provider/account/AccountProvider"
 import { Client } from "@effect-oidc/provider/client/Client"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
@@ -17,14 +23,14 @@ import { Records } from "@effect-oidc/provider/storage/Records"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { Subjects } from "@effect-oidc/provider/account/Subjects"
 import { Issuer, RedirectUri } from "@effect-oidc/provider/identifier/Uris"
-import * as AuthorizationCodeGrant from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
-import * as RefreshTokenGrant from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
-import * as IntrospectionEndpoint from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
-import * as BackChannelLogout from "@effect-oidc/provider/back-channel-logout/BackChannelLogout"
-import * as FrontChannelLogout from "@effect-oidc/provider/front-channel-logout/FrontChannelLogout"
+import { AuthorizationCodeGrant } from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
+import { RefreshTokenGrant } from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
+import { IntrospectionEndpoint } from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
+import { BackChannelLogout } from "@effect-oidc/provider/back-channel-logout/BackChannelLogout"
+import { FrontChannelLogout } from "@effect-oidc/provider/front-channel-logout/FrontChannelLogout"
 import { EndSessionEndpoint } from "@effect-oidc/provider/logout/EndSessionEndpoint"
 import { Logout } from "@effect-oidc/provider/logout/Logout"
-import * as RevocationEndpoint from "@effect-oidc/provider/revocation/RevocationEndpoint"
+import { RevocationEndpoint } from "@effect-oidc/provider/revocation/RevocationEndpoint"
 import { BunCrypto } from "@effect/platform-bun"
 import { Effect, Layer, Redacted } from "effect"
 import * as Receiver from "./Receiver.ts"
@@ -183,8 +189,8 @@ export type Options = Partial<Parameters<typeof ProviderConfig.layer>[0]> & {
   readonly algorithms?: Parameters<typeof KeyStore.layerGenerated>[0]
   readonly records?: Layer.Layer<Records>
   readonly accounts?: Layer.Layer<AccountProvider>
-  readonly access?: RegistrationEndpoint.Access
-  readonly requests?: RequestObject.Options
+  readonly access?: Access
+  readonly requests?: RequestObjectOptions
   readonly subjects?: typeof PairwiseSubjects | typeof Subjects.layerPublic
   readonly registry?: Layer.Layer<ClientRegistry, never, Records>
 }
@@ -227,12 +233,12 @@ const SingleLogout = Layer.mergeAll(BackChannelLogout.layer, FrontChannelLogout.
   Layer.provideMerge(Logout.layer),
 )
 
-const Dynamic = (access: RegistrationEndpoint.Access, requests?: RequestObject.Options) =>
+const Dynamic = (access: Access, requests?: RequestObjectOptions) =>
   Layer.mergeAll(
     ClientAssertion.layer(),
     RequestObject.layer(requests),
-    Pairwise.layerRegistration,
-    Implicit.layer([...Implicit.implicit, ...Implicit.hybrid]),
+    Pairwise.PairwiseRegistration.layer,
+    Implicit.layer([...implicit, ...hybrid]),
     RegistrationEndpoint.layer({ access }),
   ).pipe(
     Layer.provideMerge(Registrations.layer({ pkce: "Optional" })),
@@ -240,12 +246,12 @@ const Dynamic = (access: RegistrationEndpoint.Access, requests?: RequestObject.O
     Layer.provide(ClientDocuments.layer),
   )
 
-const tokenAccess: RegistrationEndpoint.Access = {
+const tokenAccess: Access = {
   _tag: "Token",
   token: Redacted.make(registrationToken),
 }
 
-export const Features = (access: RegistrationEndpoint.Access, requests?: RequestObject.Options) =>
+export const Features = (access: Access, requests?: RequestObjectOptions) =>
   Layer.mergeAll(
     AuthorizationCodeGrant.layer,
     RefreshTokenGrant.layer,

@@ -1,6 +1,7 @@
 import { Grants } from "../grant/Grants.ts"
 import { Grant, SignIn } from "../grant/Grant.ts"
 import { AccountId, GrantId, SessionId } from "../identifier/Ids.ts"
+import { Logout } from "../logout/Logout.ts"
 import { Sessions } from "../session/Sessions.ts"
 import { Effect, Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
@@ -34,22 +35,7 @@ export const layer = SessionRpcs.toLayer(
   Effect.gen(function* () {
     const sessions = yield* Sessions
     const grants = yield* Grants
-
-    const endSessions = Effect.fnUntraced(function* (
-      owner: AccountId,
-      wanted: (session: SessionId) => boolean,
-    ) {
-      const open = yield* sessions.ofAccount(owner)
-      const ending = open.filter(({ id }) => wanted(id))
-
-      yield* Effect.forEach(ending, sessions.end, { discard: true })
-    })
-
-    const revokeGrants = Effect.fnUntraced(function* (owner: AccountId) {
-      const given = yield* grants.ofAccount(owner)
-
-      yield* Effect.forEach(given, ({ id }) => grants.revoke(id), { discard: true })
-    })
+    const logout = yield* Logout
 
     return SessionRpcs.of({
       "sessions.list": Effect.fn("SessionRpcs.listSessions")(function* (payload) {
@@ -58,7 +44,10 @@ export const layer = SessionRpcs.toLayer(
         return open.map(({ expiresAt, id, signIn }) => ({ id, signIn, expiresAt }))
       }, unavailable),
       "sessions.end": Effect.fn("SessionRpcs.endSession")(function* (payload) {
-        yield* endSessions(payload.account, (id) => id === payload.session)
+        const open = yield* sessions.ofAccount(payload.account)
+        const ending = open.filter(({ id }) => id === payload.session)
+
+        yield* Effect.forEach(ending, logout.end, { discard: true })
       }, unavailable),
       "grants.list": Effect.fn("SessionRpcs.listGrants")(function* (payload) {
         const given = yield* grants.ofAccount(payload.account)
@@ -67,8 +56,7 @@ export const layer = SessionRpcs.toLayer(
       }, unavailable),
       "grants.revoke": ({ grant }) => unavailable(grants.revoke(grant)),
       "account.signOutEverywhere": Effect.fn("SessionRpcs.signOutEverywhere")(function* (payload) {
-        yield* endSessions(payload.account, () => true)
-        yield* revokeGrants(payload.account)
+        yield* logout.endAccount(payload.account)
       }, unavailable),
     })
   }),

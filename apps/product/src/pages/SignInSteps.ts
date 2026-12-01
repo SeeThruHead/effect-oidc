@@ -1,4 +1,5 @@
-import { InteractionId, type AccountId } from "@effect-oidc/provider/identifier/Ids"
+import type { SignIn } from "@effect-oidc/provider/grant/Grant"
+import { InteractionId } from "@effect-oidc/provider/identifier/Ids"
 import type { Shown, Visit } from "@effect-oidc/provider/interaction/Interactions"
 import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import { browserOf, respond } from "@effect-oidc/provider/http/HttpEndpoints"
@@ -36,12 +37,9 @@ export const makeStartOwnSession = Effect.gen(function* () {
   const options = yield* HttpOptions
   const sessions = yield* Sessions
 
-  return Effect.fn("SignInSteps.startOwnSession")(function* (
-    account: AccountId,
-    amr: ReadonlyArray<string>,
-  ) {
+  return Effect.fn("SignInSteps.startOwnSession")(function* (proven: Omit<SignIn, "at">) {
     const at = yield* DateTime.now
-    const started = yield* sessions.start({ account, at, amr })
+    const started = yield* sessions.start({ ...proven, at })
 
     return respond(
       {

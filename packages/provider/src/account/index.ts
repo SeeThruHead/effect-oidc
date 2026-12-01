@@ -1,5 +1,6 @@
 export * as AccountProvider from "./AccountProvider.ts"
 export * as Claims from "./Claims.ts"
+export * as Endings from "./Endings.ts"
 export * as Scopes from "./Scopes.ts"
 export * as Subjects from "./Subjects.ts"
 export * as UserInfoEndpoint from "./UserInfoEndpoint.ts"

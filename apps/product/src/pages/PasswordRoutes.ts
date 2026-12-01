@@ -3,6 +3,7 @@ import { Pages } from "@effect-oidc/provider/pages/Pages"
 import * as Problems from "@effect-oidc/provider/pages/Problems"
 import { Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { SignOut } from "../access/SignOut.ts"
 import { SelfService } from "../account/SelfService.ts"
 import { valueOf } from "../admin/Forms.ts"
 import { NotAllowed, Refused } from "../api/Contract.ts"
@@ -12,7 +13,7 @@ import { NewPassword, Passwords, type Enrolment } from "../passwords/Passwords.t
 import type { User } from "../users/User.ts"
 import type { Frame } from "./Layout.ts"
 import { codePage, recoveryPage } from "./ProductPages.ts"
-import { Visitors } from "./Visitors.ts"
+import { Visitors, type SignedIn } from "./Visitors.ts"
 
 const decodePassword = Schema.decodeEffect(NewPassword)
 
@@ -31,6 +32,7 @@ export const layer = Layer.effectDiscard(
     const pages = yield* Pages
     const passwords = yield* Passwords
     const self = yield* SelfService
+    const signOuts = yield* SignOut
     const visitors = yield* Visitors
     const route = Problems.shown(pages)
 
@@ -40,6 +42,11 @@ export const layer = Layer.effectDiscard(
       if (!passwords.isOn) return yield* new NotAllowed()
 
       return yield* visitors.recentlySignedIn(request)
+    })
+
+    const changed = Effect.fnUntraced(function* (event: AuditEvent, { session, user }: SignedIn) {
+      yield* signOuts.changedCredentials(user.id, Option.some(session.id))
+      yield* record(event, user)
     })
 
     const record = Effect.fnUntraced(function* (event: AuditEvent, user: User) {
@@ -56,26 +63,28 @@ export const layer = Layer.effectDiscard(
     })
 
     const setPassword = Effect.gen(function* () {
-      const user = yield* me
+      const person = yield* me
+      const { user } = person
       const fields = yield* posted
       const password = yield* Effect.mapError(
         decodePassword(valueOf(fields, "password")),
         () => new Refused({ reason: "a password has 12 to 256 characters" }),
       )
       yield* passwords.set(user.id, password)
-      yield* record({ _tag: "PasswordSet" }, user)
+      yield* changed({ _tag: "PasswordSet" }, person)
 
       return back
     })
 
     const removePassword = Effect.gen(function* () {
-      const user = yield* me
+      const person = yield* me
+      const { user } = person
       const own = yield* self.passkeys(user)
       if (own.length === 0)
         return yield* new Refused({ reason: "add a passkey before removing your password" })
 
       yield* passwords.remove(user.id)
-      yield* record({ _tag: "PasswordRemoved" }, user)
+      yield* changed({ _tag: "PasswordRemoved" }, person)
 
       return back
     })
@@ -87,7 +96,7 @@ export const layer = Layer.effectDiscard(
       )
 
     const startCode = Effect.gen(function* () {
-      const user = yield* me
+      const { user } = yield* me
       const status = yield* passwords.status(user.id)
       if (!status.isSet) return yield* new Refused({ reason: "set a password first" })
 
@@ -97,7 +106,8 @@ export const layer = Layer.effectDiscard(
     })
 
     const confirmCode = Effect.gen(function* () {
-      const user = yield* me
+      const person = yield* me
+      const { user } = person
       const fields = yield* posted
       const codes = yield* passwords.confirmCode(user.id, valueOf(fields, "code"))
       if (Option.isNone(codes)) {
@@ -105,15 +115,15 @@ export const layer = Layer.effectDiscard(
 
         return showCode(user, enrolment, "That code did not match. Scan or type the new key.")
       }
-      yield* record({ _tag: "CodeSet" }, user)
+      yield* changed({ _tag: "CodeSet" }, person)
 
       return Problems.html(recoveryPage(frame(user), codes.value), 200)
     })
 
     const removeCode = Effect.gen(function* () {
-      const user = yield* me
-      yield* passwords.removeCode(user.id)
-      yield* record({ _tag: "CodeRemoved" }, user)
+      const person = yield* me
+      yield* passwords.removeCode(person.user.id)
+      yield* changed({ _tag: "CodeRemoved" }, person)
 
       return back
     })

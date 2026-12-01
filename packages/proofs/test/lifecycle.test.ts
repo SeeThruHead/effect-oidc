@@ -1,4 +1,11 @@
-import { redeem, revoke, rotate, use, useRefresh } from "@effect-oidc/provider/grant/Lifecycle"
+import {
+  redeem,
+  revoke,
+  rotate,
+  stand,
+  use,
+  useRefresh,
+} from "@effect-oidc/provider/grant/Lifecycle"
 import { all, any, decide, not, on, type Decision } from "@effect-oidc/provider/rule/Rule"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect } from "effect"
@@ -92,6 +99,59 @@ layer(Solver.layer)("grant lifecycle, for every state and input", (it) => {
         implies(
           negate(same(first.fact("grantClient"), first.fact("client"))),
           same(first.next("active"), first.fact("active")),
+        ),
+      ),
+    )
+  })
+
+  describe("a sign-in that has ended", () => {
+    const now = instantiate(stand, "now")
+    const later = instantiate(stand, "later", { asOf: now.fact("asOf") })
+
+    it.effect("never stands without its account, whatever else is so", () =>
+      proved([now], implies(negate(now.fact("hasAccount")), now.is("AccountGone"))),
+    )
+
+    it.effect("never stands when everything ended after it began", () =>
+      proved(
+        [now],
+        implies(negate(atLeast(now.fact("asOf"), now.fact("ended"))), negate(now.is("Stands"))),
+      ),
+    )
+
+    it.effect("does not stand again, however often everything ends after", () =>
+      proved(
+        [now, later],
+        implies(
+          both(
+            negate(atLeast(now.fact("asOf"), now.fact("ended"))),
+            atLeast(later.fact("ended"), now.fact("ended")),
+          ),
+          negate(later.is("Stands")),
+        ),
+      ),
+    )
+
+    it.effect("does not stand in a session that was ended, unless it works offline", () =>
+      proved(
+        [now],
+        implies(
+          both(now.fact("sessionEnded"), negate(now.fact("keepsWorking"))),
+          negate(now.is("Stands")),
+        ),
+      ),
+    )
+
+    it.effect("stands otherwise", () =>
+      proved(
+        [now],
+        implies(
+          both(
+            now.fact("hasAccount"),
+            atLeast(now.fact("asOf"), now.fact("ended")),
+            negate(now.fact("sessionEnded")),
+          ),
+          now.is("Stands"),
         ),
       ),
     )

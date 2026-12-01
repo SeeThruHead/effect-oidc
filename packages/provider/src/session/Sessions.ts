@@ -1,5 +1,6 @@
-import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
-import { SignIn } from "../grant/Grant.ts"
+import { Context, DateTime, Effect, Layer, Option, Record, Schema } from "effect"
+import { Endings, type Ending } from "../account/Endings.ts"
+import { SignIn, beganAsOf } from "../grant/Grant.ts"
 import { SecretHash, SessionId, SessionToken, type AccountId } from "../identifier/Ids.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { Secrets } from "../storage/Secrets.ts"
@@ -18,6 +19,9 @@ export const Session = Schema.Struct({
 })
 export type Session = typeof Session.Type
 
+const isEnded = ({ id, signIn }: Session, { sessions, times }: Ending): boolean =>
+  beganAsOf(signIn) < times || Record.has(sessions, id)
+
 export type Started = { readonly session: Session; readonly token: SessionToken }
 
 const unavailable = Effect.mapError((cause: unknown) => new SessionsUnavailable({ cause }))
@@ -30,6 +34,7 @@ export class Sessions extends Context.Service<
       token: SessionToken,
     ) => Effect.Effect<Option.Option<Session>, SessionsUnavailable>
     readonly end: (session: Session) => Effect.Effect<void, SessionsUnavailable>
+    readonly renew: (session: Session, ending: Ending) => Effect.Effect<void, SessionsUnavailable>
     readonly ofAccount: (
       account: AccountId,
     ) => Effect.Effect<ReadonlyArray<Session>, SessionsUnavailable>
@@ -39,10 +44,13 @@ export class Sessions extends Context.Service<
     Sessions,
     Effect.gen(function* () {
       const { lifetimes } = yield* ProviderConfig
+      const endings = yield* Endings
       const secrets = yield* Secrets
       const table = yield* Table.make("sessions", Session)
 
-      const start = Effect.fn("Sessions.start")(function* (signIn: SignIn) {
+      const start = Effect.fn("Sessions.start")(function* (wanted: SignIn) {
+        const ending = yield* endings.of(wanted.account)
+        const signIn: SignIn = { ...wanted, asOf: wanted.asOf ?? ending.times }
         const now = yield* DateTime.now
         const token = yield* secrets.mint((text) => SessionToken.make(text))
         const id = yield* secrets.mintId((text) => SessionId.make(text))
@@ -63,8 +71,11 @@ export class Sessions extends Context.Service<
 
       const isLive = Effect.fnUntraced(function* (session: Session) {
         const now = yield* DateTime.now
+        if (!DateTime.isLessThan(now, session.expiresAt)) return false
 
-        return DateTime.isLessThan(now, session.expiresAt)
+        const ending = yield* endings.of(session.signIn.account)
+
+        return !isEnded(session, ending)
       })
 
       const find = Effect.fn("Sessions.find")(function* (token: SessionToken) {
@@ -76,13 +87,23 @@ export class Sessions extends Context.Service<
 
       const end = (session: Session) => Effect.asVoid(unavailable(table.remove(session.token)))
 
+      const renew = Effect.fn("Sessions.renew")(function* ({ token }: Session, { times }: Ending) {
+        yield* table.change(token, (session) => ({
+          value:
+            beganAsOf(session.signIn) === times - 1
+              ? { ...session, signIn: { ...session.signIn, asOf: times } }
+              : session,
+          result: undefined,
+        }))
+      }, unavailable)
+
       const ofAccount = Effect.fn("Sessions.ofAccount")(function* (account: AccountId) {
         const sessions = yield* table.tagged(`account:${account}`)
 
         return yield* Effect.filter(sessions, isLive)
       }, unavailable)
 
-      return Sessions.of({ start, find, end, ofAccount })
+      return Sessions.of({ start, find, end, renew, ofAccount })
     }),
-  )
+  ).pipe(Layer.provide(Endings.layer))
 }

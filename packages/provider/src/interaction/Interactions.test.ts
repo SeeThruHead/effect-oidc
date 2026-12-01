@@ -235,7 +235,12 @@ layer(Live)("an interaction", (it) => {
           answered.session._tag === "Start" ? Option.some(answered.session) : Option.none()
         const { id, session: token } = Option.getOrThrow(started)
 
-        assert.deepStrictEqual(session.signIn, { account: ada.id, amr: ["pwd"], at: now })
+        assert.deepStrictEqual(session.signIn, {
+          account: ada.id,
+          amr: ["pwd"],
+          at: now,
+          asOf: 0,
+        })
         assert.deepStrictEqual(attempt.performed, { login: true, select: false, consent: false })
         assert.deepStrictEqual(attempt.request, request)
         assert.deepStrictEqual(yield* sessions.find(token), Option.some(session))

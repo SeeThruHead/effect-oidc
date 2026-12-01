@@ -11,7 +11,7 @@ import {
 import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import { RedirectUri, WebUrl } from "@effect-oidc/provider/identifier/Uris"
 import { CredentialId } from "@effect-oidc/webauthn/Ids"
-import { Passkeys, type Passkey } from "@effect-oidc/passkeys/Passkeys"
+import { Passkeys } from "@effect-oidc/passkeys/Passkeys"
 import { assert, describe, layer } from "@effect/vitest"
 import { DateTime, Effect, Option, Redacted } from "effect"
 import { Headers } from "effect/http"
@@ -22,7 +22,7 @@ import { HeldSecret } from "../src/clients/HeldSecret.ts"
 import { GroupName } from "../src/groups/Groups.ts"
 import { GroupId } from "../src/users/User.ts"
 import { Users } from "../src/users/Users.ts"
-import { profile } from "./Domain.ts"
+import { passkeyOf, profile } from "./Domain.ts"
 import * as Product from "./Product.ts"
 
 const { person } = Product
@@ -39,19 +39,6 @@ const settings = (changes: Partial<ClientSettings> = {}): ClientSettings => ({
   consent: "Implicit",
   access: { _tag: "Everyone" },
   ...changes,
-})
-
-const passkeyOf = (account: AccountId, id: string): Passkey => ({
-  id: CredentialId.make(id),
-  account,
-  name: id,
-  key: {
-    algorithm: "EdDSA",
-    jwk: { kty: "OKP", crv: "Ed25519", x: "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo" },
-  },
-  signCount: 0,
-  backedUp: false,
-  createdAt: DateTime.makeUnsafe(0),
 })
 
 const grantTo = Effect.fnUntraced(function* (

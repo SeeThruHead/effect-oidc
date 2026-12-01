@@ -165,6 +165,9 @@ only by the winner. A loser reads again and is judged again, which makes it a re
 - `proofs` translates the clauses to Z3 and proves, for every state and input: one redemption, binding to client,
   redirect URI and verifier, no reuse after rotation, reuse revokes, a revoked grant issues nothing, nothing expired
   validates.
+- `specs/endings` is a Lean model of endings that overlap with sign-ins. An account has a number that each ending raises,
+  in one write; a sign-in carries the number from before it checked anything, and so do its sessions and grants; what
+  carries an older number is refused wherever it is used. Its interleavings are replayed against each store too.
 - `specs/races` is a Lean model of read, decide, compare-and-swap with any number of requests. Its interleavings are
   exported as JSON and replayed against each store.
 - Every Schema constructor has property tests.
@@ -377,7 +380,7 @@ Imported as `@effect-oidc/` and the name.
 | `webauthn/Ids`                                    | `webauthn/Ids`                                        |
 | `webauthn/Passkeys`                               | `passkeys/Passkeys`                                   |
 
-New: `client-certificates/Certificates`, `feature/Features`, and `testing` with its modules, all of the provider.
+New: `account/Endings`, `client-certificates/Certificates`, `feature/Features`, and `testing` with its modules, all of the provider.
 
 Naming follows Effect-TS/effect #9884 (`Pkce`, `Oidc`, `layer` and `make`, `Redacted` secrets, reasons as literals). Its
 client is the other half of an end-to-end test in `apps/interop`, which is skipped until that is released: to run it

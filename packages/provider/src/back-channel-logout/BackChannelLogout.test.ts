@@ -1,10 +1,10 @@
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
-import { DateTime, Effect, Layer, Option, Ref } from "effect"
+import { Effect, Layer, Option, Ref } from "effect"
 import { Jwt } from "effect/jose"
 import { TestClock } from "effect/testing"
-import { ClientId, SecretHash } from "../identifier/Ids.ts"
-import { Logout, LogoutSteps } from "../logout/Logout.ts"
+import { ClientId, SessionId } from "../identifier/Ids.ts"
+import { Logout, LogoutSteps, type Ended } from "../logout/Logout.ts"
 import { Records } from "../storage/Records.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Foundation from "../testing/Foundation.ts"
@@ -29,17 +29,20 @@ const Live = BackChannelLogout.layer.pipe(
   Layer.provide(BunCrypto.layer),
 )
 
-const session = {
-  id: aSession,
-  token: SecretHash.make("t".repeat(43)),
-  signIn: { account: ada.id, at: DateTime.makeUnsafe(0) },
-  expiresAt: DateTime.makeUnsafe(1),
-}
+const later = SessionId.make("01890a5d-ac96-774b-bcce-b302099a8057")
 
-const ended = Effect.fnUntraced(function* (clients: ReadonlyArray<typeof a>) {
+const ended = Effect.fnUntraced(function* (
+  clients: ReadonlyArray<typeof a>,
+  scope: Ended["scope"] = "Session",
+  sessions = [aSession],
+) {
   const step = yield* Installed.entry(LogoutSteps, "backchannel")
 
-  return yield* step({ session, clients })
+  return yield* step({
+    account: ada.id,
+    scope,
+    left: clients.map((client) => ({ client, sessions })),
+  })
 })
 
 const received = Effect.gen(function* () {
@@ -88,6 +91,34 @@ layer(Live)("apps told server to server", (it) => {
         exp: 1120,
         events: { "http://schemas.openid.net/event/backchannel-logout": {} },
       })
+    }),
+  )
+
+  it.effect("are told once when everything ended, but for one that needs the session", () =>
+    Effect.gen(function* () {
+      yield* reset
+      const strict = clientWith({
+        id: ClientId.make("b"),
+        metadata: {
+          backchannel_logout_uri: "https://b.example/out",
+          backchannel_logout_session_required: true,
+        },
+      })
+      yield* ended([a, strict], "Account", [aSession, later])
+      yield* soon
+      const all = yield* received
+      const claims = yield* Effect.forEach(all, ({ body }) =>
+        Effect.map(Jwt.decodeUnverified(tokenIn(body)), (token) => token.claims),
+      )
+
+      assert.sameDeepMembers(
+        claims.map(({ aud, sid, sub }) => ({ aud, sid, sub })),
+        [
+          { aud: "a", sid: undefined, sub: "ada" },
+          { aud: "b", sid: aSession, sub: "ada" },
+          { aud: "b", sid: later, sub: "ada" },
+        ],
+      )
     }),
   )
 

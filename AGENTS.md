@@ -40,5 +40,5 @@ at a time.
 - A core folder of the provider (the list is in `packages/lint/oxlintrc.json`) imports no feature, and nothing from `effect/http`, `effect/http-api`, `effect/rpc` or `effect/sql` (lint).
 - No comments, loops, mutation, casts, `interface`, nested `if` (lint).
 - A lifecycle rule is a clause in `rule/Rule` form, never an `if` in a handler, so the proofs cover it.
-- `specs/races` is the Lean model of racing requests; change it, run `check.sh`, commit the exports.
+- `specs/races` and `specs/endings` are the Lean models of what overlaps; change one, run `specs/check.sh`, commit the exports.
 - Coverage is 100% and every test asserts behaviour.

@@ -1,3 +1,4 @@
+import { Logout } from "@effect-oidc/provider/logout/Logout"
 import * as EndpointRpcs from "@effect-oidc/provider/rpc/EndpointRpcs"
 import * as SessionRpcs from "@effect-oidc/provider/rpc/SessionRpcs"
 import { Layer } from "effect"
@@ -11,7 +12,7 @@ export const layer = RpcServer.layerHttp({
   path: "/admin/rpc",
   protocol: "http",
 }).pipe(
-  Layer.provide([EndpointRpcs.layer, SessionRpcs.layer]),
+  Layer.provide([EndpointRpcs.layer, SessionRpcs.layer.pipe(Layer.provide(Logout.layer))]),
   Layer.provide(RpcSerialization.layerNdjson),
   Layer.provide(Provider.layer),
 )

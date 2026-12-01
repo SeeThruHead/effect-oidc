@@ -235,7 +235,7 @@ const Behaviour = Layer.mergeAll(
   Provisioned,
   Synced,
 ).pipe(
-  Layer.provide(SignOut.layer),
+  Layer.provideMerge(SignOut.layer.pipe(Layer.provide(Logout.layer))),
   Layer.provideMerge(SignInLog.layer),
   Layer.provideMerge(Mail),
   Layer.provideMerge(PasswordSignIn),

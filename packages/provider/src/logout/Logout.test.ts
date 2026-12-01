@@ -2,12 +2,14 @@ import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, it, layer } from "@effect/vitest"
 import { Context, DateTime, Effect, Layer, Option, Ref } from "effect"
 import { TestClock } from "effect/testing"
+import { Endings } from "../account/Endings.ts"
 import { Endpoints, type Call } from "../endpoint/Endpoint.ts"
 import { InvalidRequest } from "../endpoint/OAuthError.ts"
 import * as Features from "../feature/Features.ts"
+import type { Grant } from "../grant/Grant.ts"
 import { Grants } from "../grant/Grants.ts"
 import { BrowserToken, ClientId, InteractionId, SessionId, Subject } from "../identifier/Ids.ts"
-import { Sessions } from "../session/Sessions.ts"
+import { Sessions, type Session } from "../session/Sessions.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Foundation from "../testing/Foundation.ts"
 import * as Installed from "../testing/Installed.ts"
@@ -31,6 +33,7 @@ class Seen extends Context.Service<
     readonly ended: Ref.Ref<ReadonlyArray<Ended>>
     readonly frames: Ref.Ref<ReadonlyArray<string>>
     readonly isBroken: Ref.Ref<boolean>
+    readonly whenTold: Ref.Ref<Effect.Effect<void, never, Grants>>
   }
 >()("@effect-oidc/provider/logout/test/Seen") {
   static readonly layer = Layer.effect(
@@ -39,11 +42,15 @@ class Seen extends Context.Service<
       const ended = yield* Ref.make<ReadonlyArray<Ended>>([])
       const frames = yield* Ref.make<ReadonlyArray<string>>([])
       const isBroken = yield* Ref.make(false)
+      const whenTold = yield* Ref.make<Effect.Effect<void, never, Grants>>(Effect.void)
+      const grants = yield* Grants
       yield* Features.add([
         LogoutSteps.entry(
           "a",
           Effect.fnUntraced(function* (each) {
             yield* Ref.update(ended, (all) => [...all, each])
+            const then = yield* Ref.getAndSet(whenTold, Effect.void)
+            yield* Effect.provideService(then, Grants, grants)
             if (yield* Ref.get(isBroken)) return yield* new LogoutStepFailed({ cause: "broken" })
 
             return yield* Ref.get(frames)
@@ -52,7 +59,7 @@ class Seen extends Context.Service<
         LogoutSteps.entry("b", () => Effect.succeed([])),
       ])
 
-      return Seen.of({ ended, frames, isBroken })
+      return Seen.of({ ended, frames, isBroken, whenTold })
     }),
   )
 }
@@ -91,8 +98,10 @@ const Verified = Layer.effect(
 
 const Live = EndSessionEndpoint.layer.pipe(
   Layer.provideMerge(Logout.layer),
+  Layer.provideMerge(Endings.layer),
   Layer.provideMerge(
-    Layer.mergeAll(Grants.layer, Sessions.layer, Seen.layer, Verified).pipe(
+    Layer.mergeAll(Sessions.layer, Seen.layer, Verified).pipe(
+      Layer.provideMerge(Grants.layer),
       Layer.provideMerge(Hints.layer),
     ),
   ),
@@ -151,12 +160,15 @@ layer(Live)("ending a session", (test) => {
       assert.deepStrictEqual(shown, ["https://app.example/frame"])
       const told = yield* Ref.get(ended)
       assert.deepStrictEqual(
-        told.map((each) => each.session),
-        [session],
+        told.map(({ account, scope }) => ({ account, scope })),
+        [{ account: ada.id, scope: "Session" }],
       )
       assert.sameDeepMembers(
-        told.flatMap(({ clients }) => clients),
-        [web, other],
+        told.flatMap(({ left }) => left),
+        [
+          { client: web, sessions: [session.id] },
+          { client: other, sessions: [session.id] },
+        ],
       )
       assert.deepStrictEqual(active, [false, false, true])
       assert.deepStrictEqual(yield* sessions.find(token), Option.none())
@@ -174,6 +186,161 @@ layer(Live)("ending a session", (test) => {
 
       assert.strictEqual(error._tag, "LogoutStepFailed")
       assert.isTrue(Option.isSome(yield* sessions.find(token)))
+    }),
+  )
+})
+
+const isWorking = Effect.fnUntraced(function* ({ id }: Grant) {
+  const grants = yield* Grants
+
+  return yield* Effect.isSuccess(grants.active(id))
+})
+
+const toldOf = Effect.gen(function* () {
+  const { ended } = yield* Seen
+  const all = yield* Ref.getAndSet(ended, [])
+
+  return all.map(({ left, scope }) => [scope, ...left.map(({ client }) => client.id)])
+})
+
+const asLate = (session: Session, scopes = "openid", client = web.id) =>
+  Effect.flatMap(Grants, (grants) =>
+    grants.open({
+      client,
+      signIn: session.signIn,
+      session: session.id,
+      scopes: scopesNamed(scopes),
+    }),
+  )
+
+layer(Live)("what overlaps with an ending", (test) => {
+  test.effect("a grant opened in a session that has ended never works, unless offline", () =>
+    Effect.gen(function* () {
+      const logout = yield* Logout
+      const { session } = yield* signedIn
+      yield* logout.end(session)
+      const late = yield* asLate(session)
+      const offline = yield* asLate(session, "openid offline_access")
+
+      assert.isFalse(yield* isWorking(late))
+      assert.isTrue(yield* isWorking(offline))
+    }),
+  )
+
+  test.effect("an app that came while the others were told is told too", () =>
+    Effect.gen(function* () {
+      const logout = yield* Logout
+      const { whenTold } = yield* Seen
+      const { session } = yield* signedIn
+      yield* grantedIn(session.id, "openid")
+      yield* Ref.set(whenTold, Effect.asVoid(Effect.orDie(asLate(session, "openid", other.id))))
+      yield* logout.end(session)
+
+      assert.deepStrictEqual(yield* toldOf, [
+        ["Session", "web"],
+        ["Session", "other"],
+      ])
+    }),
+  )
+
+  test.effect("ends every grant and session of the account, offline too, and what comes late", () =>
+    Effect.gen(function* () {
+      const logout = yield* Logout
+      const sessions = yield* Sessions
+      yield* logout.endAccount(ada.id)
+      const { session, token } = yield* signedIn
+      const another = yield* sessions.start({ account: ada.id, at: yield* DateTime.now })
+      const offline = yield* asLate(session, "openid offline_access")
+      const machine = yield* Effect.flatMap(Grants, (grants) =>
+        grants.open({ client: web.id, scopes: scopesNamed("openid") }),
+      )
+      const device = yield* Effect.flatMap(Grants, (grants) =>
+        grants.open({ client: web.id, signIn: session.signIn, scopes: scopesNamed("openid") }),
+      )
+      const closed = yield* grantedIn(another.session.id, "openid", other.id)
+      yield* Effect.flatMap(Grants, (grants) => grants.revoke(closed.id))
+      yield* logout.endAccount(ada.id)
+      const told = yield* toldOf
+      const late = yield* asLate(session, "openid offline_access")
+      const start = yield* sessions.start({ ...session.signIn, asOf: session.signIn.asOf ?? 0 })
+      const working = yield* Effect.forEach([offline, late, device, machine], isWorking)
+
+      assert.deepStrictEqual(told, [["Account", "web"]])
+      assert.deepStrictEqual(working, [false, false, false, true])
+      assert.deepStrictEqual(
+        [yield* sessions.find(token), yield* sessions.find(start.token)],
+        [Option.none(), Option.none()],
+      )
+      assert.deepStrictEqual(yield* sessions.ofAccount(ada.id), [])
+    }),
+  )
+
+  test.effect("a session that is kept goes on, and its earlier grants do not", () =>
+    Effect.gen(function* () {
+      const logout = yield* Logout
+      const sessions = yield* Sessions
+      yield* signedIn
+      const { session, token } = yield* signedIn
+      const before = yield* asLate(session)
+      yield* logout.endAccount(ada.id, { keep: session })
+      const kept = yield* Effect.flatMap(sessions.find(token), Effect.fromOption)
+      const after = yield* asLate(kept)
+
+      assert.isFalse(yield* isWorking(before))
+      assert.isTrue(yield* isWorking(after))
+      assert.deepStrictEqual(
+        (yield* sessions.ofAccount(ada.id)).map(({ id }) => id),
+        [session.id],
+      )
+    }),
+  )
+
+  test.effect("a session that ended meanwhile is not kept", () =>
+    Effect.gen(function* () {
+      const logout = yield* Logout
+      const sessions = yield* Sessions
+      const endings = yield* Endings
+      const { session, token } = yield* signedIn
+      yield* endings.endAccount(ada.id)
+      yield* logout.endAccount(ada.id, { keep: session })
+
+      assert.deepStrictEqual(yield* sessions.find(token), Option.none())
+    }),
+  )
+
+  test.effect("ends one app's grants and tells that app, and nothing else", () =>
+    Effect.gen(function* () {
+      const logout = yield* Logout
+      const { session } = yield* signedIn
+      const gone = yield* asLate(session, "openid offline_access")
+      const stays = yield* asLate(session, "openid", other.id)
+      yield* logout.endApp(ada.id, web.id)
+      const told = yield* toldOf
+      yield* logout.endApp(ada.id, web.id)
+
+      assert.deepStrictEqual([yield* isWorking(gone), yield* isWorking(stays)], [false, true])
+      assert.deepStrictEqual(told, [["Account", "web"]])
+      assert.deepStrictEqual(yield* toldOf, [])
+    }),
+  )
+
+  test.effect("ends access before anyone is told, and tells them when tried again", () =>
+    Effect.gen(function* () {
+      const logout = yield* Logout
+      const { isBroken } = yield* Seen
+      yield* logout.endAccount(ada.id)
+      const { session } = yield* signedIn
+      const grant = yield* asLate(session)
+      yield* Ref.set(isBroken, true)
+      const error = yield* Effect.flip(logout.endAccount(ada.id))
+      const isDead = !(yield* isWorking(grant))
+      yield* Ref.set(isBroken, false)
+      yield* toldOf
+      yield* logout.endAccount(ada.id)
+
+      assert.strictEqual(error._tag, "LogoutStepFailed")
+      assert.isTrue(isDead)
+      assert.deepStrictEqual(yield* toldOf, [["Account", "web"]])
     }),
   )
 })

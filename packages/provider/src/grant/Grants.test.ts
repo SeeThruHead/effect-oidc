@@ -1,8 +1,11 @@
+import { AccountProvider } from "../account/AccountProvider.ts"
+import { Endings } from "../account/Endings.ts"
 import { decide } from "../rule/Rule.ts"
 import * as Lifecycle from "./Lifecycle.ts"
 import { Grants, type GrantRefused, type GrantsUnavailable } from "./Grants.ts"
 import {
   AccessToken,
+  AccountId,
   AuthorizationCode,
   ClientId,
   CodeChallenge,
@@ -25,7 +28,19 @@ const client = ClientId.make("web")
 
 const scopes = scopesNamed("openid email offline_access")
 
-const Live = Grants.layer.pipe(
+const gone = AccountId.make("gone")
+
+const Everyone = Failing.accounts(
+  Layer.succeed(
+    AccountProvider,
+    AccountProvider.of({
+      find: (id) => Effect.succeed(id === gone ? Option.none() : Option.some({ id, claims: {} })),
+    }),
+  ),
+)
+
+const Live = Layer.mergeAll(Grants.layer, Endings.layer).pipe(
+  Layer.provide(Everyone),
   Layer.provideMerge(Secrets.layer),
   Layer.provide(ProviderConfig.layer({ issuer })),
   Layer.provideMerge(Failing.records),
@@ -477,4 +492,99 @@ describe("revoking by a client", () => {
     assert.deepStrictEqual([own.outcome, own.facts.active], ["Revoked", false])
     assert.deepStrictEqual([others.outcome, others.facts.active], ["WrongClient", true])
   })
+})
+
+layer(Live)("a grant whose sign-in has ended", (it) => {
+  it.effect("is refused wherever it is used, while one that began after is not", () =>
+    Effect.gen(function* () {
+      const endings = yield* Endings
+      const grants = yield* Grants
+      const account = AccountId.make("hal")
+      const at = yield* DateTime.now
+      const openAs = (asOf?: number) =>
+        grants.open({
+          client,
+          signIn: { account, at, ...(asOf === undefined ? {} : { asOf }) },
+          scopes,
+          binding: { redirectUri: callback },
+        })
+      const old = yield* openAs()
+      const code = yield* grants.issueCode(old)
+      const token = yield* grants.issueAccessToken(old, scopes)
+      const refresh = yield* grants.issueRefreshToken(old)
+      const before = yield* grants.active(old.id)
+      const { times } = yield* endings.endAccount(account)
+      const errors = yield* Effect.all([
+        Effect.flip(grants.active(old.id)),
+        Effect.flip(grants.access(token)),
+        Effect.flip(grants.refresh(refresh)),
+        Effect.flip(grants.redeem(redemption(code))),
+        Effect.flip(grants.rotate({ token: refresh, client })),
+      ])
+      const fresh = yield* openAs(times)
+
+      assert.strictEqual(before.id, old.id)
+      errors.map((error) => assert.include(error, { _tag: "GrantRefused", reason: "Ended" }))
+      assert.strictEqual((yield* grants.active(fresh.id)).id, fresh.id)
+    }),
+  )
+
+  it.effect("is refused when its session was ended, unless it works offline", () =>
+    Effect.gen(function* () {
+      const endings = yield* Endings
+      const grants = yield* Grants
+      const account = AccountId.make("ivy")
+      const at = yield* DateTime.now
+      const session = SessionId.make("01890a5d-ac96-774b-bcce-b302099a8057")
+      const openFor = (names: string) =>
+        grants.open({ client, signIn: { account, at }, session, scopes: scopesNamed(names) })
+      const online = yield* openFor("openid")
+      const offline = yield* openFor("openid offline_access")
+      const until = DateTime.addDuration(at, Duration.hours(1))
+      yield* endings.endSession({ account, session, until })
+      const error = yield* Effect.flip(grants.active(online.id))
+      const working = yield* grants.active(offline.id)
+
+      assert.include(error, { _tag: "GrantRefused", reason: "Ended" })
+      assert.strictEqual(working.id, offline.id)
+    }),
+  )
+
+  it.effect("is refused wherever it is used when its account is disabled or gone", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const at = yield* DateTime.now
+      const grant = yield* grants.open({
+        client,
+        signIn: { account: gone, at },
+        scopes,
+        binding: { redirectUri: callback },
+      })
+      const code = yield* grants.issueCode(grant)
+      const token = yield* grants.issueAccessToken(grant, scopes)
+      const refresh = yield* grants.issueRefreshToken(grant)
+      const errors = yield* Effect.all([
+        Effect.flip(grants.active(grant.id)),
+        Effect.flip(grants.access(token)),
+        Effect.flip(grants.refresh(refresh)),
+        Effect.flip(grants.redeem(redemption(code))),
+        Effect.flip(grants.rotate({ token: refresh, client })),
+      ])
+
+      errors.map((error) => assert.include(error, { _tag: "GrantRefused", reason: "AccountGone" }))
+    }),
+  )
+
+  it.effect("is not usable while that cannot be known", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const grant = yield* open()
+      const errors = yield* Effect.all([
+        Effect.flip(Failing.during("find endings", grants.active(grant.id))),
+        Effect.flip(Failing.during("accounts", grants.active(grant.id))),
+      ])
+
+      errors.map(({ _tag }) => assert.strictEqual(_tag, "GrantsUnavailable"))
+    }),
+  )
 })

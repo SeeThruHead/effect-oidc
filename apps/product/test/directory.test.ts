@@ -1,3 +1,5 @@
+import { Grants } from "@effect-oidc/provider/grant/Grants"
+import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import { LdapBroken } from "@effect-oidc/ldap/Connection"
@@ -21,6 +23,7 @@ import { TestClock } from "effect/testing"
 import { SignOut } from "../src/access/SignOut.ts"
 import { readDirectorySettings, type DirectorySettings } from "../src/app/DirectorySettings.ts"
 import { AuditLog } from "../src/audit/AuditLog.ts"
+import { Clients } from "../src/clients/Clients.ts"
 import { combine } from "../src/directory/DirectoryPlan.ts"
 import { DirectorySync } from "../src/directory/DirectorySync.ts"
 import { GroupName, Groups } from "../src/groups/Groups.ts"
@@ -257,6 +260,42 @@ layer(syncing())("a directory sync", (test) => {
       assert.strictEqual(back.id, before.id)
       assert.isFalse(back.disabled)
       assert.isTrue(events.every(({ event }) => event._tag === "AccountSynced"))
+    }),
+  )
+
+  test.effect("ends what someone had from an app when they leave its group", () =>
+    Effect.gen(function* () {
+      const clients = yield* Clients
+      const grants = yield* Grants
+      const groups = yield* Groups
+      yield* fill([person("mover"), person("stays")], [group("movers", "mover", "stays")])
+      yield* run
+      const all = yield* groups.list
+      const movers = all.filter(({ name }) => name === "movers").map(({ id }) => id)
+      const { view } = yield* clients.create({
+        name: "Movers",
+        redirectUris: [RedirectUri.make("https://app.example/cb")],
+        postLogoutRedirectUris: [],
+        isPublic: false,
+        pkce: "Required",
+        consent: "Implicit",
+        access: { _tag: "Groups", groups: movers },
+      })
+      const at = yield* DateTime.now
+      const openFor = Effect.fnUntraced(function* (name: string) {
+        const { id } = yield* named(name)
+
+        return yield* grants.open({ client: view.id, signIn: { account: id, at }, scopes: [] })
+      })
+      const left = yield* openFor("mover")
+      const kept = yield* openFor("stays")
+      yield* fill([person("mover"), person("stays")], [group("movers", "stays")])
+      yield* run
+      const working = yield* Effect.forEach([left, kept], ({ id }) =>
+        Effect.isSuccess(grants.active(id)),
+      )
+
+      assert.deepStrictEqual(working, [false, true])
     }),
   )
 

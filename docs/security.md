@@ -17,7 +17,34 @@
 | an ID token used as an access token, or a hint | each kind of JWT has its own `typ`, and it is checked                                                      |
 
 The rules for codes, tokens and sessions are data that the server runs and Z3 proves for every input. Racing requests are
-modelled in Lean and replayed against each store.
+modelled in Lean and replayed against each store, as are endings that overlap with sign-ins.
+
+## Ending access
+
+| When                                                                                           | What happens by default                                                    | Where it is tested or proved                                                      |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| the product: someone is disabled or removed, signs out everywhere or is signed out by an admin | every session and grant ends, offline ones too, and their apps are told    | `apps/product/test/endingAccess.test.ts`                                          |
+| the product: a password or code app is set or removed, or a passkey removed                    | the same, but the browser that made the change stays signed in             | `endingAccess.test.ts`, `specs/endings`                                           |
+| the product: someone loses access to an app, by a group, a directory or the app's own settings | that app's grants end, it is told, and it gets no more tokens for them     | `endingAccess.test.ts`                                                            |
+| a person ends one of their sessions, or an app signs them out                                  | its grants end, but for those with `offline_access`, and its apps are told | `Logout.test.ts`                                                                  |
+| a sign-in, code, refresh or grant overlaps with any of these                                   | what began before the ending is refused wherever it is used                | `specs/endings`, replayed against each store; `stand` in `grant/Lifecycle`, by Z3 |
+| an app that must be told is slow or down                                                       | nothing waits for it; it is told again for about an hour, from records     | `BackChannelLogout.test.ts`                                                       |
+
+With the library, call `Logout.endAccount`, `Logout.end` or `Logout.endApp`. Ending a `Session` with `Sessions.end` only
+removes that session. An `Authenticator` of your own that can overlap with a change of credentials should read
+`Endings.of` before it checks them, and pass the number on as `asOf`.
+
+Losing access to an app is checked when it happens and whenever the app asks for a token. An access token given in an
+overlap is refused while they have no access, and works until it runs out if access is given back by then.
+
+A grant is refused when its account is disabled or gone, wherever it is used: codes, refresh, introspection and UserInfo
+ask one rule, `stand`. Sessions and grants stored before endings were counted go on working, and the first ending ends
+them.
+
+A JWT access token cannot be taken back. After any of these, an API that only checks its signature goes on accepting it
+until it runs out: an hour at most, or less where an app's own setting says so. It gets nothing from this provider in
+that time: UserInfo and token exchange refuse it, and introspection says at once that it is not active, so an API that
+must know should ask. An ID token says who signed in and when, and cannot be taken back either.
 
 ## What you must do
 
@@ -44,6 +71,9 @@ Each is off unless you choose it, for one client or one layer.
 | `consent: "Implicit"`                        | nobody is asked before an app is given their details                   |
 | allowing networks in `Outgoing`              | an app's address may reach them; with registration open, anyone's may  |
 | JWT access tokens                            | they work until they run out, whatever is revoked                      |
+| `OIDC_SIGN_OUT_DISABLED=false`               | someone who is disabled keeps their sessions for when they are enabled |
+| `OIDC_SIGN_OUT_NEW_CREDENTIALS=false`        | whoever had the old password or passkey stays signed in                |
+| `OIDC_SIGN_OUT_LOST_ACCESS=false`            | an app goes on with its refresh token after someone left its group     |
 
 ## Known limits
 

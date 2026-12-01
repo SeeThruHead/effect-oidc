@@ -134,7 +134,8 @@ export class DirectorySync extends Context.Service<
             }
             case "UpdatePerson": {
               const { person, user } = step
-              yield* users.update(user.id, profileFor(here, user, person))
+              const updated = yield* users.update(user.id, profileFor(here, user, person))
+              yield* updated.disabled ? signOut.disabled(user.id) : signOut.fromLostApps(updated)
               yield* keepPerson({ directory: person.id, account: user.id, isAway: false })
 
               return yield* changed(user.id)
@@ -142,7 +143,7 @@ export class DirectorySync extends Context.Service<
             case "DisablePerson": {
               const { link, user } = step
               yield* users.update(user.id, { ...user, disabled: true })
-              yield* signOut.everywhere(user.id)
+              yield* signOut.disabled(user.id)
               yield* keepPerson({ ...link, isAway: !user.disabled })
 
               return yield* changed(user.id)

@@ -11,4 +11,4 @@ The decisions mirror `packages/provider/src/grant/Lifecycle.ts`; what each of th
 The model exports every interleaving of seven scenarios as `races.json`. `packages/end-to-end/test/races.replay.test.ts` drives
 each one through the real `Grants` service on every store, holding each read and commit until the model says it happens.
 
-Change the model, run `check.sh`, commit the results. The replay suite fails when the exports are older than the model.
+Change the model, run `specs/check.sh`, commit the results. The replay suite fails when the exports are older than the model.

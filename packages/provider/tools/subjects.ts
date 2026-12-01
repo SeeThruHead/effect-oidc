@@ -11,11 +11,14 @@ class SubjectsFailed extends Schema.TaggedError<
   }
 }
 
-const TEST = /^([a-z-]+)\/.*\.test\.ts$/
+const unshipped = ["testing"]
 
 const subjectsIn = (files: ReadonlyArray<string>): ReadonlyArray<string> =>
   Array.sort(
-    Array.dedupe(files.flatMap((file) => TEST.exec(file)?.slice(1, 2) ?? [])),
+    Array.difference(
+      files.filter((file) => !file.endsWith(".ts")),
+      unshipped,
+    ),
     Order.String,
   )
 
@@ -33,7 +36,7 @@ const run = Effect.fnUntraced(function* (subject: string) {
 
 const program = Effect.gen(function* () {
   const files = yield* FileSystem.FileSystem
-  const found = yield* files.readDirectory("src", { recursive: true })
+  const found = yield* files.readDirectory("src")
   const asked = yield* Effect.sync(() => Bun.argv.slice(2))
   const subjects = asked.length === 0 ? subjectsIn(found) : asked
   const results = yield* Effect.forEach(subjects, run, { concurrency: 4 })

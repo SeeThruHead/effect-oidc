@@ -171,6 +171,7 @@
     "./testing/Receiver": "./src/testing/Receiver.ts",
     "./testing/Samples": "./src/testing/Samples.ts",
     "./testing/Time": "./src/testing/Time.ts",
+    "./testing/Web": "./src/testing/Web.ts",
     "./token": "./src/token/index.ts",
     "./token-exchange": "./src/token-exchange/index.ts",
     "./token-exchange/TokenExchangeGrant": "./src/token-exchange/TokenExchangeGrant.ts",
@@ -185,9 +186,8 @@
   "scripts": {
     "typecheck": "effect-tsgo tsrs -p tsconfig.json",
     "lint": "effect-tsgo --tsrs-lint oxlint -c ../lint/oxlintrc.json src tools",
-    "test": "bun --bun vitest run && bun tools/subjects.ts feature",
+    "test": "bun tools/subjects.ts",
     "test:subject": "bun --bun vitest run",
-    "test:subjects": "bun tools/subjects.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },

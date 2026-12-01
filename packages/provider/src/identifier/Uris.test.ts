@@ -62,7 +62,30 @@ describe("an address", () => {
   })
 })
 
+const asked = (registered: string, requested: string, native = true) =>
+  matchesRedirectUri({
+    registered: RedirectUri.make(registered),
+    requested: RedirectUri.make(requested),
+    native,
+  })
+
 describe("redirect matching", () => {
+  it("is of the very same address, for any app", () => {
+    const uri = "https://app.example/cb?a=1"
+
+    assert.isTrue(asked(uri, uri, false))
+    assert.isTrue(asked(uri, uri))
+    assert.isFalse(asked(uri, `${uri}&b=2`))
+  })
+
+  it("is of the same path and query on the same local address", () => {
+    assert.isFalse(asked("http://127.0.0.1/cb", "http://127.0.0.1:80/other"))
+    assert.isFalse(asked("http://127.0.0.1:1/cb?a=1", "http://127.0.0.1:2/cb?a=2"))
+    assert.isFalse(asked("http://127.0.0.1:1/cb", "http://[::1]:1/cb"))
+    assert.isFalse(asked("http://localhost:1/cb", "http://localhost:2/cb"))
+    assert.isTrue(asked("http://[::1]:1/cb", "http://[::1]:2/cb"))
+  })
+
   const port = within(1024, 65_535)
 
   it.prop("a native loopback address matches on any port", [port, port], ([one, two]) => {

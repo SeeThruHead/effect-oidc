@@ -1,7 +1,7 @@
 # effect-oidc design
 
 An OpenID Connect provider (the server) made of Effect layers. The core is protocol rules only. Everything else, from a
-grant type to a login page, is a package that plugs into it and that an app can leave out.
+grant type to a login page, is a folder that plugs into it and that an app can leave out.
 
 ## Decisions that rule out bugs
 
@@ -32,7 +32,7 @@ folds over contributions. Lifecycle rules are proved with Z3, and races with a L
 | `client/ClientAuthentication` | Basic credentials as RFC 6749 encodes them, and the registry of methods                                            |
 | `storage/Records`             | a versioned record store with compare-and-swap, the one storage contract                                           |
 | `sql/SqlRecords`              | that contract on any `effect/sql` client                                                                           |
-| `back-channel-logout/Outbox`  | logout tokens that are delivered or given up on, never dropped                                                     |
+| `storage/Outbox`              | messages that are delivered or given up on, never dropped                                                          |
 | `pages`                       | the few HTML pages with forms, from `effect/http/Template`                                                         |
 | `webauthn`                    | passkey registration and sign-in: CBOR, COSE keys, attestation and assertion checks over `effect/crypto/Signature` |
 | `totp`                        | RFC 6238 codes over `effect/crypto/Mac`                                                                            |
@@ -180,19 +180,196 @@ private-use schemes containing a dot, and loopback IP redirects whose port is ig
 
 ## Packages
 
-| Package                                           | Depends on      | Holds                                                                                  |
-| ------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------- |
-| `core`                                            | effect          | everything above, the authorization, token, userinfo, discovery and JWKS endpoints     |
-| `grant-authorization-code`, `grant-refresh-token` | core            | one grant each                                                                         |
-| `store-memory`, `sql`                             | core            | `Records`                                                                              |
-| `http`                                            | core            | `HttpRouter` routes, and a Request to Response handler for any server                  |
-| `http-api`                                        | core, http      | an `HttpApiGroup` and its handlers                                                     |
-| `rpc`                                             | core            | an `RpcGroup` for clients, keys, sessions and grants                                   |
-| `pages`                                           | core, http      | sign-in, consent, logout, device code and error pages; plain HTML and CSS, replaceable |
-| one per extension below                           | core            |                                                                                        |
-| `proofs`                                          | core, z3-solver | not shipped                                                                            |
-| `apps/server`                                     | all             | the Docker image: a file or environment, SQL storage, the default pages                |
-| `apps/conformance`                                | all             | the deployment under test and the suite runner                                         |
+One package is the provider, laid out to become a folder of `@effect/auth` beside `oauth`. Its folders are subjects: the
+core's, then one per feature. A folder's public modules are listed one by one in `exports`; what is in `internal` cannot be
+imported from outside, and lint keeps the folders out of each other's. `src/internal` is what several core folders share.
+The core imports no feature.
+
+It depends on `effect` alone, and that is tested. The adapters (`http`, `http-api`, `rpc`, `sql`, `pages`) need nothing but
+`effect/http`, `effect/http-api`, `effect/rpc` and `effect/sql`, so they are folders with entries of their own and cost
+nothing until they are imported; packages of their own would add a version to keep in step and take no dependency away.
+
+`outgoing` is in the provider though a guard for calls to addresses a stranger names is nothing of OpenID Connect. The
+provider must never make such a call without it, and as a package it would be a second dependency. It can be given to
+anything else as an `HttpClient` (`Outgoing.layerClient`), which is how SCIM gets it.
+
+Certificates are the other way round: reading X.509 is `x509`, over `ber`, and the provider's `client-certificates` asks for
+a reader (`Certificates.layer(read)`).
+
+What knows nothing of OpenID Connect is alone: `smtp`, `ldap`, `scim`, `ip-location`, `ber`, `x509`, `webauthn`, `totp`.
+`passkeys` joins `webauthn` to the provider's records. `lint`, `proofs` and `end-to-end` are not shipped.
+
+### Tests
+
+A folder's tests are beside its modules, and it reaches 100% of lines and branches from those alone: `tools/subjects.ts`
+runs each folder by itself with its own coverage, so a test of logout cannot cover a line of the token endpoint. They
+use layers of their own: the folder's service, the few it stands on, and `Layer.mock` for the rest. `src/testing` has what
+they share (samples, records that fail when told, a receiver of requests); nothing but tests may import it, so it makes
+no import cycle. Every store passes the same contract, `storage/testing/Contract`.
+
+`Provider.ts` has no test of its own: it only puts layers together, and whether they fit is what `packages/end-to-end`
+asks, with whole providers behind HTTP. That package also has the replay of the Lean model against three stores, and
+the few cases that are about several features at once. Its names say what is promised, not which module keeps it.
+
+### Names
+
+Imported as `@effect-oidc/` and the name.
+
+| Before                                            | After                                                 |
+| ------------------------------------------------- | ----------------------------------------------------- |
+| `ber/Ber`                                         | `ber/Ber`                                             |
+| `ciba/Approvers`                                  | `provider/approval/Approvers`                         |
+| `ciba/Backchannel`                                | `provider/approval/Backchannel`                       |
+| `ciba/CibaGrant`                                  | `provider/approval/ApprovalGrant`                     |
+| `ciba/Delivery`                                   | internal                                              |
+| `ciba/Pings`                                      | internal                                              |
+| `ciba/Pushes`                                     | internal                                              |
+| `ciba/Requests`                                   | internal                                              |
+| `client-assertion/ClientAssertion`                | `provider/client-assertion/ClientAssertion`           |
+| `client-documents/Assertions`                     | `provider/client-documents/Assertions`                |
+| `client-documents/ClientDocuments`                | `provider/client-documents/ClientDocuments`           |
+| `client-documents/ClientJwt`                      | `provider/client-documents/ClientJwt`                 |
+| `client-documents/ClientKeys`                     | `provider/client-documents/ClientKeys`                |
+| `core/AccessTokenFormats`                         | `provider/token/AccessTokenFormats`                   |
+| `core/AccountProvider`                            | `provider/account/AccountProvider`                    |
+| `core/Authorization`                              | `provider/authorization/Authorization`                |
+| `core/AuthorizationEndpoint`                      | `provider/authorization/AuthorizationEndpoint`        |
+| `core/AuthorizationRequest`                       | `provider/authorization/AuthorizationRequest`         |
+| `core/Claims`                                     | `provider/account/Claims`                             |
+| `core/Client`                                     | `provider/client/Client`                              |
+| `core/ClientAuthentication`                       | `provider/client/ClientAuthentication`                |
+| `core/ClientDemands`                              | internal                                              |
+| `core/ClientLifetimes`                            | internal                                              |
+| `core/ClientRegistry`                             | `provider/client/ClientRegistry`                      |
+| `core/Confirmations`                              | `provider/token/Confirmations`                        |
+| `core/Consents`                                   | `provider/interaction/Consents`                       |
+| `core/Continuations`                              | `provider/authorization/Continuations`                |
+| `core/Discovery`                                  | `provider/discovery/Discovery`                        |
+| `core/Endpoint`                                   | `provider/endpoint/Endpoint`                          |
+| `core/Grant`                                      | `provider/grant/Grant`                                |
+| `core/Grants`                                     | `provider/grant/Grants`                               |
+| `core/Ids`                                        | `provider/identifier/Ids`                             |
+| `core/IdTokens`                                   | `provider/token/IdTokens`                             |
+| `core/Interaction`                                | `provider/interaction/Interaction`                    |
+| `core/Interactions`                               | `provider/interaction/Interactions`                   |
+| `core/KeyStore`                                   | `provider/keys/KeyStore`                              |
+| `core/Lifecycle`                                  | `provider/grant/Lifecycle`                            |
+| `core/MediaType`                                  | internal                                              |
+| `core/OAuthError`                                 | `provider/endpoint/OAuthError`                        |
+| `core/Outbox`                                     | `provider/storage/Outbox`                             |
+| `core/Parameters`                                 | `provider/endpoint/Parameters`                        |
+| `core/Provider`                                   | `provider/Provider`                                   |
+| `core/ProviderConfig`                             | `provider/configuration/ProviderConfig`               |
+| `core/Records`                                    | `provider/storage/Records`                            |
+| `core/Registry`                                   | `provider/feature/Feature`                            |
+| `core/RequestExtensions`                          | `provider/authorization/RequestExtensions`            |
+| `core/RequestProofs`                              | `provider/authorization/RequestProofs`                |
+| `core/RequestResolution`                          | `provider/authorization/RequestResolution`            |
+| `core/ResponseMode`                               | `provider/authorization/ResponseMode`                 |
+| `core/ResponseType`                               | `provider/authorization/ResponseType`                 |
+| `core/Rule`                                       | `provider/rule/Rule`                                  |
+| `core/Scopes`                                     | `provider/account/Scopes`                             |
+| `core/Secrets`                                    | `provider/storage/Secrets`                            |
+| `core/Sessions`                                   | `provider/session/Sessions`                           |
+| `core/SignInPolicy`                               | internal                                              |
+| `core/SpaceDelimited`                             | internal                                              |
+| `core/Subjects`                                   | `provider/account/Subjects`                           |
+| `core/Table`                                      | `provider/storage/Table`                              |
+| `core/TokenEndpoint`                              | `provider/token/TokenEndpoint`                        |
+| `core/TokenIssuer`                                | `provider/token/TokenIssuer`                          |
+| `core/TokenRules`                                 | `provider/token/TokenRules`                           |
+| `core/TokenSigner`                                | `provider/token/TokenSigner`                          |
+| `core/Uris`                                       | `provider/identifier/Uris`                            |
+| `core/UserInfoEndpoint`                           | `provider/account/UserInfoEndpoint`                   |
+| `dpop/Dpop`                                       | `provider/key-bound-tokens/KeyBoundTokens`            |
+| `dpop/Nonces`                                     | internal                                              |
+| `dpop/Proofs`                                     | internal                                              |
+| `fapi/Fapi`                                       | `provider/security-profile/SecurityProfile`           |
+| `federated-credentials/FederatedCredentials`      | `provider/federated-credentials/FederatedCredentials` |
+| `grant-authorization-code/AuthorizationCodeGrant` | `provider/authorization-code/AuthorizationCodeGrant`  |
+| `grant-client-credentials/ClientCredentialsGrant` | `provider/client-credentials/ClientCredentialsGrant`  |
+| `grant-device/DeviceGrant`                        | `provider/device/DeviceGrant`                         |
+| `grant-device/DeviceLifecycle`                    | `provider/polling/PollingLifecycle`                   |
+| `grant-device/Devices`                            | `provider/device/Devices`                             |
+| `grant-device/Polling`                            | `provider/polling/Polling`                            |
+| `grant-device/Waiting`                            | `provider/polling/Waiting`                            |
+| `grant-refresh-token/RefreshTokenGrant`           | `provider/refresh-token/RefreshTokenGrant`            |
+| `grant-token-exchange/TokenExchangeGrant`         | `provider/token-exchange/TokenExchangeGrant`          |
+| `http-api/OidcApi`                                | `provider/http-api/OidcApi`                           |
+| `http/BrowserCookies`                             | `provider/http/BrowserCookies`                        |
+| `http/CrossOrigin`                                | internal                                              |
+| `http/Html`                                       | `provider/http/Html`                                  |
+| `http/HttpEndpoints`                              | `provider/http/HttpEndpoints`                         |
+| `http/HttpOptions`                                | `provider/http/HttpOptions`                           |
+| `http/Replies`                                    | `provider/http/Replies`                               |
+| `http/Scripts`                                    | internal                                              |
+| `implicit/Implicit`                               | `provider/implicit/Implicit`                          |
+| `introspection/IntrospectionEndpoint`             | `provider/introspection/IntrospectionEndpoint`        |
+| `ip-location/Locations`                           | `ip-location/Locations`                               |
+| `ip-location/Mmdb`                                | `ip-location/Mmdb`                                    |
+| `jarm/Jarm`                                       | `provider/signed-responses/SignedResponses`           |
+| `jwt-access-token/JwtAccessToken`                 | `provider/jwt-access-token/JwtAccessToken`            |
+| `keys-rotating/KeySchedule`                       | `provider/rotating-keys/KeySchedule`                  |
+| `keys-rotating/RotatingKeys`                      | `provider/rotating-keys/RotatingKeys`                 |
+| `ldap/Connection`                                 | `ldap/Connection`                                     |
+| `ldap/Directory`                                  | `ldap/Directory`                                      |
+| `ldap/Filter`                                     | `ldap/Filter`                                         |
+| `logout-backchannel/BackChannelLogout`            | `provider/back-channel-logout/BackChannelLogout`      |
+| `logout-backchannel/LogoutTokens`                 | internal                                              |
+| `logout-backchannel/Outbox`                       | internal                                              |
+| `logout/EndSessionEndpoint`                       | `provider/logout/EndSessionEndpoint`                  |
+| `logout-frontchannel/FrontChannelLogout`          | `provider/front-channel-logout/FrontChannelLogout`    |
+| `logout/Logout`                                   | `provider/logout/Logout`                              |
+| `logout/LogoutClient`                             | internal                                              |
+| `mtls/Certificate`                                | `x509/Certificate`                                    |
+| `mtls/Mtls`                                       | `provider/client-certificates/ClientCertificates`     |
+| `outgoing/Connector`                              | `provider/outgoing/Connector`                         |
+| `outgoing/Hosts`                                  | internal                                              |
+| `outgoing/Networks`                               | `provider/outgoing/Networks`                          |
+| `outgoing/Outgoing`                               | `provider/outgoing/Outgoing`                          |
+| `pairwise/Pairwise`                               | `provider/pairwise-subjects/PairwiseSubjects`         |
+| `par/PushedRequests`                              | `provider/pushed-requests/PushedRequests`             |
+| `rar/RichRequests`                                | `provider/rich-requests/RichRequests`                 |
+| `registration/ClientMetadata`                     | `provider/client-registration/ClientMetadata`         |
+| `registration/RegisteredClient`                   | `provider/client-registration/RegisteredClient`       |
+| `registration/RegistrationEndpoint`               | `provider/client-registration/RegistrationEndpoint`   |
+| `registration/Registrations`                      | `provider/client-registration/Registrations`          |
+| `request-object/RequestObject`                    | `provider/signed-requests/SignedRequests`             |
+| `resource-indicators/ResourceIndicators`          | `provider/resource-indicators/ResourceIndicators`     |
+| `resource-indicators/Resources`                   | `provider/resource-indicators/Resources`              |
+| `revocation/RevocationEndpoint`                   | `provider/revocation/RevocationEndpoint`              |
+| `rpc/ClientRpcs`                                  | `provider/rpc/ClientRpcs`                             |
+| `rpc/EndpointRpcs`                                | `provider/rpc/EndpointRpcs`                           |
+| `rpc/KeyRpcs`                                     | `provider/rpc/KeyRpcs`                                |
+| `rpc/SessionRpcs`                                 | `provider/rpc/SessionRpcs`                            |
+| `scim/Provisioning`                               | `scim/Provisioning`                                   |
+| `scim/Scim`                                       | `scim/Scim`                                           |
+| `session-management/CheckSession`                 | `provider/session-management/CheckSession`            |
+| `session-management/SessionManagement`            | `provider/session-management/SessionManagement`       |
+| `smtp/Conversation`                               | `smtp/Conversation`                                   |
+| `smtp/Mail`                                       | `smtp/Mail`                                           |
+| `smtp/Mailer`                                     | `smtp/Mailer`                                         |
+| `store-sql/SqlBackup`                             | `provider/sql/SqlBackup`                              |
+| `store-sql/SqlRecords`                            | `provider/sql/SqlRecords`                             |
+| `totp/Totp`                                       | `totp/Totp`                                           |
+| `ui-default/ApprovalRoutes`                       | `provider/pages/ApprovalRoutes`                       |
+| `ui-default/Authenticator`                        | `provider/pages/Authenticator`                        |
+| `ui-default/DeviceRoutes`                         | `provider/pages/DeviceRoutes`                         |
+| `ui-default/InteractionRoutes`                    | `provider/pages/InteractionRoutes`                    |
+| `ui-default/LogoutRoutes`                         | `provider/pages/LogoutRoutes`                         |
+| `ui-default/Pages`                                | `provider/pages/Pages`                                |
+| `ui-default/Problems`                             | `provider/pages/Problems`                             |
+| `ui-default/Shell`                                | `provider/pages/Shell`                                |
+| `ui-default/Theme`                                | `provider/pages/Theme`                                |
+| `webauthn/AuthenticatorData`                      | `webauthn/AuthenticatorData`                          |
+| `webauthn/Cbor`                                   | `webauthn/Cbor`                                       |
+| `webauthn/Ceremony`                               | `webauthn/Ceremony`                                   |
+| `webauthn/CoseKey`                                | `webauthn/CoseKey`                                    |
+| `webauthn/EcdsaSignature`                         | `webauthn/EcdsaSignature`                             |
+| `webauthn/Ids`                                    | `webauthn/Ids`                                        |
+| `webauthn/Passkeys`                               | `passkeys/Passkeys`                                   |
+
+New: `client-certificates/Certificates`, `feature/Features`, and `testing` with its modules, all of the provider.
 
 Naming follows Effect-TS/effect #9884 (`Pkce`, `Oidc`, `layer` and `make`, `Redacted` secrets, reasons as literals). Its
 client is the other half of an end-to-end test in `apps/interop`, which is skipped until that is released: to run it
@@ -213,48 +390,48 @@ against a checkout, set `EFFECT_AUTH` to its `packages/auth/src/oauth/index.ts`.
 | 9         | sender constraint and FAPI 2.0         |
 | 10        | further grants                         |
 
-| Extension                                  | Reference                     | Package                    | Milestone |
-| ------------------------------------------ | ----------------------------- | -------------------------- | --------- |
-| Discovery                                  | OIDC Discovery 1.0, RFC 8414  | core                       | 2         |
-| PKCE                                       | RFC 7636                      | core                       | 2         |
-| Native apps                                | RFC 8252                      | core                       | 2         |
-| Issuer identification                      | RFC 9207                      | core                       | 2         |
-| Claims request parameter                   | OIDC Core 5.5                 | core                       | 2         |
-| Form post response mode                    | OAuth Form Post               | core                       | 2         |
-| Refresh tokens                             | RFC 6749                      | `grant-refresh-token`      | 4         |
-| Token revocation                           | RFC 7009                      | `revocation`               | 4         |
-| Token introspection                        | RFC 7662                      | `introspection`            | 4         |
-| RP-initiated logout                        | OIDC RP-Initiated Logout 1.0  | `logout`                   | 4         |
-| Back-channel logout                        | OIDC Back-Channel Logout 1.0  | `logout-backchannel`       | 4         |
-| Front-channel logout                       | OIDC Front-Channel Logout 1.0 | `logout-frontchannel`      | 4         |
-| Session management                         | OIDC Session Management 1.0   | `session-management`       | 4         |
-| Implicit and hybrid responses              | OIDC Core 3.2, 3.3            | `implicit`                 | 5         |
-| Dynamic client registration                | OIDC Registration, RFC 7591   | `registration`             | 5         |
-| Registration management                    | RFC 7592                      | `registration`             | 5         |
-| private_key_jwt                            | RFC 7523                      | `client-assertion`         | 5         |
-| PairwiseSubjects subject identifiers       | OIDC Core 8.1                 | `pairwise`                 | 5         |
-| Request objects and request_uri            | OIDC Core 6                   | `request-object`           | 5         |
-| JAR                                        | RFC 9101                      | `request-object`           | 8         |
-| PAR                                        | RFC 9126                      | `par`                      | 7         |
-| JARM                                       | JARM 1.0                      | `jarm`                     | 8         |
-| Resource indicators                        | RFC 8707                      | `resource-indicators`      | 8         |
-| JWT access tokens                          | RFC 9068                      | `jwt-access-token`         | 8         |
-| Rich authorization requests                | RFC 9396                      | `rar`                      | 8         |
-| DPoP                                       | RFC 9449                      | `dpop`                     | 9         |
-| mTLS                                       | RFC 8705                      | `mtls`                     | 9         |
-| FAPI 2.0 Security Profile, Message Signing | FAPI 2.0                      | `fapi`                     | 9         |
-| Device authorization grant                 | RFC 8628                      | `grant-device`             | 7         |
-| Token exchange                             | RFC 8693                      | `grant-token-exchange`     | 10        |
-| Client credentials                         | RFC 6749                      | `grant-client-credentials` | 7         |
-| CIBA                                       | CIBA Core 1.0                 | `ciba`                     | 10        |
+| Extension                                  | Reference                     | Folder                 | Milestone |
+| ------------------------------------------ | ----------------------------- | ---------------------- | --------- |
+| Discovery                                  | OIDC Discovery 1.0, RFC 8414  | core                   | 2         |
+| PKCE                                       | RFC 7636                      | core                   | 2         |
+| Native apps                                | RFC 8252                      | core                   | 2         |
+| Issuer identification                      | RFC 9207                      | core                   | 2         |
+| Claims request parameter                   | OIDC Core 5.5                 | core                   | 2         |
+| Form post response mode                    | OAuth Form Post               | core                   | 2         |
+| Refresh tokens                             | RFC 6749                      | `refresh-token`        | 4         |
+| Token revocation                           | RFC 7009                      | `revocation`           | 4         |
+| Token introspection                        | RFC 7662                      | `introspection`        | 4         |
+| RP-initiated logout                        | OIDC RP-Initiated Logout 1.0  | `logout`               | 4         |
+| Back-channel logout                        | OIDC Back-Channel Logout 1.0  | `back-channel-logout`  | 4         |
+| Front-channel logout                       | OIDC Front-Channel Logout 1.0 | `front-channel-logout` | 4         |
+| Session management                         | OIDC Session Management 1.0   | `session-management`   | 4         |
+| Implicit and hybrid responses              | OIDC Core 3.2, 3.3            | `implicit`             | 5         |
+| Dynamic client registration                | OIDC Registration, RFC 7591   | `client-registration`  | 5         |
+| Registration management                    | RFC 7592                      | `client-registration`  | 5         |
+| private_key_jwt                            | RFC 7523                      | `client-assertion`     | 5         |
+| Pairwise subject identifiers               | OIDC Core 8.1                 | `pairwise-subjects`    | 5         |
+| Request objects and request_uri            | OIDC Core 6                   | `signed-requests`      | 5         |
+| JAR                                        | RFC 9101                      | `signed-requests`      | 8         |
+| PAR                                        | RFC 9126                      | `pushed-requests`      | 7         |
+| JARM                                       | JARM 1.0                      | `signed-responses`     | 8         |
+| Resource indicators                        | RFC 8707                      | `resource-indicators`  | 8         |
+| JWT access tokens                          | RFC 9068                      | `jwt-access-token`     | 8         |
+| Rich authorization requests                | RFC 9396                      | `rich-requests`        | 8         |
+| DPoP                                       | RFC 9449                      | `key-bound-tokens`     | 9         |
+| mTLS                                       | RFC 8705                      | `client-certificates`  | 9         |
+| FAPI 2.0 Security Profile, Message Signing | FAPI 2.0                      | `security-profile`     | 9         |
+| Device authorization grant                 | RFC 8628                      | `device`               | 7         |
+| Token exchange                             | RFC 8693                      | `token-exchange`       | 10        |
+| Client credentials                         | RFC 6749                      | `client-credentials`   | 7         |
+| CIBA                                       | CIBA Core 1.0                 | `approval`             | 10        |
 
-Every row outside `core` is off unless its layer is provided. Logout, in all four forms, is also off per client until the
+Every row outside the core is off unless its layer is provided. Logout, in all four forms, is also off per client until the
 client's metadata carries the matching field; the shared session can be turned off too, which makes every
 authorization ask for a sign-in.
 
 ## Library and product
 
-The library is every directory under `packages/`. It is headless: `Interactions` is the contract, and an app may put any
+The library is the provider and the packages beside it, under `packages/`. It is headless: `Interactions` is the contract, and an app may put any
 front end before it, a single-page app included. `pages` is optional and covers only the pages that need a form:
 sign in, consent, confirm logout, enter a device code, and errors. They are server-rendered HTML and CSS with no
 framework and no client script, and each page is a function the app can replace.

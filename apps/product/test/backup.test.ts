@@ -19,7 +19,9 @@ const sources = new URL("../../../", import.meta.url).pathname
 const tablesIn = Effect.fnUntraced(function* (directory: string) {
   const files = yield* FileSystem.FileSystem
   const entries = yield* files.readDirectory(directory, { recursive: true })
-  const paths = entries.filter((path) => /^(?:[a-z-]+\/)?src\/.*\.ts$/.test(path))
+  const paths = entries
+    .filter((path) => /^(?:[a-z-]+\/)?src\/.*\.ts$/.test(path))
+    .filter((path) => !path.endsWith(".test.ts"))
   const texts = yield* Effect.forEach(paths, (path) => files.readFileString(`${directory}/${path}`))
 
   return texts.flatMap((text) => Array.fromIterable(text.matchAll(OPENING)).map(([, name]) => name))

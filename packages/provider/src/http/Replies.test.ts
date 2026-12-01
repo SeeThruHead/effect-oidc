@@ -1,0 +1,278 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect, Schema } from "effect"
+import { HttpServerResponse } from "effect/http"
+import { answer, type Answer, type Reply } from "../endpoint/Endpoint.ts"
+import { BrowserToken, InteractionId, SessionToken } from "../identifier/Ids.ts"
+import * as Scripts from "../internal/Scripts.ts"
+import { aSession } from "../testing/Samples.ts"
+import * as BrowserCookies from "./BrowserCookies.ts"
+import * as Html from "./Html.ts"
+import * as Replies from "./Replies.ts"
+
+const pages: Replies.Pages = {
+  interactionUrl: (id) => `/interaction/${id}`,
+  logoutUrl: (id) => `/logout/${id}`,
+  loggedOutPage: ({ frames, next }) => `out ${frames.join()} ${next ?? "nowhere"}`,
+  errorPage: ({ code, description }) => `error ${code} ${description}`,
+}
+
+const interaction = InteractionId.make("i".repeat(43))
+
+const seen = Effect.fnUntraced(function* (reply: Reply) {
+  const response = HttpServerResponse.toWeb(Replies.responseTo(reply, pages))
+  const body = yield* Effect.promise(() => response.text())
+
+  return { status: response.status, headers: response.headers, body }
+})
+
+const NEVER = "no-store"
+
+type Expected = {
+  readonly status: number
+  readonly body?: string
+  readonly type?: string
+  readonly location?: string
+  readonly caching?: string
+}
+
+const cases: ReadonlyArray<readonly [Reply, Expected]> = [
+  [
+    { _tag: "Document", body: { a: 1 }, caching: "Never" },
+    { status: 200, body: '{"a":1}', type: "application/json" },
+  ],
+  [
+    { _tag: "Document", body: [], caching: "Public" },
+    { status: 200, body: "[]", caching: "public, max-age=300" },
+  ],
+  [
+    { _tag: "Signed", token: "a.b.c" },
+    { status: 200, body: "a.b.c", type: "application/jwt" },
+  ],
+  [
+    { _tag: "Created", body: { a: 1 } },
+    { status: 201, body: '{"a":1}' },
+  ],
+  [{ _tag: "Empty" }, { status: 200, body: "" }],
+  [{ _tag: "Deleted" }, { status: 204, body: "" }],
+  [
+    { _tag: "Redirect", location: "https://a.example/?b" },
+    { status: 303, location: "https://a.example/?b" },
+  ],
+  [
+    { _tag: "Interact", interaction },
+    { status: 303, location: `/interaction/${interaction}` },
+  ],
+  [
+    { _tag: "ConfirmLogout", interaction },
+    { status: 303, location: `/logout/${interaction}` },
+  ],
+  [
+    { _tag: "LoggedOut", frames: ["https://a.example/f"], next: "https://b.example" },
+    {
+      status: 200,
+      body: "out https://a.example/f https://b.example",
+      type: "text/html; charset=utf-8",
+    },
+  ],
+  [
+    { _tag: "LoggedOut", frames: [] },
+    { status: 200, body: "out  nowhere" },
+  ],
+  [
+    { _tag: "Refused", code: "invalid_request", description: "why" },
+    { status: 400, body: "error invalid_request why", type: "text/html; charset=utf-8" },
+  ],
+]
+
+describe("a reply", () => {
+  it.effect.each(cases)(
+    "%o is written as it should be",
+    Effect.fn(function* ([reply, expected]) {
+      const { body, headers, status } = yield* seen(reply)
+
+      assert.strictEqual(status, expected.status)
+      assert.strictEqual(headers.get("cache-control"), expected.caching ?? NEVER)
+      if (expected.body !== undefined) assert.strictEqual(body, expected.body)
+      if (expected.location !== undefined)
+        assert.strictEqual(headers.get("location"), expected.location)
+      if (expected.type !== undefined)
+        assert.include(headers.get("content-type") ?? "", expected.type)
+    }),
+  )
+
+  it.effect("that is posted by a page escapes what it says, and may run only that", () =>
+    Effect.gen(function* () {
+      const { body, headers } = yield* seen({
+        _tag: "AutoSubmit",
+        action: 'https://a.example/?"x',
+        fields: { "a<": "b>&'" },
+      })
+      const policy = headers.get("content-security-policy") ?? ""
+
+      assert.include(body, 'action="https://a.example/?&#34;x"')
+      assert.include(body, 'name="a&#60;" value="b&#62;&#38;&#39;"')
+      assert.include(body, Scripts.submit.code)
+      assert.include(policy, `script-src ${Scripts.submit.source}`)
+      assert.include(policy, "frame-src 'none'")
+    }),
+  )
+
+  it.effect("that signs out may frame only the apps it tells", () =>
+    Effect.gen(function* () {
+      const { headers } = yield* seen({
+        _tag: "LoggedOut",
+        frames: ["https://a.example/f?x=1", "https://b.example/f"],
+      })
+      const policy = headers.get("content-security-policy") ?? ""
+
+      assert.include(policy, "frame-src https://a.example https://b.example")
+      assert.include(policy, `script-src ${Scripts.leaveOnceLoaded.source}`)
+    }),
+  )
+
+  it.effect("that is a page may not be framed, sniffed or said where it came from", () =>
+    Effect.gen(function* () {
+      const { headers } = yield* seen({ _tag: "Refused", code: "x", description: "y" })
+
+      assert.strictEqual(headers.get("x-frame-options"), "DENY")
+      assert.strictEqual(headers.get("x-content-type-options"), "nosniff")
+      assert.strictEqual(headers.get("referrer-policy"), "no-referrer")
+      assert.strictEqual(
+        headers.get("content-security-policy"),
+        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; script-src 'none'; connect-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+      )
+    }),
+  )
+
+  it("may run and call what its page says", () => {
+    const headers = Replies.pageHeaders({ script: "'self'", connect: "https://a.example" })
+
+    assert.include(
+      headers["content-security-policy"],
+      "script-src 'self'; connect-src https://a.example; frame-src 'none'",
+    )
+  })
+})
+
+const decodeError = Schema.decodeEffect(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)),
+)
+
+describe("a failure", () => {
+  it.effect.each([
+    ["BadRequest", 400, null],
+    ["Unauthenticated", 401, 'Basic error="c", error_description="d"'],
+    ["Unauthorized", 401, 'Basic error="c", error_description="d"'],
+    ["Forbidden", 403, 'Basic error="c", error_description="d"'],
+    ["Unavailable", 500, null],
+  ] as const)(
+    "that is %s has the status %d, and a challenge where one helps",
+    Effect.fn(function* ([standing, status, challenge]) {
+      const reply = yield* seen({
+        _tag: "Failed",
+        code: "c",
+        description: "d",
+        standing,
+        scheme: "Basic",
+      })
+
+      assert.strictEqual(reply.status, status)
+      assert.strictEqual(reply.headers.get("www-authenticate"), challenge)
+      assert.deepStrictEqual(yield* decodeError(reply.body), { error: "c", error_description: "d" })
+      assert.isNull(reply.headers.get("dpop-nonce"))
+    }),
+  )
+
+  it.effect("without a code says nothing, and only names its scheme", () =>
+    Effect.gen(function* () {
+      const reply = yield* seen({
+        _tag: "Failed",
+        code: "",
+        description: "d",
+        standing: "Unauthorized",
+        scheme: "DPoP",
+      })
+
+      assert.strictEqual(reply.headers.get("www-authenticate"), "DPoP")
+      assert.strictEqual(reply.body, "{}")
+    }),
+  )
+
+  it.effect("brings a nonce when there is one", () =>
+    Effect.gen(function* () {
+      const reply = yield* seen({
+        _tag: "Failed",
+        code: "use_dpop_nonce",
+        description: "d",
+        standing: "BadRequest",
+        scheme: "DPoP",
+        nonce: "fresh",
+      })
+
+      assert.strictEqual(reply.headers.get("dpop-nonce"), "fresh")
+    }),
+  )
+})
+
+const session = SessionToken.make("s".repeat(43))
+
+const browser = BrowserToken.make("b".repeat(43))
+
+const cookiesOf = (changes: Partial<Answer>, stateCookie: boolean): ReadonlyArray<string> =>
+  HttpServerResponse.toWeb(
+    BrowserCookies.apply({ ...answer({ _tag: "Empty" }), ...changes }, HttpServerResponse.empty(), {
+      stateCookie,
+    }),
+  ).headers.getSetCookie()
+
+describe("the cookies of an answer", () => {
+  it("are none when nothing changed", () => {
+    assert.deepStrictEqual(cookiesOf({}, true), [])
+  })
+
+  it("name the browser, out of the reach of scripts", () => {
+    assert.deepStrictEqual(cookiesOf({ browser }, true), [
+      `__Host-oidc-browser=${browser}; Path=/; HttpOnly; Secure; SameSite=Lax`,
+    ])
+  })
+
+  it("start a session, and let apps watch it only where that is on", () => {
+    const start = { session: { _tag: "Start", session, id: aSession } } as const
+    const watched = cookiesOf(start, true)
+    const plain = cookiesOf(start, false)
+    const own = `__Host-oidc-session=${session}; Path=/; HttpOnly; Secure; SameSite=Lax`
+
+    assert.deepStrictEqual(plain, [own])
+    assert.deepStrictEqual(watched, [
+      own,
+      `__Host-oidc-state=${aSession}; Path=/; Secure; SameSite=None`,
+    ])
+  })
+
+  it("end a session", () => {
+    const end = { session: { _tag: "End" } } as const
+    const [own = "", watched = ""] = cookiesOf(end, true)
+
+    assert.match(own, /^__Host-oidc-session=; Max-Age=0/)
+    assert.match(watched, /^__Host-oidc-state=; Max-Age=0/)
+    assert.strictEqual(cookiesOf(end, false).length, 1)
+  })
+})
+
+describe("text in a page", () => {
+  it.prop("has no mark that could end what it is in", [Schema.String], ([text]) => {
+    const escaped = Html.escape(text)
+    const back = escaped.replaceAll(/&#(\d+);/g, (_, code: string) =>
+      String.fromCodePoint(Number(code)),
+    )
+
+    assert.notMatch(escaped, /[<>"']/)
+    if (!/&#\d+;/.test(text)) assert.strictEqual(back, text)
+  })
+})
+
+describe("the path of an endpoint", () => {
+  it("is what a router takes", () => {
+    assert.strictEqual(Replies.pathOf("/token"), "/token")
+  })
+})

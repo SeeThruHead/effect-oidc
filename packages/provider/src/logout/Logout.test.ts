@@ -152,7 +152,15 @@ layer(Live)("ending a session", (test) => {
       )
 
       assert.deepStrictEqual(shown, ["https://app.example/frame"])
-      assert.deepStrictEqual(yield* Ref.get(ended), [{ session, clients: [web, other] }])
+      const told = yield* Ref.get(ended)
+      assert.deepStrictEqual(
+        told.map((each) => each.session),
+        [session],
+      )
+      assert.sameDeepMembers(
+        told.flatMap(({ clients }) => clients),
+        [web, other],
+      )
       assert.deepStrictEqual(active, [false, false, true])
       assert.deepStrictEqual(yield* sessions.find(token), Option.none())
     }),

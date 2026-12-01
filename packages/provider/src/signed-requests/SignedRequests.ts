@@ -95,16 +95,13 @@ const isTimely = (now: number, { exp, nbf }: Registered): boolean => {
 }
 
 const isShort = (
-  now: number,
   { aud, exp, nbf }: Registered,
   longest: Duration.Duration | undefined,
 ): boolean => {
   if (longest === undefined) return true
   if (aud === undefined || exp === undefined || nbf === undefined) return false
 
-  const seconds = Duration.toSeconds(longest)
-
-  return exp - nbf <= seconds && nbf >= now - seconds
+  return exp - nbf <= Duration.toSeconds(longest)
 }
 
 const standsAlone = (client: Client, type: string | undefined, registered: Registered): boolean => {
@@ -175,7 +172,7 @@ export class SignedRequests extends Context.Service<SignedRequests, Feature>()(
             const isFitting = yield* fits(client, token, registered, parameters)
             if (!isFitting || !isFor(client, issuer, registered)) return yield* invalidObject
             if (!isTimely(now, registered)) return yield* invalidObject
-            if (!isShort(now, registered, longest)) return yield* invalidObject
+            if (!isShort(registered, longest)) return yield* invalidObject
             if (Object.keys(claims).some((name) => carriers.has(name))) return yield* invalidObject
 
             const carried = Record.filter(claims, (_, name) => !registeredNames.has(name))

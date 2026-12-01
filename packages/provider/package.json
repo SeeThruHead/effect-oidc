@@ -167,6 +167,7 @@
     "./testing/Foundation": "./src/testing/Foundation.ts",
     "./testing/Installed": "./src/testing/Installed.ts",
     "./testing/Issuing": "./src/testing/Issuing.ts",
+    "./testing/Keys": "./src/testing/Keys.ts",
     "./testing/Reached": "./src/testing/Reached.ts",
     "./testing/Receiver": "./src/testing/Receiver.ts",
     "./testing/Samples": "./src/testing/Samples.ts",

@@ -73,6 +73,12 @@ export const presentedWith = (
   ...changes,
 })
 
+export const withParameters = (
+  parameters: Parameters,
+  changes: Readonly<Record<string, string>>,
+): Parameters =>
+  Parameters.make(Object.fromEntries([...Object.entries(parameters), ...Object.entries(changes)]))
+
 export const callWith = (
   parameters: Readonly<Record<string, string>> = {},
   changes: Partial<Call> = {},

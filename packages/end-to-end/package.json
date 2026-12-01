@@ -21,6 +21,7 @@
   "devDependencies": {
     "@effect-oidc/lint": "workspace:*",
     "@effect/platform-bun": "4.1.7",
+    "@effect/sql-pg": "4.1.7",
     "@effect/sql-pglite": "4.1.7",
     "@effect/sql-sqlite-bun": "4.1.7",
     "@effect/tsgo": "0.74.1",

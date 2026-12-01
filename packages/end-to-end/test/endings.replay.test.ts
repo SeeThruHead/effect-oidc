@@ -2,15 +2,13 @@ import { Endings, type Ending } from "@effect-oidc/provider/account/Endings"
 import { ProviderConfig } from "@effect-oidc/provider/configuration/ProviderConfig"
 import { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import { Sessions, type Started } from "@effect-oidc/provider/session/Sessions"
-import * as SqlRecords from "@effect-oidc/provider/sql/SqlRecords"
 import { Records } from "@effect-oidc/provider/storage/Records"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { BunCrypto } from "@effect/platform-bun"
-import { PgliteClient } from "@effect/sql-pglite"
-import { SqliteClient } from "@effect/sql-sqlite-bun"
 import { assert, describe, it, layer } from "@effect/vitest"
 import { DateTime, Effect, HashMap, Layer, Option, Ref, Schema } from "effect"
 import { issuer } from "../support/Provider.ts"
+import { server, stores } from "../support/Stores.ts"
 
 const specs = new URL("../../../specs/endings/", import.meta.url)
 
@@ -84,15 +82,6 @@ const replay = Effect.fnUntraced(function* ({ events, name, stands }: Case) {
   return yield* Effect.forEach(stands, isStanding)
 })
 
-const stores = {
-  memory: Records.layerMemory,
-  SQLite: SqlRecords.layer.pipe(
-    Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
-    Layer.orDie,
-  ),
-  PostgreSQL: SqlRecords.layer.pipe(Layer.provide(PgliteClient.layer({})), Layer.orDie),
-}
-
 const over = (records: Layer.Layer<Records>) =>
   Layer.mergeAll(Sessions.layer, Endings.layer).pipe(
     Layer.provide(ProviderConfig.layer({ issuer })),
@@ -122,6 +111,11 @@ describe("the model of endings", () => {
       assert.include(checked, new Bun.CryptoHasher("sha256").update(model).digest("hex"))
     }),
   )
+
+  it.skipIf(Bun.env["CI"] === undefined)("is replayed on a PostgreSQL server in CI", () => {
+    assert.isDefined(server)
+    assert.include(Object.keys(stores), "a PostgreSQL server")
+  })
 
   it("exported every interleaving", () => {
     assert.strictEqual(cases.length, 60)

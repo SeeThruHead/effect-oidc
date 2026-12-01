@@ -94,17 +94,11 @@ layer(Live)("apps told server to server", (it) => {
     }),
   )
 
-  it.effect("are told once when everything ended, but for one that needs the session", () =>
+  it.effect("are told of each of their sessions, or of the person where there is none", () =>
     Effect.gen(function* () {
       yield* reset
-      const strict = clientWith({
-        id: ClientId.make("b"),
-        metadata: {
-          backchannel_logout_uri: "https://b.example/out",
-          backchannel_logout_session_required: true,
-        },
-      })
-      yield* ended([a, strict], "Account", [aSession, later])
+      yield* ended([a], "Account", [aSession, later])
+      yield* ended([b], "Account", [])
       yield* soon
       const all = yield* received
       const claims = yield* Effect.forEach(all, ({ body }) =>
@@ -114,9 +108,9 @@ layer(Live)("apps told server to server", (it) => {
       assert.sameDeepMembers(
         claims.map(({ aud, sid, sub }) => ({ aud, sid, sub })),
         [
-          { aud: "a", sid: undefined, sub: "ada" },
-          { aud: "b", sid: aSession, sub: "ada" },
-          { aud: "b", sid: later, sub: "ada" },
+          { aud: "a", sid: aSession, sub: "ada" },
+          { aud: "a", sid: later, sub: "ada" },
+          { aud: "b", sid: undefined, sub: "ada" },
         ],
       )
     }),

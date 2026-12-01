@@ -62,7 +62,7 @@ class Seen extends Context.Service<
         LogoutSteps.entry("b", () => Effect.succeed([])),
         SignInHolders.entry("noting", {
           hold: () => Effect.void,
-          take: () => Effect.succeedNone,
+          take: () => Effect.succeed({ _tag: "Nothing" }),
           drop: (browser) => Ref.update(dropped, (all) => [...all, browser]),
         }),
       ])

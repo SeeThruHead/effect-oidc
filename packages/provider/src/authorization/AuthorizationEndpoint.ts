@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Record, Result, Schema } from "effect"
+import { Array, Context, Effect, Layer, Option, Record, Result, Schema } from "effect"
 import * as Features from "../feature/Features.ts"
 import { Authorization } from "./Authorization.ts"
 import * as AuthorizationRequest from "./AuthorizationRequest.ts"
@@ -7,11 +7,12 @@ import { hasSteps } from "../internal/ClientDemands.ts"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
 import * as Endpoint from "../endpoint/Endpoint.ts"
 import { IdTokens } from "../token/IdTokens.ts"
-import { SignInHolders, type Taken, type Wanted } from "../interaction/SignInHolders.ts"
+import { SignInHolders, type Found, type Taken, type Wanted } from "../interaction/SignInHolders.ts"
 import { BrowserToken, ClientId, type SessionToken } from "../identifier/Ids.ts"
 import { nothingPerformed } from "../interaction/Interaction.ts"
 import {
   InvalidRequest,
+  LoginRequired,
   ServerError,
   orServerError,
   type OAuthError,
@@ -45,6 +46,12 @@ const startOf = ({ session, token }: Started): Endpoint.SessionChange => ({
   session: token,
   id: session.id,
 })
+
+const isTaken = (found: Found): found is Taken => found._tag === "Taken"
+
+const isContested = (found: Found): boolean => found._tag === "Contested"
+
+const contested = new LoginRequired({ description: "another sign-in is waiting to go on" })
 
 const decodeClientId = Schema.decodeUnknownOption(ClientId)
 
@@ -206,10 +213,35 @@ export class AuthorizationEndpoint extends Context.Service<
       const heldFor = Effect.fnUntraced(function* (wanted: Wanted) {
         const all = yield* holders.all
         const found = yield* Effect.forEach(all, (holder) => holder.take(wanted))
-        const taken = Option.firstSomeOf(found)
-        const started = yield* Effect.transposeOption(Option.map(taken, startedFrom))
+        if (found.some(isContested)) return yield* contested
+
+        const started = yield* Effect.transposeOption(
+          Option.map(Array.findFirst(found, isTaken), startedFrom),
+        )
 
         return Option.flatten(started)
+      })
+
+      const advanced = Effect.fnUntraced(function* (wanted: Wanted) {
+        const { browser, client, request, session } = wanted
+        const held = yield* heldFor(wanted)
+        const performed = {
+          ...nothingPerformed,
+          login: Option.exists(held, (each) => each.isItsOwn),
+        }
+        if (Option.isNone(held))
+          return yield* authorization.advance({ client, request, performed, browser, session })
+
+        yield* Effect.transposeOption(Option.map(session, sessions.end))
+        const answered = yield* authorization.advance({
+          client,
+          request,
+          performed,
+          browser,
+          session: Option.some(held.value.session),
+        })
+
+        return { ...answered, session: startOf(held.value) }
       })
 
       const authorize = Effect.fn("AuthorizationEndpoint.authorize")(
@@ -221,26 +253,9 @@ export class AuthorizationEndpoint extends Context.Service<
             const request = yield* requestFor(identified)
             const browser = yield* browserOf(call)
             const session = yield* sessionOf(call)
-            const held = yield* heldFor({ browser, request, session })
-            const answered = yield* authorization.advance({
-              client,
-              request,
-              performed: {
-                ...nothingPerformed,
-                login: Option.exists(held, (each) => each.isItsOwn),
-              },
-              browser,
-              session: Option.orElse(
-                Option.map(held, (each) => each.session),
-                () => session,
-              ),
-            })
+            const answered = yield* advanced({ client, browser, request, session })
 
-            return {
-              ...answered,
-              browser,
-              session: Option.match(held, { onNone: () => answered.session, onSome: startOf }),
-            }
+            return { ...answered, browser }
           }).pipe(
             orServerError,
             Effect.catch((error) => authorization.deny(target, error)),

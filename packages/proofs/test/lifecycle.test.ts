@@ -196,6 +196,31 @@ layer(Solver.layer)("grant lifecycle, for every state and input", (it) => {
       ),
     )
 
+    it.effect("is not taken after an ending, nor by a request about someone else", () =>
+      proved(
+        [first],
+        both(
+          implies(first.fact("ended"), negate(first.is("Taken"))),
+          implies(first.fact("otherHint"), negate(first.is("Taken"))),
+        ),
+      ),
+    )
+
+    it.effect("while it waits, nothing is answered silently for another account", () =>
+      proved(
+        [first],
+        implies(
+          both(
+            first.fact("promptNone"),
+            first.fact("signedIn"),
+            first.fact("otherAccount"),
+            negate(first.is("Gone")),
+          ),
+          first.is("Contested"),
+        ),
+      ),
+    )
+
     it.effect("never takes the place of another account's", () =>
       proved(
         [first],

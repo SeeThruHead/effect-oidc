@@ -1,3 +1,5 @@
+import { AccountId } from "@effect-oidc/provider/identifier/Ids"
+import { Logout } from "@effect-oidc/provider/logout/Logout"
 import { assert, layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { TestClock } from "effect/testing"
@@ -65,11 +67,11 @@ layer(siteLayer({ holds: true }))("a sign-in that finishes after its request ran
     }),
   )
 
-  it.effect("is forgotten after five minutes", () =>
+  it.effect("is forgotten after two minutes", () =>
     Effect.gen(function* () {
       const ada = yield* visitor
       yield* late(ada)
-      yield* TestClock.adjust("5 minutes")
+      yield* TestClock.adjust("2 minutes")
 
       assert.isTrue(isAsked(yield* opened(ada)))
     }),
@@ -103,7 +105,7 @@ layer(siteLayer({ holds: true }))("a sign-in that finishes after its request ran
     Effect.gen(function* () {
       const ada = yield* visitor
       yield* late(ada)
-      yield* TestClock.adjust("2 minutes")
+      yield* TestClock.adjust("90 seconds")
 
       assert.isTrue(isAsked(yield* opened(ada, { max_age: "60" })))
     }),
@@ -123,6 +125,41 @@ layer(siteLayer({ holds: true }))("a sign-in that finishes after its request ran
       const claims = yield* claimsOf(id_token)
 
       assert.strictEqual(claims["sub"], "grace")
+    }),
+  )
+
+  it.effect("is dropped by an ending of everything", () =>
+    Effect.gen(function* () {
+      const logout = yield* Logout
+      const ada = yield* visitor
+      yield* late(ada)
+      yield* logout.endAccount(AccountId.make("ada"))
+
+      assert.isTrue(isAsked(yield* opened(ada)))
+    }),
+  )
+
+  it.effect("waiting for one account, nothing is answered silently for another", () =>
+    Effect.gen(function* () {
+      const person = yield* visitor
+      const first = yield* opened(person, { prompt: "login" })
+      const second = yield* opened(person, { prompt: "login" })
+      yield* finished(person, interactionOf(first), "grace")
+      yield* TestClock.adjust("61 minutes")
+      yield* finished(person, interactionOf(second))
+      const silent = yield* opened(person, { prompt: "none" })
+
+      assert.strictEqual(errorIn(silent.location), "login_required")
+    }),
+  )
+
+  it.effect("is not for a request that hints at someone else", () =>
+    Effect.gen(function* () {
+      const ada = yield* visitor
+      yield* late(ada)
+
+      assert.isTrue(isAsked(yield* opened(ada, { login_hint: "grace" })))
+      assert.notStrictEqual(codeIn(yield* opened(ada)), "")
     }),
   )
 

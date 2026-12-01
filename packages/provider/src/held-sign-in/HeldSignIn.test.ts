@@ -1,11 +1,13 @@
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, it as unit, layer } from "@effect/vitest"
-import { DateTime, Effect, Layer, Option } from "effect"
+import { Context, DateTime, Effect, Layer, Option, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import type { AuthorizationRequest } from "../authorization/AuthorizationRequest.ts"
 import * as Features from "../feature/Features.ts"
-import { AccountId, BrowserToken, SecretHash } from "../identifier/Ids.ts"
-import { SignInHolders, type Taken } from "../interaction/SignInHolders.ts"
+import { Endings } from "../account/Endings.ts"
+import { Subjects } from "../account/Subjects.ts"
+import { AccountId, BrowserToken, SecretHash, Subject } from "../identifier/Ids.ts"
+import { SignInHolders, type Found } from "../interaction/SignInHolders.ts"
 import { decide } from "../rule/Rule.ts"
 import type { Session } from "../session/Sessions.ts"
 import { Records } from "../storage/Records.ts"
@@ -16,7 +18,29 @@ import { ada, aSession, callback, clientWith, scopesNamed } from "../testing/Sam
 import * as HeldPolicy from "./HeldPolicy.ts"
 import { HeldSignIn } from "./HeldSignIn.ts"
 
-const Live = HeldSignIn.layer.pipe(
+class Meanwhile extends Context.Service<Meanwhile, Ref.Ref<Effect.Effect<void>>>()(
+  "@effect-oidc/provider/held-sign-in/test/Meanwhile",
+) {
+  static readonly layer = Layer.effect(Meanwhile, Ref.make<Effect.Effect<void>>(Effect.void))
+}
+
+const Slow = Layer.effect(
+  Subjects,
+  Effect.map(Meanwhile, (meanwhile) =>
+    Subjects.of({
+      types: ["public"],
+      of: (_, account) =>
+        Ref.getAndSet(meanwhile, Effect.void).pipe(
+          Effect.flatten,
+          Effect.as(Subject.make(account)),
+        ),
+    }),
+  ),
+)
+
+const Live = Layer.mergeAll(HeldSignIn.layer, Endings.layer).pipe(
+  Layer.provide(Slow),
+  Layer.provideMerge(Meanwhile.layer),
   Layer.provideMerge(Features.Features.layer),
   Layer.provideMerge(Secrets.layer),
   Layer.provideMerge(Failing.records),
@@ -62,12 +86,14 @@ const taken = Effect.fnUntraced(function* (
 ) {
   const { take } = yield* holder
 
-  return yield* take({ browser, request, session })
+  return yield* take({ client: clientWith(), browser, request, session })
 })
 
-const itsOwn: Option.Option<Taken> = Option.some({ signIn, isItsOwn: true })
+const itsOwn: Found = { _tag: "Taken", signIn, isItsOwn: true }
 
-const anothers: Option.Option<Taken> = Option.some({ signIn, isItsOwn: false })
+const anothers: Found = { _tag: "Taken", signIn, isItsOwn: false }
+
+const nothing: Found = { _tag: "Nothing" }
 
 layer(Live)("a held sign-in", (it) => {
   it.effect("is taken once, however many ask at once", () =>
@@ -77,8 +103,11 @@ layer(Live)("a held sign-in", (it) => {
         concurrency: "unbounded",
       })
 
-      assert.deepStrictEqual(all.filter(Option.isSome), [itsOwn])
-      assert.deepStrictEqual(yield* taken(browser), Option.none())
+      assert.deepStrictEqual(
+        all.filter(({ _tag }) => _tag === "Taken"),
+        [itsOwn],
+      )
+      assert.deepStrictEqual(yield* taken(browser), nothing)
     }),
   )
 
@@ -89,19 +118,19 @@ layer(Live)("a held sign-in", (it) => {
       const other = yield* taken(BrowserToken.make("b".repeat(43)))
       yield* drop(browser)
 
-      assert.deepStrictEqual([other, yield* taken(browser)], [Option.none(), Option.none()])
+      assert.deepStrictEqual([other, yield* taken(browser)], [nothing, nothing])
     }),
   )
 
-  it.effect("lasts five minutes", () =>
+  it.effect("lasts two minutes", () =>
     Effect.gen(function* () {
       const browser = yield* held("long")
       const other = yield* held("longer")
-      yield* TestClock.adjust("299 seconds")
+      yield* TestClock.adjust("119 seconds")
       const almost = yield* taken(browser)
       yield* TestClock.adjust("1 second")
 
-      assert.deepStrictEqual([almost, yield* taken(other)], [itsOwn, Option.none()])
+      assert.deepStrictEqual([almost, yield* taken(other)], [itsOwn, nothing])
     }),
   )
 
@@ -113,7 +142,7 @@ layer(Live)("a held sign-in", (it) => {
       const second = yield* held("plain")
       const plain = yield* taken(second, requestWith({ nonce: "n" }))
 
-      assert.deepStrictEqual([refused, own, plain], [Option.none(), itsOwn, anothers])
+      assert.deepStrictEqual([refused, own, plain], [nothing, itsOwn, anothers])
     }),
   )
 
@@ -122,7 +151,38 @@ layer(Live)("a held sign-in", (it) => {
       const browser = yield* held("quiet")
       const silent = yield* taken(browser, requestWith({ prompts: ["none"] }))
 
-      assert.deepStrictEqual([silent, yield* taken(browser)], [Option.none(), itsOwn])
+      assert.deepStrictEqual([silent, yield* taken(browser)], [nothing, itsOwn])
+    }),
+  )
+
+  it.effect(
+    "is contested, and stays, when nothing may be asked and someone else is signed in",
+    () =>
+      Effect.gen(function* () {
+        const browser = yield* held("contested")
+        const eve = sessionOf(AccountId.make("eve"))
+        const silent = yield* taken(browser, requestWith({ prompts: ["none"] }), eve)
+        const same = yield* taken(browser, requestWith({ prompts: ["none"] }), sessionOf())
+
+        assert.deepStrictEqual([silent, same], [{ _tag: "Contested" }, nothing])
+        assert.deepStrictEqual(yield* taken(browser), itsOwn)
+      }),
+  )
+
+  it.effect("is not for a request about someone else, or that may be", () =>
+    Effect.gen(function* () {
+      const browser = yield* held("hinted", requestWith({ loginHint: "ada" }))
+      const eve = Subject.make("eve")
+      const about = yield* taken(browser, requestWith({ subject: eve }))
+      const hinted = yield* taken(browser, requestWith({ loginHint: "eve" }))
+      const same = yield* taken(
+        browser,
+        requestWith({ loginHint: "ada", subject: Subject.make("ada") }),
+      )
+      const unhinted = yield* held("unhinted")
+      const given = yield* taken(unhinted, requestWith({ loginHint: "ada" }))
+
+      assert.deepStrictEqual([about, hinted, same, given], [nothing, nothing, anothers, nothing])
     }),
   )
 
@@ -139,7 +199,7 @@ layer(Live)("a held sign-in", (it) => {
 
       assert.deepStrictEqual(
         [other, gone, elsewhere, yield* taken(second), own],
-        [Option.none(), Option.none(), Option.none(), Option.none(), itsOwn],
+        [nothing, nothing, nothing, nothing, itsOwn],
       )
     }),
   )
@@ -153,7 +213,7 @@ layer(Live)("a held sign-in", (it) => {
       yield* held("newer", another)
       const fresh = yield* taken(browser, another)
       const now = yield* DateTime.now
-      yield* records.purge(DateTime.add(now, { minutes: 5 }))
+      yield* records.purge(DateTime.add(now, { minutes: 2 }))
       const key = yield* secrets.hash(browser)
 
       assert.deepStrictEqual(fresh, itsOwn)
@@ -174,11 +234,44 @@ layer(Live)("a held sign-in", (it) => {
       errors.map(({ _tag }) => assert.strictEqual(_tag, "HolderUnavailable"))
     }),
   )
+
+  it.effect("is gone when everything of its account has ended, and contests nothing", () =>
+    Effect.gen(function* () {
+      const endings = yield* Endings
+      const browser = yield* held("ended")
+      const eve = sessionOf(AccountId.make("eve"))
+      yield* endings.endAccount(ada.id)
+      const silent = yield* taken(browser, requestWith({ prompts: ["none"] }), eve)
+
+      assert.deepStrictEqual([silent, yield* taken(browser)], [nothing, nothing])
+    }),
+  )
+
+  it.effect("is not taken by one who looked at another before it was replaced", () =>
+    Effect.gen(function* () {
+      const { drop, hold } = yield* holder
+      const meanwhile = yield* Meanwhile
+      const browser = yield* held("replaced")
+      const fresh = { ...signIn, account: AccountId.make("bob") }
+      const replacing = hold({ browser, request: requestWith(), signIn: fresh })
+      yield* Ref.set(meanwhile, Effect.orDie(replacing))
+      const late = yield* taken(browser)
+      const now = yield* taken(browser)
+      const other = yield* held("dropped")
+      yield* Ref.set(meanwhile, Effect.orDie(drop(other)))
+      const gone = yield* taken(other)
+
+      assert.deepStrictEqual([late, gone], [nothing, nothing])
+      assert.deepStrictEqual(now, { _tag: "Taken", signIn: fresh, isItsOwn: true })
+    }),
+  )
 })
 
 unit("what becomes of one is said for each case", () => {
   const facts = {
     taken: false,
+    ended: false,
+    otherHint: false,
     now: 1,
     expiresAt: 2,
     isItsOwn: false,
@@ -195,6 +288,10 @@ unit("what becomes of one is said for each case", () => {
     { ...facts, signedIn: true },
     { ...facts, promptNone: true, isItsOwn: true },
     { ...facts, promptLogin: true },
+    { ...facts, ended: true },
+    { ...facts, otherHint: true, isItsOwn: true },
+    { ...facts, promptNone: true, signedIn: true, otherAccount: true },
+    { ...facts, promptNone: true, signedIn: true },
     { ...facts, promptLogin: true, isItsOwn: true },
   ].map((each) => decide(HeldPolicy.take, each).outcome)
 
@@ -205,6 +302,10 @@ unit("what becomes of one is said for each case", () => {
     "Superseded",
     "Superseded",
     "Kept",
+    "Kept",
+    "Gone",
+    "Kept",
+    "Contested",
     "Kept",
     "Taken",
   ])

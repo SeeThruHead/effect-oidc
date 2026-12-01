@@ -21,7 +21,7 @@ import {
   publicClient,
   scopesNamed,
 } from "../testing/Samples.ts"
-import { SignInHolders } from "../interaction/SignInHolders.ts"
+import { SignInHolders, type Taken } from "../interaction/SignInHolders.ts"
 import { IdTokens } from "../token/IdTokens.ts"
 import { Authorization, type Attempt } from "./Authorization.ts"
 import { AuthorizationEndpoint } from "./AuthorizationEndpoint.ts"
@@ -87,10 +87,12 @@ const code: ResponseType = {
   respond: () => Effect.succeed({}),
 }
 
-const heldBy: Readonly<Record<string, { readonly isItsOwn: boolean; readonly asOf: number }>> = {
-  own: { isItsOwn: true, asOf: 0 },
-  another: { isItsOwn: false, asOf: 0 },
-  ended: { isItsOwn: true, asOf: -1 },
+const asOf = (began: number) => ({ account: ada.id, at: DateTime.makeUnsafe(0), asOf: began })
+
+const heldBy: Readonly<Record<string, Taken>> = {
+  own: { _tag: "Taken", isItsOwn: true, signIn: asOf(0) },
+  another: { _tag: "Taken", isItsOwn: false, signIn: asOf(0) },
+  ended: { _tag: "Taken", isItsOwn: true, signIn: asOf(-1) },
 }
 
 const Extra = Layer.effectDiscard(
@@ -102,10 +104,9 @@ const Extra = Layer.effectDiscard(
       drop: () => Effect.void,
       take: ({ request: { nonce } }) =>
         Effect.succeed(
-          Option.map(Option.fromUndefinedOr(heldBy[nonce ?? ""]), (held) => ({
-            isItsOwn: held.isItsOwn,
-            signIn: { account: ada.id, at: DateTime.makeUnsafe(0), asOf: held.asOf },
-          })),
+          nonce === "contested"
+            ? { _tag: "Contested" }
+            : (heldBy[nonce ?? ""] ?? { _tag: "Nothing" }),
         ),
     }),
     RequestResolution.entry("request_object", (_, parameters) =>
@@ -259,6 +260,25 @@ layer(Live)("the authorization endpoint", (it) => {
       assert.deepStrictEqual(another.attempt?.performed, nothingPerformed)
       assert.strictEqual(ended.answered.session._tag, "Keep")
       assert.deepStrictEqual(ended.attempt?.session, Option.none())
+    }),
+  )
+
+  it.effect("ends the session that a held sign-in takes the place of", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Sessions
+      const at = yield* DateTime.now
+      const { token } = yield* sessions.start({ account: ada.id, at })
+      yield* asking({ nonce: "own" }, { session: token })
+
+      assert.deepStrictEqual(yield* sessions.find(token), Option.none())
+    }),
+  )
+
+  it.effect("asks for a sign-in where another is waiting", () =>
+    Effect.gen(function* () {
+      const { denial } = yield* asking({ nonce: "contested", prompt: "none" })
+
+      assert.strictEqual(denial?.error._tag, "LoginRequired")
     }),
   )
 

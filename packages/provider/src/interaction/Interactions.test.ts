@@ -92,7 +92,7 @@ class Holding extends Context.Service<Holding, Ref.Ref<ReadonlyArray<string>>>()
         SignInHolders.entry("noting", {
           hold: ({ request: { target }, signIn }) =>
             note(`held ${signIn.account} ${String(signIn.asOf)} for ${target.client}`),
-          take: () => Effect.succeedNone,
+          take: () => Effect.succeed({ _tag: "Nothing" }),
           drop: () => note("dropped"),
         }),
       ])
@@ -109,6 +109,11 @@ const led = clientWith({
   metadata: { initiate_login_uri: "https://app.example/start?kept=1" },
 })
 
+const odd = clientWith({
+  id: ClientId.make("odd"),
+  metadata: { initiate_login_uri: "javascript:alert(1)", client_uri: "https://elsewhere.example" },
+})
+
 const HoldingLive = Interactions.layer.pipe(
   Layer.provideMerge(
     Layer.mergeAll(
@@ -120,7 +125,7 @@ const HoldingLive = Interactions.layer.pipe(
       Holding.layer,
     ).pipe(Layer.provideMerge(Asked.layer)),
   ),
-  Layer.provideMerge(Foundation.layer({ clients: [web, led] })),
+  Layer.provideMerge(Foundation.layer({ clients: [web, led, odd] })),
   Layer.provide(BunCrypto.layer),
 )
 
@@ -487,6 +492,19 @@ layer(HoldingLive)("an interaction that ran out, where a late sign-in is held", 
       const next = error._tag === "InteractionGone" ? error.next : undefined
 
       assert.strictEqual(next, `https://app.example/start?kept=1&iss=${encodeURIComponent(issuer)}`)
+    }),
+  )
+
+  it.effect("leads nowhere but there", () =>
+    Effect.gen(function* () {
+      const interactions = yield* Interactions
+      const visit = yield* late(login, odd.id)
+      const error = yield* Effect.flip(interactions.signIn(visit, { account: ada.id }))
+      const asked = yield* late(consent, odd.id)
+      const gone = yield* Effect.flip(interactions.show(asked))
+
+      assert.strictEqual(error._tag, "SignInHeld")
+      assert.notProperty(gone, "next")
     }),
   )
 

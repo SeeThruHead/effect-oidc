@@ -211,6 +211,14 @@ no import cycle. Every store passes the same contract, `storage/testing/Contract
 asks, with whole providers behind HTTP. That package also has the replay of the Lean model against three stores, and
 the few cases that are about several features at once. Its names say what is promised, not which module keeps it.
 
+`PACKAGE=provider SUBJECT=grant bun run mutate` changes a folder's code one place at a time and runs that folder's tests
+against each change (Stryker). The other packages need no `SUBJECT`: `PACKAGE=totp bun run mutate`. It is run by hand,
+not in CI, and changed strings do not count. It has been run over every folder and package except `Provider.ts`,
+`testing` and `proofs`. Most of what it found was a missing test or code that did nothing, and is dealt with so. Scores are 82 to 100%, but
+for `rpc` (77%) and `http-api` (50%), which are declarations of what is sent. Much of what still passes does the same either way (a branch the types ask for, a check another
+repeats), or is a log line, an error's cause, a schema's field, a limit off by one or how long a record is kept past its
+use. What is left has not been proved harmless one by one.
+
 ### Names
 
 Imported as `@effect-oidc/` and the name.

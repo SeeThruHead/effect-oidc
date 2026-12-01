@@ -172,6 +172,41 @@ layer(BunCrypto.layer)("passkeys", (test) => {
       }),
     )
 
+    test.effect("with a counter that began again at nothing is refused", () =>
+      Effect.gen(function* () {
+        const { authenticator, credential } = yield* enrolled("EdDSA")
+        const restarted = yield* authenticator.assert({ ...situation, signCount: 0 })
+        const error = yield* Effect.flip(verifyAssertion(restarted, credential, expected))
+
+        assert.include(error.reason, "counter")
+      }),
+    )
+
+    test.effect("has its whole counter read", () =>
+      Effect.gen(function* () {
+        const { authenticator, credential } = yield* enrolled("EdDSA")
+        const response = yield* authenticator.assert({ ...situation, signCount: 70_000 })
+        const verified = yield* verifyAssertion(response, credential, expected)
+
+        assert.strictEqual(verified.signCount, 70_000)
+      }),
+    )
+
+    test.effect("may come from any of the site's origins, and no other", () =>
+      Effect.gen(function* () {
+        const { authenticator, credential } = yield* enrolled("EdDSA")
+        const origins = [...expected.origins, Origin.make("https://www.id.example")]
+        const response = yield* authenticator.assert({ ...situation, signCount: 2 })
+        const verified = yield* verifyAssertion(response, credential, { ...expected, origins })
+        const none = yield* Effect.flip(
+          verifyAssertion(response, credential, { ...expected, origins: [] }),
+        )
+
+        assert.strictEqual(verified.signCount, 2)
+        assert.strictEqual(none.reason, "the origin is not ours")
+      }),
+    )
+
     test.effect("with a signature of the wrong size is refused", () =>
       Effect.gen(function* () {
         const { authenticator, credential } = yield* enrolled("EdDSA")
@@ -210,6 +245,12 @@ describe("names of a site", () => {
     [RpId, "https://id.example", false],
     [RpId, "ID.example", false],
     [RpId, "", false],
+    [RpId, "!id.example", false],
+    [RpId, `${"a.".repeat(126)}a`, true],
+    [RpId, `${"a.".repeat(126)}aa`, false],
+    [Challenge, "abc", true],
+    [Challenge, "!abc", false],
+    [Challenge, "abc!", false],
     [Origin, "https://id.example", true],
     [Origin, "https://id.example/", false],
     [Origin, "id.example", false],
@@ -250,6 +291,8 @@ describe("CBOR", () => {
     ["a list that is too long", [0x99, 0x10, 0x00]],
     ["something after the value", [0x01, 0x01]],
     ["lists nested too deeply", [...repeat(12, 0x81), 0x01]],
+    ["maps nested too deeply", [...repeat(12, 0xa1).flatMap((head) => [head, 0x01]), 0x01]],
+    ["a tag of nothing", [0xc0]],
     ["a list that ends early", [0x82, 0x01]],
   ] as const)(
     "%s is refused",

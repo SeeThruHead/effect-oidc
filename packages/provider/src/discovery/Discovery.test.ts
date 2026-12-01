@@ -116,6 +116,25 @@ layer(discovering({ acrValues: ["1", "2"] }))("the discovery document", (it) => 
   )
 })
 
+const Bare = Discovery.layer.pipe(
+  Layer.provideMerge(Layer.mergeAll(Scopes.layer, StandardModes.layer)),
+  Layer.provideMerge(Foundation.layer()),
+  Layer.provide(BunCrypto.layer),
+)
+
+layer(Bare)("a provider without features", (it) => {
+  it.effect("does not claim to take signed requests", () =>
+    Effect.gen(function* () {
+      const discovery = yield* Discovery
+
+      assert.deepInclude(yield* discovery.document, {
+        request_parameter_supported: false,
+        request_uri_parameter_supported: false,
+      })
+    }),
+  )
+})
+
 layer(discovering())("a provider without levels of assurance", (it) => {
   it.effect("says nothing of them", () =>
     Effect.gen(function* () {

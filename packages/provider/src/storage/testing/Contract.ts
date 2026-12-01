@@ -83,8 +83,12 @@ const cases: Readonly<Record<string, Effect.Effect<void, RecordsError, Records>>
     const again = yield* records.remove(address)
     const tagged = yield* records.tagged("things", "removed")
 
+    yield* records.insert({ ...record("d", 1, ["removed"]), table: "others" })
+    const others = yield* records.tagged("things", "removed")
+
     assert.deepStrictEqual([removed, again], [true, false])
     assert.deepStrictEqual(tagged, [])
+    assert.deepStrictEqual(others, [])
   }),
 
   "are purged when they run out, and kept when they never do": Effect.gen(function* () {

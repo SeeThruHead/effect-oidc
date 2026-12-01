@@ -2,8 +2,6 @@ import { Schema } from "effect"
 
 const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"])
 
-const scriptSchemes = new Set(["javascript:", "data:", "vbscript:", "blob:", "file:", "about:"])
-
 const parsed = (value: string): URL | undefined =>
   URL.canParse(value) ? new URL(value) : undefined
 
@@ -23,8 +21,7 @@ const isWebUrl = (value: string): boolean => {
   return isSecureOrigin(url)
 }
 
-const isPrivateUseScheme = (url: URL): boolean =>
-  !scriptSchemes.has(url.protocol) && url.protocol.includes(".")
+const isPrivateUseScheme = (url: URL): boolean => url.protocol.includes(".")
 
 const isRedirectUri = (value: string): boolean => {
   const url = parsed(value)

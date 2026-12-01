@@ -49,3 +49,31 @@ describe("the configuration", () => {
     assert.deepStrictEqual(seconds, [60, 3600, 3600, 1_209_600, 1_209_600, 3600, 31_536_000])
   })
 })
+
+describe("the standard scopes", () => {
+  it("give the claims OpenID Connect says", () => {
+    assert.deepStrictEqual(standardScopes, {
+      openid: ["sub"],
+      profile: [
+        "name",
+        "family_name",
+        "given_name",
+        "middle_name",
+        "nickname",
+        "preferred_username",
+        "profile",
+        "picture",
+        "website",
+        "gender",
+        "birthdate",
+        "zoneinfo",
+        "locale",
+        "updated_at",
+      ],
+      email: ["email", "email_verified"],
+      address: ["address"],
+      phone: ["phone_number", "phone_number_verified"],
+      offline_access: [],
+    })
+  })
+})

@@ -27,6 +27,7 @@ const loopback = [network("127.0.0.0/8")]
 
 const zone: Readonly<Record<string, Array.NonEmptyReadonlyArray<string>>> = {
   "public.example": ["8.8.8.8"],
+  "local.public.example": ["8.8.8.8"],
   "six.example": ["2606:4700::1111"],
   "inside.example": ["10.0.0.7"],
   "mixed.example": ["8.8.8.8", "127.0.0.1"],
@@ -104,6 +105,7 @@ layer(Outgoing.layerClient.pipe(Layer.provideMerge(notingWith())))("an HTTP clie
 layer(notingWith())("an address an app names", (it) => {
   it.effect.each([
     ["https://public.example/a", "8.8.8.8"],
+    ["https://local.public.example/a", "8.8.8.8"],
     ["https://six.example/a", "2606:4700::1111"],
     ["https://1.1.1.1/a", "1.1.1.1"],
     ["https://[2606:4700::1]/a", "2606:4700::1"],
@@ -144,6 +146,7 @@ layer(notingWith())("an address an app names", (it) => {
     "https://localhost/a",
     "https://nas.local/a",
     "https://db.internal./a",
+    "wss://public.example/a",
     "ftp://public.example/a",
   ])(
     "is not taken at all when it is %s",
@@ -168,6 +171,9 @@ layer(notingWith({ allowed: [network("10.0.0.0/8")] }))("a network that is allow
       const loop = yield* tried("https://127.0.0.1/a")
       const named = ["http://inside.example/a", "https://nas.local/a", "http://10.1.1.1/a"]
 
+      const spoken = yield* tried("ws://inside.example/a")
+
+      assert.deepStrictEqual(spoken, { isAnswered: false, addresses: [] })
       assert.deepStrictEqual(secure.addresses, ["10.0.0.7"])
       assert.deepStrictEqual(bare.addresses, ["10.0.0.7"])
       assert.isTrue(outside.isAnswered)

@@ -1,3 +1,5 @@
+import { decide } from "../rule/Rule.ts"
+import * as Lifecycle from "./Lifecycle.ts"
 import { Grants, type GrantRefused, type GrantsUnavailable } from "./Grants.ts"
 import {
   AccessToken,
@@ -10,7 +12,7 @@ import {
   SessionId,
 } from "../identifier/Ids.ts"
 import { Records } from "../storage/Records.ts"
-import { assert, describe, layer } from "@effect/vitest"
+import { assert, describe, it as unit, layer } from "@effect/vitest"
 import { DateTime, Duration, Effect, Layer, Option, type Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
@@ -439,4 +441,40 @@ layer(Live)("a grant", (it) => {
       errors.map(({ _tag }) => assert.strictEqual(_tag, "GrantsUnavailable"))
     }),
   )
+})
+
+layer(Live)("what is kept of a grant", (it) => {
+  const kept = Effect.fnUntraced(function* (seconds: number) {
+    const records = yield* Records
+
+    return yield* records.purge(DateTime.makeUnsafe(seconds * 1000))
+  })
+
+  it.effect("is kept as long as it may be asked about, and no longer", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const grant = yield* open()
+      yield* grants.issueCode(grant)
+      yield* grants.issueAccessToken(grant, scopes)
+      yield* grants.issueRefreshToken(grant)
+      const fortnight = 14 * 86_400
+      const purged = yield* Effect.forEach(
+        [3599, 3600, fortnight - 1, fortnight, fortnight + 3599, fortnight + 3600],
+        kept,
+      )
+
+      assert.deepStrictEqual(purged, [0, 1, 0, 1, 0, 2])
+    }),
+  )
+})
+
+describe("revoking by a client", () => {
+  unit("is only for the grant's own", () => {
+    const facts = { active: true, redeemed: false, generation: 0, grantClient: "web" }
+    const own = decide(Lifecycle.revoke, { ...facts, client: "web" })
+    const others = decide(Lifecycle.revoke, { ...facts, client: "other" })
+
+    assert.deepStrictEqual([own.outcome, own.facts.active], ["Revoked", false])
+    assert.deepStrictEqual([others.outcome, others.facts.active], ["WrongClient", true])
+  })
 })

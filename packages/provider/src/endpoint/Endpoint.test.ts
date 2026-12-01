@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Result } from "effect"
+import { Effect, Result, Schema } from "effect"
 import * as Feature from "../feature/Feature.ts"
 import * as Endpoint from "./Endpoint.ts"
 import * as OAuthError from "./OAuthError.ts"
@@ -75,6 +75,95 @@ describe("an endpoint", () => {
       const told = yield* metadata?.[1] ?? Effect.succeed({ wrong: true })
 
       assert.deepStrictEqual(told, {})
+    }),
+  )
+})
+
+const codec = Schema.toCodecJson(Endpoint.Answer)
+
+const written = Schema.encodeEffect(codec)
+
+const read = Schema.decodeUnknownEffect(codec)
+
+const secret = "s".repeat(43)
+
+describe("an answer that travels", () => {
+  it.effect.prop(
+    "arrives as it left",
+    [Endpoint.Answer],
+    Effect.fn(function* ([given]) {
+      const arrived = yield* Effect.flatMap(written(given), read)
+
+      assert.deepStrictEqual(arrived, given)
+    }),
+  )
+
+  it.effect.each([
+    { _tag: "Document", body: {}, caching: "Sometimes" },
+    { _tag: "Document", caching: "Never" },
+    { _tag: "Signed" },
+    { _tag: "Created" },
+    { _tag: "Redirect" },
+    { _tag: "AutoSubmit", action: "/a" },
+    { _tag: "Interact", interaction: "short" },
+    { _tag: "ConfirmLogout", interaction: "short" },
+    { _tag: "LoggedOut" },
+    { _tag: "Failed", code: "c", description: "d", standing: "Odd", scheme: "Basic" },
+    { _tag: "Failed", code: "c", description: "d", standing: "Forbidden", scheme: "Odd" },
+    { _tag: "Failed", code: "c", description: "d" },
+    { _tag: "Refused", code: "c" },
+    { _tag: "Odd" },
+  ])(
+    "is none with the reply %o",
+    Effect.fn(function* (reply) {
+      const isRead = yield* Effect.isSuccess(read({ reply, session: { _tag: "Keep" } }))
+
+      assert.isFalse(isRead)
+    }),
+  )
+
+  it.effect("is none with a session or browser that is none", () =>
+    Effect.gen(function* () {
+      const reply = { _tag: "Empty" }
+      const answers = [
+        { reply, session: { _tag: "Start" } },
+        { reply, session: { _tag: "Start", session: secret, id: "x" } },
+        { reply, session: { _tag: "Odd" } },
+        { reply, session: { _tag: "Keep" }, browser: "short" },
+        { reply },
+      ]
+      const areRead = yield* Effect.forEach(answers, (each) => Effect.isSuccess(read(each)))
+
+      assert.deepStrictEqual(areRead, [false, false, false, false, false])
+    }),
+  )
+})
+
+const readCall = Schema.decodeUnknownEffect(Schema.toCodecJson(Endpoint.Call))
+
+const call = { method: "GET", parameters: [["a", "1"]], proofs: {} } as const
+
+describe("a call that travels", () => {
+  it.effect.each(["GET", "POST", "PUT", "DELETE"] as const)(
+    "may be a %s",
+    Effect.fn(function* (method) {
+      const arrived = yield* readCall({ ...call, method })
+
+      assert.deepStrictEqual(arrived, { ...call, method })
+    }),
+  )
+
+  it.effect.each([
+    { ...call, method: "PATCH" },
+    { ...call, parameters: [["a"]] },
+    { ...call, parameters: [["a", 1]] },
+    { ...call, proofs: { a: 1 } },
+    { ...call, session: "short" },
+    { method: "GET" },
+  ])(
+    "is none as %o",
+    Effect.fn(function* (given) {
+      assert.isFalse(yield* Effect.isSuccess(readCall(given)))
     }),
   )
 })

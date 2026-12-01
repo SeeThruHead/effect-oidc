@@ -74,6 +74,18 @@ layer(Live)("an authorization code", (it) => {
     }),
   )
 
+  it.effect("of another app is refused before any rule sees it", () =>
+    Effect.gen(function* () {
+      const { parameters } = yield* coded()
+      const other = clientWith({ id: ClientId.make("other") })
+      const error = yield* Effect.flip(
+        Issuing.exchanged(GRANT, other, parameters, { key: "refused" }),
+      )
+
+      assert.deepInclude(error, { description: "the authorization code is not valid" })
+    }),
+  )
+
   it.effect("is not used up by a request a rule refuses, or by another app", () =>
     Effect.gen(function* () {
       const { parameters } = yield* coded()

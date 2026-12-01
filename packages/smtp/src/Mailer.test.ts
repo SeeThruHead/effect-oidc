@@ -83,6 +83,14 @@ describe("sending mail", () => {
     }),
   )
 
+  it.effect("takes a reply that is a number alone", () =>
+    Effect.gen(function* () {
+      const { exit } = yield* sending({ answers: { "": "220\r\n" } })
+
+      assert.strictEqual(exit._tag, "Success")
+    }),
+  )
+
   it.effect("without security never signs in", () =>
     Effect.gen(function* () {
       const { exit, heard, secured } = yield* sending({ security: { _tag: "Plain" } })
@@ -99,6 +107,7 @@ describe("sending mail", () => {
     [{ STARTTLS: "454 no\r\n" }, "SmtpRefused", "STARTTLS", ["EHLO", "STARTTLS"]],
     [{ "": "554 go away\r\n" }, "SmtpRefused", "the greeting", []],
     [{ "": "nonsense\r\n" }, "SmtpRefused", "the greeting", []],
+    [{ "": "x220 hello\r\n" }, "SmtpRefused", "the greeting", []],
     [{ "": "x".repeat(20_000) }, "SmtpBroken", "the greeting", []],
   ] as const)(
     "stops, and gives no password away, at %o",
@@ -114,7 +123,7 @@ describe("sending mail", () => {
 
   it.effect("says whether a refusal is for good", () =>
     Effect.gen(function* () {
-      const forGood = yield* sending({ answers: { RCPT: "550 no such person\r\n" } })
+      const forGood = yield* sending({ answers: { RCPT: "500 no such person\r\n" } })
       const forNow = yield* sending({ answers: { RCPT: "451 try later\r\n" } })
       const refusals = [forGood, forNow].flatMap(({ exit }) =>
         exit._tag === "Failure" ? [exit.failure] : [],
@@ -186,6 +195,9 @@ describe("a message", () => {
     [MailAddress, "ada@example.com", true],
     [MailAddress, "ada@example.com\r\nRCPT TO:<eve@x.y>", false],
     [MailAddress, "ada>@example.com", false],
+    [MailAddress, "eve@x.y>\r\nRCPT TO:<ada@example.com", false],
+    [MailAddress, "ada@localhost", true],
+    [MailAddress, "ada@mail.example.com", true],
     [MailAddress, "ada", false],
     [HeaderText, "Hello, Zoë", true],
     [HeaderText, "Hello\r\nBcc: eve@x.y", false],

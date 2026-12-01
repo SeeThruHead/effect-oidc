@@ -2,6 +2,7 @@ import { BunCrypto } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option, Ref } from "effect"
 import { Jwt } from "effect/jose"
+import { TestClock } from "effect/testing"
 import { ClientId, SecretHash } from "../identifier/Ids.ts"
 import { Logout, LogoutSteps } from "../logout/Logout.ts"
 import { Records } from "../storage/Records.ts"
@@ -61,6 +62,7 @@ layer(Live)("apps told server to server", (it) => {
   it.effect("each get a signed token that says which session ended", () =>
     Effect.gen(function* () {
       yield* reset
+      yield* TestClock.setTime(1_000_000)
       const frames = yield* ended([a, clientWith(), told("odd", 1), b])
       yield* soon
       const all = yield* received
@@ -82,8 +84,8 @@ layer(Live)("apps told server to server", (it) => {
         aud: "a",
         sub: "ada",
         sid: aSession,
-        iat: 0,
-        exp: 120,
+        iat: 1000,
+        exp: 1120,
         events: { "http://schemas.openid.net/event/backchannel-logout": {} },
       })
     }),

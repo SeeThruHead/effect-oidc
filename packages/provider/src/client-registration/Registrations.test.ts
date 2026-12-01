@@ -1,6 +1,7 @@
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect, Layer, Option, Redacted, Result, Schema } from "effect"
+import { TestClock } from "effect/testing"
 import { ResponseTypes, type ResponseType } from "../authorization/ResponseType.ts"
 import { Client } from "../client/Client.ts"
 import { AuthenticationMethods, ClientAuthentication } from "../client/ClientAuthentication.ts"
@@ -129,6 +130,16 @@ layer(live(open))("an app that registers itself", (it) => {
         idTokenAlgorithm: "RS256",
         metadata: fine,
       })
+    }),
+  )
+
+  it.effect("is told when that was, in seconds", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(5_900)
+      const { client_id_issued_at } = yield* registered()
+      yield* TestClock.setTime(0)
+
+      assert.strictEqual(client_id_issued_at, 5)
     }),
   )
 
@@ -284,6 +295,7 @@ layer(live(open))("an app that registers itself", (it) => {
         const reply = yield* sent({ ...fine, client_name: ['"\\é'.repeat(200)] })
         const description = reply._tag === "Failed" ? reply.description : ""
 
+        assert.notMatch(description, / {4}/)
         assert.match(description, /^[\x20-\x21\x23-\x5b\x5d-\x7e]{1,300}$/)
       }),
     )
@@ -396,6 +408,14 @@ layer(live(open))("an app that registered itself", (it) => {
       const replies = yield* Effect.all([
         managed(app, {}, other.registration_access_token),
         managed(app, {}, "x"),
+        managed(app, {}, `${app.registration_access_token} x`),
+        Installed.replyOf(
+          "registration_management",
+          callWith(
+            { client_id: app.client_id },
+            { authorization: `x Bearer ${app.registration_access_token}` },
+          ),
+        ),
         managed({ ...app, client_id: "unknown" }),
         managed({ ...app, client_id: "" }),
         Installed.replyOf("registration_management", callWith({ client_id: app.client_id })),

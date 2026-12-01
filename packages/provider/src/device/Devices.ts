@@ -23,6 +23,7 @@ import * as Table from "../storage/Table.ts"
 import { RedirectUri } from "../identifier/Uris.ts"
 import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
+import { lettersFrom } from "./internal/Letters.ts"
 import type { Outcome } from "../polling/Polling.ts"
 import * as Waiting from "../polling/Waiting.ts"
 
@@ -34,13 +35,7 @@ const CONTINUATION = "device"
 
 const LIFETIME = Duration.minutes(10)
 
-const LETTERS = "BCDFGHJKLMNPQRSTVWXZ"
-
-const CODE_LENGTH = 8
-
 const RANDOM_BYTES = 32
-
-const UNBIASED_BELOW = 240
 
 export const DeviceCode = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/)).pipe(
   Schema.brand("DeviceCode"),
@@ -95,13 +90,6 @@ export const userCodeFrom = (typed: string): Option.Option<UserCode> =>
   decodeUserCode(typed.toUpperCase().replaceAll(/[^A-Z]/g, ""))
 
 export const shownCode = (code: UserCode): string => `${code.slice(0, 4)}-${code.slice(4)}`
-
-const lettersFrom = (bytes: Uint8Array): string =>
-  Array.from(bytes)
-    .filter((byte) => byte < UNBIASED_BELOW)
-    .slice(0, CODE_LENGTH)
-    .map((byte) => LETTERS.charAt(byte % LETTERS.length))
-    .join("")
 
 export class Devices extends Context.Service<
   Devices,

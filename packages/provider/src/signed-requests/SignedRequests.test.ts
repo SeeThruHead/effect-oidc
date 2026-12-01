@@ -104,6 +104,14 @@ layer(live())("a request that is signed", (it) => {
     }),
   )
 
+  it.effect("has its lists as they are, but for those that may be given more than once", () =>
+    Effect.gen(function* () {
+      const made = yield* resolvedWith({ ...fine, other: ["a", "b"], resource: [1] })
+
+      assert.deepInclude(made, { other: '["a","b"]', resource: "[1]" })
+    }),
+  )
+
   it.effect("may be at an address the app registered", () =>
     Effect.gen(function* () {
       const { client, signing } = yield* holder({ request_uris: [at, "http://plain.example"] })
@@ -163,11 +171,13 @@ layer(live())("a request that is signed", (it) => {
 
     it.effect("when it comes two ways, is no token or is signed by another", () =>
       Effect.gen(function* () {
-        const { client } = yield* holder()
+        const { client, signing } = yield* holder()
+        const own = yield* signed(signing, fine)
         const stranger = yield* keyPair("k")
         const forged = yield* signed(stranger.signing, fine)
         const tags = yield* Effect.all([
           refusal(client, { request: "x", request_uri: at }),
+          refusal(client, { request: own, request_uri: at }),
           refusal(client, { request: "x" }),
           refusal(client, { request: forged }),
         ])

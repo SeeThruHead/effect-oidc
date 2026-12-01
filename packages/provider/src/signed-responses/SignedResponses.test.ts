@@ -50,6 +50,17 @@ const tokenIn = (reply: Reply): string => {
 }
 
 layer(Live)("an answer that is signed", (it) => {
+  it.effect("is offered in the order of the plain ones, and last as it is usual", () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(yield* Installed.names(ResponseModes), [
+        "query.jwt",
+        "fragment.jwt",
+        "form_post.jwt",
+        "jwt",
+      ])
+    }),
+  )
+
   it.effect.each([
     ["query.jwt", "Redirect", "query"],
     ["fragment.jwt", "Redirect", "fragment"],

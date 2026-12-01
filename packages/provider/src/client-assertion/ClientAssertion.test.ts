@@ -1,6 +1,7 @@
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Layer, Option, type Schema } from "effect"
+import { DateTime, Effect, Layer, Option, type Schema } from "effect"
+import { TestClock } from "effect/testing"
 import type { Client } from "../client/Client.ts"
 import { AuthenticationMethods } from "../client/ClientAuthentication.ts"
 import { ClientDocuments } from "../client-documents/ClientDocuments.ts"
@@ -8,6 +9,7 @@ import { ClientKeys } from "../client-documents/ClientKeys.ts"
 import { answer, features } from "../endpoint/Endpoint.ts"
 import * as Features from "../feature/Features.ts"
 import { ClientId } from "../identifier/Ids.ts"
+import { Records } from "../storage/Records.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Foundation from "../testing/Foundation.ts"
 import * as Installed from "../testing/Installed.ts"
@@ -115,6 +117,45 @@ layer(live())("an app that signs an assertion", (it) => {
     "does not prove itself by one %s",
     Effect.fn(function* ([, changes]) {
       assert.isFalse(yield* tried({ ...changes }))
+    }),
+  )
+
+  it.effect("does not prove itself by one that is another's, though the key is its own", () =>
+    Effect.gen(function* () {
+      const { client, signing } = yield* holder()
+      const named = { ...fine, iss: "another", sub: "another", jti: "named" }
+      const token = yield* signed(signing, named)
+      const another = clientWith({ ...client, id: ClientId.make("another") })
+
+      assert.isFalse(yield* proves(client, token))
+      assert.isTrue(yield* proves(another, token))
+    }),
+  )
+
+  it.effect("is remembered until a little after it has run out", () =>
+    Effect.gen(function* () {
+      const records = yield* Records
+      yield* records.purge(DateTime.makeUnsafe(100_000_000))
+      yield* tried({ exp: 100 })
+      const early = yield* records.purge(DateTime.makeUnsafe(100_000))
+      const late = yield* records.purge(DateTime.makeUnsafe(10_000_000))
+
+      assert.strictEqual(early, 0)
+      assert.isAtLeast(late, 1)
+    }),
+  )
+
+  it.effect("is judged by the time it is now", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(1_000_000)
+      const answers = yield* Effect.all([
+        tried({ exp: 1060, nbf: 1030 }),
+        tried({ exp: 970 }),
+        tried({ exp: 4601 }),
+      ])
+      yield* TestClock.setTime(0)
+
+      assert.deepStrictEqual(answers, [true, false, false])
     }),
   )
 

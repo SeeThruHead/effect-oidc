@@ -141,6 +141,18 @@ layer(Live)("a refresh token", (it) => {
     }),
   )
 
+  it.effect("of another app is refused before any rule sees it", () =>
+    Effect.gen(function* () {
+      const { parameters } = yield* refreshable()
+      const other = clientWith({ id: ClientId.make("other") })
+      const error = yield* Effect.flip(
+        Issuing.exchanged(GRANT, other, parameters, { key: "refused" }),
+      )
+
+      assert.deepInclude(error, { description: "the refresh token is not valid" })
+    }),
+  )
+
   it.effect("cannot be exchanged while the grants are down", () =>
     Effect.gen(function* () {
       const { parameters } = yield* refreshable()

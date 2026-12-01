@@ -54,6 +54,16 @@ describe("an MMDB file", () => {
     assert.strictEqual(reasonOf(bytes, "200.1.1.1"), "it ends too soon")
   })
 
+  it("reads the high bits of each side from its own half", () => {
+    const left = file({ nodes: [[2 ** 24 + 5, 17]], data: text("x"), recordSize: 28 })
+    const right = file({ nodes: [[17, 2 ** 24 + 5]], data: text("x"), recordSize: 28 })
+
+    assert.strictEqual(reasonOf(left, "1.1.1.1"), "it ends too soon")
+    assert.strictEqual(found(left, "200.1.1.1"), "x")
+    assert.strictEqual(found(right, "1.1.1.1"), "x")
+    assert.strictEqual(reasonOf(right, "200.1.1.1"), "it ends too soon")
+  })
+
   it("finds IPv4 addresses, mapped ones too, under an IPv6 tree", () => {
     const deep = Array.makeBy(96, (index) => [index === 95 ? 96 : index + 1, 97] as const)
     const bytes = file({
@@ -134,6 +144,11 @@ describe("an MMDB file", () => {
     ],
     ["a pointer to itself", oneNode(pointer(0)), "it is nested too deeply"],
     ["a list that never ends", oneNode(head(11, 50_000)), "it has too many entries"],
+    [
+      "lists nested too deeply",
+      oneNode(Array.makeBy(200, () => head(11, 1)).flat()),
+      "it is nested too deeply",
+    ],
   ] as const)("that is %s is refused, not read", (_, bytes, reason) => {
     assert.strictEqual(reasonOf(bytes), reason)
   })

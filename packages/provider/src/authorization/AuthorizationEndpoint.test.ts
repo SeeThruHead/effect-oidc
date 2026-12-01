@@ -312,6 +312,16 @@ layer(Live)("the authorization endpoint", (it) => {
     )
   })
 
+  it.effect("takes tokens in the fragment, and in a form", () =>
+    Effect.gen(function* () {
+      const fragment = yield* asking({ response_type: "token" })
+      const posted = yield* asking({ response_type: "token", response_mode: "form_post" })
+
+      assert.strictEqual(fragment.attempt?.request.target.mode, "fragment")
+      assert.strictEqual(posted.attempt?.request.target.mode, "form_post")
+    }),
+  )
+
   it.effect("takes what the steps make of a request", () =>
     Effect.gen(function* () {
       const { attempt } = yield* asking({ client_id: "signed", request: "fine" })

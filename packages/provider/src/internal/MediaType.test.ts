@@ -9,6 +9,7 @@ describe("a type of token", () => {
     ["Application/dpop+jwt", true],
     ["jwt", false],
     ["text/dpop+jwt", false],
+    ["dpopapplication/+jwt", false],
     [undefined, false],
   ] as const)("%s is dpop+jwt: %s", (given, expected) => {
     assert.strictEqual(isType(given, "dpop+jwt"), expected)

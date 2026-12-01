@@ -4,6 +4,7 @@ import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { ClientId, SecretHash } from "../identifier/Ids.ts"
 import { decide } from "../rule/Rule.ts"
+import { Records } from "../storage/Records.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Issuing from "../testing/Issuing.ts"
 import { aSession, clientWith, presentedWith, scopesNamed } from "../testing/Samples.ts"
@@ -137,6 +138,22 @@ layer(Live)("something that is waited for", (test) => {
         [first, tooSoon, stillTooSoon, almost, then],
         ["Pending", "TooSoon", "TooSoon", "TooSoon", "Pending"],
       )
+    }),
+  )
+
+  test.effect("is remembered for five minutes after, so that asking late is told why", () =>
+    Effect.gen(function* () {
+      const records = yield* Records
+      yield* started("remembered")
+      const at = (seconds: number) => records.purge(DateTime.makeUnsafe(seconds * 1000))
+      yield* at(0)
+      const early = yield* Effect.map(at(899), () => records.find({ table: "remembered", key }))
+      const isThere = Option.isSome(yield* early)
+      yield* at(900)
+      const gone = yield* records.find({ table: "remembered", key })
+
+      assert.isTrue(isThere)
+      assert.deepStrictEqual(gone, Option.none())
     }),
   )
 
@@ -309,6 +326,18 @@ describe("the rules of polling", () => {
       assert.strictEqual(after.redeemed, isRedeemed)
     },
   )
+
+  it("approve and deny once, in time", () => {
+    const waiting = { ...facts, approved: false }
+    const approved = decide(PollingLifecycle.approve, waiting)
+    const denied = decide(PollingLifecycle.deny, waiting)
+    const late = decide(PollingLifecycle.approve, { ...waiting, now: 100 })
+    const again = decide(PollingLifecycle.approve, approved.facts)
+
+    assert.deepStrictEqual([approved.outcome, approved.facts.approved], ["Approved", true])
+    assert.deepStrictEqual([denied.outcome, denied.facts.denied], ["Denied", true])
+    assert.deepStrictEqual([late.outcome, again.outcome], ["Expired", "Answered"])
+  })
 
   it("never redeem twice, or for another", () => {
     const used = decide(PollingLifecycle.poll, { ...facts, redeemed: true })

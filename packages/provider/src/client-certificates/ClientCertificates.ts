@@ -93,7 +93,7 @@ const fits = (client: Client, certificate: Certificate): boolean => {
     return value === undefined ? [] : [check(certificate, value)]
   })
 
-  return results.length === 1 && results.every((isFitting) => isFitting)
+  return results.length === 1 && results[0] === true
 }
 
 const isAmong = ({ keys }: KeySet, certificate: Shown): boolean =>

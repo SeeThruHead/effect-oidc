@@ -104,3 +104,29 @@ describe("redirect matching", () => {
     assert.strictEqual(matchesRedirectUri({ registered, requested, native: true }), one === two)
   })
 })
+
+describe("a web URL", () => {
+  it.each([
+    ["https://app.example/logo.png", true],
+    ["http://localhost/logo.png", true],
+    ["ftp://localhost/logo.png", false],
+    ["http://app.example", false],
+    ["https://user@app.example", false],
+    ["https://app.example/é", false],
+    ["not a url", false],
+    ["", false],
+  ])("%o is one: %s", (value, expected) => {
+    assert.strictEqual(accepts(WebUrl, value), expected)
+  })
+
+  it.each([
+    ["vbscript:x", false],
+    ["file:/etc/passwd", false],
+    ["blob:https://app.example/x", false],
+    ["com.example.app:/é", false],
+    ["com.example.app:/a b", false],
+    ["com.example.app:/cb", true],
+  ])("%o is a redirect URI: %s", (value, expected) => {
+    assert.strictEqual(accepts(RedirectUri, value), expected)
+  })
+})

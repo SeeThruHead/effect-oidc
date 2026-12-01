@@ -1,6 +1,6 @@
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
-import { DateTime, Effect, Layer, Option } from "effect"
+import { DateTime, Duration, Effect, Layer, Option } from "effect"
 import { Jwt } from "effect/jose"
 import { InvalidGrant } from "../endpoint/OAuthError.ts"
 import * as Features from "../feature/Features.ts"
@@ -36,13 +36,14 @@ const Rules = Layer.effectDiscard(
           : { scopes: scopesNamed(scope), claims: { aud: "api" }, response: { extra: true } },
       )
     }),
-    AccessTokenFormats.entry("first", ({ client, claims }) =>
-      Effect.succeed(
-        client.id === "formatted" && claims["aud"] === "api"
-          ? Option.some(formatted)
-          : Option.none(),
-      ),
-    ),
+    AccessTokenFormats.entry("first", ({ client, claims, expiresAt, issuedAt }) => {
+      const lifetime = DateTime.distance(issuedAt, expiresAt)
+      if (client.id !== "formatted") return Effect.succeedNone
+      if (claims["aud"] !== "api") return Effect.succeedNone
+      if (!Duration.equals(lifetime, Duration.hours(1))) return Effect.succeedNone
+
+      return Effect.succeedSome(formatted)
+    }),
   ]),
 )
 

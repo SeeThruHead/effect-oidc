@@ -85,15 +85,18 @@ describe("decoding", () => {
     }),
   )
 
-  it.effect("says at most so much of what is wrong", () =>
+  it.effect("says at most so much of what is wrong, on one line", () =>
     Effect.gen(function* () {
-      const parameters = yield* Parameters.fromPairs([["n", "x".repeat(1000)]])
-      const error = yield* Effect.flip(
-        Parameters.decode(Schema.Struct({ n: Schema.Literal("never") }))(parameters),
+      const names = Array.from({ length: 50 }, (_, index) => `parameter_number_${index}`)
+      const schema = Schema.Struct(
+        Object.fromEntries(names.map((name) => [name, Schema.Literal("never")])),
       )
+      const parameters = yield* Parameters.fromPairs(names.map((name) => [name, '"""""é\n']))
+      const error = yield* Effect.flip(Parameters.decode(schema)(parameters))
 
       assert.isAtMost(error.description.length, 300)
       assert.isNotEmpty(error.description)
+      assert.notMatch(error.description, / {4}/)
     }),
   )
 })

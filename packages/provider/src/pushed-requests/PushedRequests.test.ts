@@ -185,6 +185,15 @@ layer(live())("a request that is pushed", (it) => {
     }),
   )
 
+  it.effect("may be pushed by an app that must push", () =>
+    Effect.gen(function* () {
+      const request_uri = yield* uriOf({ client_id: "careful" })
+      const { rest } = yield* resolved({ request_uri }, careful)
+
+      assert.deepInclude(rest, { client_id: "careful" })
+    }),
+  )
+
   it.effect("is of the app that proved itself, whatever the body says", () =>
     Effect.gen(function* () {
       const request_uri = yield* uriOf()

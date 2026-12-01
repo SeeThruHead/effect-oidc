@@ -264,7 +264,14 @@ layer(Live)("the page of a device", (it) => {
 
   it.effect("takes the code as it was typed", () =>
     Effect.gen(function* () {
-      const { headers } = yield* Web.post("/device", [["user_code", "bcdf ghjk"]], cookie)
+      const { headers } = yield* Web.post(
+        "/device",
+        [
+          ["other", "nonsense"],
+          ["user_code", "bcdf ghjk"],
+        ],
+        cookie,
+      )
 
       assert.strictEqual(headers.get("location"), "/advanced")
       assert.deepStrictEqual(yield* done, ["device", "BCDFGHJK", Option.some(session)])

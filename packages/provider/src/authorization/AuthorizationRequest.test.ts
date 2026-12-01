@@ -121,6 +121,14 @@ layer(Types)("an authorization request", (it) => {
     }),
   )
 
+  it.effect("may ask that nothing is asked", () =>
+    Effect.gen(function* () {
+      const { prompts } = yield* parsed({ prompt: "none" })
+
+      assert.deepStrictEqual(prompts, ["none"])
+    }),
+  )
+
   describe("is refused", () => {
     it.effect.each([
       ["with a request object", { request: "x" }, "request_not_supported"],

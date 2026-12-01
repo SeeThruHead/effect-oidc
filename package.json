@@ -12,11 +12,13 @@
     "moon": "moon",
     "check": "moon run :check --concurrency 2",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "mutate": "bun --bun stryker run"
   },
   "devDependencies": {
     "@effect/tsgo": "0.74.1",
     "@moonrepo/cli": "2.6.6",
+    "@stryker-mutator/core": "10.1.1",
     "lefthook": "2.2.4",
     "oxfmt": "0.80.0",
     "typescript": "7.0.2"

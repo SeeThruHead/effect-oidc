@@ -163,6 +163,15 @@ describe("the key schedule", () => {
     },
   )
 
+  it("of two keys that start together, every server picks the same", () => {
+    const both = ["b", "a"].map((kid) => ({ kid, algorithm: "ES256" as const, activeFrom: start }))
+    const picked = [both, both.toReversed()].map((keys) =>
+      Option.getOrNull(Option.map(signingKey(keys, "ES256", start), ({ kid }) => kid)),
+    )
+
+    assert.deepStrictEqual(picked, ["b", "b"])
+  })
+
   it.prop("rotating makes it not due", [Schema.Array(Key), Hours], ([given, hours]) => {
     const now = DateTime.add(start, { hours: hours + 48 })
     const made = {

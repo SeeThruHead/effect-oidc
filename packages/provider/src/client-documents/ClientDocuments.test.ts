@@ -127,6 +127,19 @@ layer(Live)("the keys of an app", (test) => {
     }),
   )
 
+  test.effect("are read once though there are several", () =>
+    Effect.gen(function* () {
+      const keys = yield* ClientKeys
+      const url = at("several")
+      const one = yield* keyPair("one")
+      const two = yield* keyPair("two")
+      yield* Receiver.publish(url, JSON.stringify({ keys: [...one.jwks.keys, ...two.jwks.keys] }))
+      yield* Effect.forEach(["one", "two"], (kid) => keys.from({ jwks_uri: url }, kid))
+
+      assert.strictEqual(yield* Receiver.fetches(url), 1)
+    }),
+  )
+
   test.effect("are none when what is at the address is not a key set", () =>
     Effect.gen(function* () {
       const keys = yield* ClientKeys

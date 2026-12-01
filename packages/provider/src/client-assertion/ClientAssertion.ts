@@ -78,9 +78,7 @@ export class ClientAssertion extends Context.Service<ClientAssertion, Feature>()
 
         const audiences = Effect.map(endpoints.all, (installed) => [
           issuer,
-          ...installed
-            .filter(() => audience === "AnyEndpoint")
-            .map(({ path }) => `${issuer}${path}`),
+          ...installed.map(({ path }) => `${issuer}${path}`),
         ])
 
         const isOneOfOurs = ({ aud }: Assertion): boolean =>

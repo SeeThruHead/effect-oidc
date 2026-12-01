@@ -112,6 +112,38 @@ layer(live(HttpEndpoints.layer, "x-client-cert"))("an endpoint over HTTP", (it) 
       },
     ],
     [
+      "a form that says how it is written",
+      "/open",
+      {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded; charset=utf-8" },
+        body: "b=2",
+      },
+      { ...nothing, method: "POST", parameters: [["b", "2"]] },
+    ],
+    [
+      "JSON that says how it is written",
+      "/closed",
+      {
+        method: "PUT",
+        headers: { "content-type": "application/json; charset=utf-8" },
+        body: '{"a":1}',
+      },
+      { ...nothing, method: "PUT", body: { a: 1 } },
+    ],
+    [
+      "the query in a get that says it is a form",
+      "/open?a=1",
+      { headers: form },
+      { ...nothing, parameters: [["a", "1"]] },
+    ],
+    [
+      "no query in a post without a form",
+      "/open?a=1",
+      { method: "POST", headers: { "content-type": "text/plain" }, body: "b=2" },
+      { ...nothing, method: "POST" },
+    ],
+    [
       "no form in a post without one",
       "/open",
       { method: "POST", headers: { "content-type": "text/plain" }, body: "b=2" },

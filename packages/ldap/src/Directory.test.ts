@@ -107,6 +107,7 @@ describe("searching a directory", () => {
       const checked = [{ servername: "ldap.example", rejectUnauthorized: true }]
 
       assert.deepStrictEqual(upgraded.heard, [0x77, BIND, SEARCH, 0x42])
+      assert.deepStrictEqual(implicit.heard, [BIND, SEARCH, 0x42])
       assert.deepStrictEqual(
         [upgraded.secured, implicit.secured, plain.secured],
         [checked, checked, []],
@@ -238,6 +239,8 @@ describe("a filter", () => {
     "(a=\\2)",
     "(a=\\zz*)",
     "(a~=b)",
+    "(a=b(c)",
+    `${"(&".repeat(30)}(a=b)${")".repeat(30)}`,
     `${"(!".repeat(30)}(a=b)${")".repeat(30)}`,
   ])("%j is refused", (text) => {
     assert.isFalse(Schema.is(Filter.FilterText)(text))

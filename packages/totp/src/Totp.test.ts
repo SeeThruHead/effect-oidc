@@ -42,6 +42,19 @@ layer(BunCrypto.layer)("one-time codes", (it) => {
     }),
   )
 
+  it.effect("are accepted from a clock one step ahead, and no further", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(90_000)
+      const code = yield* Totp.codeNow(secret)
+      yield* TestClock.setTime(60_000)
+      const early = yield* Totp.verify({ secret, code, lastCounter: -1 })
+      yield* TestClock.setTime(59_999)
+      const tooEarly = yield* Totp.verify({ secret, code, lastCounter: -1 })
+
+      assert.deepStrictEqual([early, tooEarly].map(Option.isSome), [true, false])
+    }),
+  )
+
   it.effect("are set up with a URI an app can read", () =>
     Effect.sync(() => {
       const uri = Totp.uri({ secret, issuer: "My ID", account: "ada@example.com" })

@@ -1,12 +1,13 @@
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
-import { Effect, Layer, Option, Redacted, Schema } from "effect"
+import { DateTime, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Jwk, Jws } from "effect/jose"
 import { TestClock } from "effect/testing"
 import { ExtensionKinds } from "../authorization/RequestExtensions.ts"
 import { RequestProofs } from "../authorization/RequestProofs.ts"
 import { Parameters as Given } from "../endpoint/Parameters.ts"
 import { AccessToken } from "../identifier/Ids.ts"
+import { Records } from "../storage/Records.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Foundation from "../testing/Foundation.ts"
@@ -146,6 +147,18 @@ layer(live())("a proof of a key", (it) => {
       assert.strictEqual(yield* refusal(forged), "InvalidDpopProof")
       assert.strictEqual(yield* refusal(changed), "InvalidDpopProof")
       assert.strictEqual(yield* refusal("x"), "InvalidDpopProof")
+    }),
+  )
+
+  it.effect("is remembered as long as it would be taken, and no longer", () =>
+    Effect.gen(function* () {
+      const records = yield* Records
+      yield* records.purge(DateTime.makeUnsafe(1_000_000))
+      yield* ruled(yield* proofOf(yield* holder()))
+      const early = yield* records.purge(DateTime.makeUnsafe(60_000))
+      const late = yield* records.purge(DateTime.makeUnsafe(1_000_000))
+
+      assert.deepStrictEqual([early, late], [0, 1])
     }),
   )
 
@@ -365,6 +378,18 @@ layer(live({ nonces: true }))("where a proof must be fresh", (it) => {
         [isGood, isOldGood, isNewGood, isOlderGood, isOldStillGood],
         [true, true, true, false, true],
       )
+    }),
+  )
+
+  it.effect("its nonce is kept as long as it is taken, and no longer", () =>
+    Effect.gen(function* () {
+      const records = yield* Records
+      yield* records.purge(DateTime.makeUnsafe(10_000_000))
+      yield* nonceIn()
+      const early = yield* records.purge(DateTime.makeUnsafe(599_000))
+      const late = yield* records.purge(DateTime.makeUnsafe(600_000))
+
+      assert.deepStrictEqual([early, late], [0, 1])
     }),
   )
 

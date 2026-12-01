@@ -123,6 +123,12 @@ layer(Live)("user info", (it) => {
       const none = yield* asked(callWith({}, { method: "GET" }))
       const basic = yield* asked(callWith({}, { authorization: "Basic eDp5" }))
       const dpop = yield* asked(bearing("x", "DPoP"))
+      const token = yield* tokenFor("openid")
+      const odd = yield* Effect.all([
+        asked(callWith({}, { authorization: `x Bearer ${token}` })),
+        asked(callWith({}, { authorization: `Bearer ${token} x` })),
+      ])
+      odd.map((reply) => assert.deepInclude(reply, { _tag: "Failed", code: "" }))
 
       assert.deepInclude(none, { code: "", scheme: "Bearer" })
       assert.deepInclude(basic, { code: "", scheme: "Bearer" })

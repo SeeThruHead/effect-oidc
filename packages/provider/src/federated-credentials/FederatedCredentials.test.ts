@@ -1,11 +1,13 @@
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Effect, Exit, Layer, Option, Schema } from "effect"
+import { DateTime, Effect, Exit, Layer, Option, Schema } from "effect"
+import { TestClock } from "effect/testing"
 import { UnlistedMethods } from "../client/ClientAuthentication.ts"
 import type { Client } from "../client/Client.ts"
 import { ClientDocuments } from "../client-documents/ClientDocuments.ts"
 import { ClientKeys } from "../client-documents/ClientKeys.ts"
 import { ClientId } from "../identifier/Ids.ts"
+import { Records } from "../storage/Records.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Foundation from "../testing/Foundation.ts"
 import * as Installed from "../testing/Installed.ts"
@@ -119,6 +121,32 @@ layer(Live)("a token of an app's own platform", (test) => {
       ])
 
       assert.deepStrictEqual(answers, [false, false, false])
+    }),
+  )
+
+  test.effect("is judged by the time it is now", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(1_000_000)
+      const answers = yield* Effect.all([
+        tried({ exp: 1060, nbf: 1030 }),
+        tried({ exp: 970 }),
+        tried({ exp: 1060, nbf: 1031 }),
+      ])
+      yield* TestClock.setTime(0)
+
+      assert.deepStrictEqual(answers, [true, false, false])
+    }),
+  )
+
+  test.effect("that may be used once is remembered until it has run out, and no longer", () =>
+    Effect.gen(function* () {
+      const records = yield* Records
+      yield* records.purge(DateTime.makeUnsafe(1_000_000))
+      yield* tried({ jti: "kept" }, { single_use: true })
+      const early = yield* records.purge(DateTime.makeUnsafe(60_000))
+      const late = yield* records.purge(DateTime.makeUnsafe(1_000_000))
+
+      assert.deepStrictEqual([early, late], [0, 1])
     }),
   )
 

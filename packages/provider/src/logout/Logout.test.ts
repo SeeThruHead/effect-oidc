@@ -6,13 +6,7 @@ import { Endpoints, type Call } from "../endpoint/Endpoint.ts"
 import { InvalidRequest } from "../endpoint/OAuthError.ts"
 import * as Features from "../feature/Features.ts"
 import { Grants } from "../grant/Grants.ts"
-import {
-  BrowserToken,
-  ClientId,
-  InteractionId,
-  Subject,
-  type SessionId,
-} from "../identifier/Ids.ts"
+import { BrowserToken, ClientId, InteractionId, SessionId, Subject } from "../identifier/Ids.ts"
 import { Sessions } from "../session/Sessions.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Foundation from "../testing/Foundation.ts"
@@ -85,6 +79,9 @@ const Verified = Layer.effect(
       verifyHint: Effect.fnUntraced(function* (hint) {
         if (hint === "broken") return yield* new InvalidRequest({ description: "broken" })
         const session = yield* Ref.get(current)
+
+        if (hint === "earlier")
+          return hintFor("ada", "web", SessionId.make("01890a5d-ac96-774b-bcce-b302099a8057"))
 
         return hintFor("ada", hint, hint === "web" ? session : undefined)
       }),
@@ -320,9 +317,11 @@ layer(Live)("a person who is asked first", (test) => {
     Effect.gen(function* () {
       const { token } = yield* askedFirst({})
       const { token: others } = yield* askedFirst({ id_token_hint: "other" })
+      const { token: earlier } = yield* askedFirst({ id_token_hint: "earlier" })
 
       assert.isFalse(yield* isOver(token))
       assert.isFalse(yield* isOver(others))
+      assert.isFalse(yield* isOver(earlier))
     }),
   )
 

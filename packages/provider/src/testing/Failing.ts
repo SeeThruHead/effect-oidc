@@ -1,13 +1,21 @@
 import { AccountProvider, AccountProviderError } from "../account/AccountProvider.ts"
 import { ClientRegistry, ClientRegistryError } from "../client/ClientRegistry.ts"
 import { Records, RecordsError } from "../storage/Records.ts"
-import { Context, Effect, Layer, Option, Ref } from "effect"
+import { Context, Effect, Layer, Option, Ref, Schema } from "effect"
 
 export class Faults extends Context.Service<Faults, Ref.Ref<ReadonlyArray<string>>>()(
   "@effect-oidc/provider/testing/Faults",
 ) {
   static readonly layer = Layer.effect(Faults, Ref.make<ReadonlyArray<string>>([]))
 }
+
+const asText = Schema.fromJsonString(Schema.Json)
+
+const written = Schema.encodeEffect(asText)
+
+const read = Schema.decodeEffect(asText)
+
+const throughText = (value: Schema.Json) => written(value).pipe(Effect.flatMap(read), Effect.orDie)
 
 const broken = new RecordsError({ operation: "any", cause: "down" })
 
@@ -23,16 +31,25 @@ export const records = Layer.effect(
       )
 
     return Records.of({
-      insert: (record) => guard(`insert ${record.table}`, real.insert(record)),
-      put: (record) => guard(`insert ${record.table}`, real.put(record)),
+      insert: Effect.fnUntraced(function* (record) {
+        const value = yield* throughText(record.value)
+
+        return yield* guard(`insert ${record.table}`, real.insert({ ...record, value }))
+      }),
+      put: Effect.fnUntraced(function* (record) {
+        const value = yield* throughText(record.value)
+
+        yield* guard(`insert ${record.table}`, real.put({ ...record, value }))
+      }),
       find: (address) => guard(`find ${address.table}`, real.find(address)),
       tagged: (table, tag) => guard(`tagged ${table}`, real.tagged(table, tag)),
-      replace: (address, expected, value) =>
-        Effect.flatMap(Ref.get(faults), (down) =>
-          down.includes("conflict")
-            ? Effect.succeed(false)
-            : real.replace(address, expected, value),
-        ),
+      replace: Effect.fnUntraced(function* (address, expected, given) {
+        const value = yield* throughText(given)
+        const down = yield* Ref.get(faults)
+        if (down.includes("conflict")) return false
+
+        return yield* real.replace(address, expected, value)
+      }),
       remove: (address) =>
         Effect.flatMap(Ref.get(faults), (down) =>
           down.includes("lost")

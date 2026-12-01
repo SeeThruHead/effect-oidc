@@ -355,6 +355,8 @@ layer(Live)("a device that asks", (test) => {
 
       assert.strictEqual(yield* refusal(device_code, brief), "InvalidGrant")
       assert.strictEqual(yield* refusal("x"), "InvalidGrant")
+      assert.strictEqual(yield* refusal(`${device_code}x`), "InvalidGrant")
+      assert.strictEqual(yield* refusal(`x${device_code}`), "InvalidGrant")
       assert.strictEqual(yield* Issuing.refused(GRANT_TYPE, tv, {}), "InvalidRequest")
     }),
   )

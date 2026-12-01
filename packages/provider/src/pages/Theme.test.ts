@@ -15,17 +15,15 @@ describe("a theme", () => {
   it("measures contrast as WCAG does", () => {
     assert.closeTo(contrast("#000000", "#ffffff"), 21, 0.001)
     assert.closeTo(contrast("#ffffff", "#777777"), 4.478, 0.001)
+    assert.closeTo(contrast("#000000", "#0a0a0a"), 1.0607, 0.001)
     assert.strictEqual(contrast("#123456", "#123456"), 1)
   })
 
   it("takes only accents that can be read on their panel", () => {
-    assert.deepStrictEqual(["#3056d3", "#FF0000", "#ffff00", "red", "#fff"].map(isLight), [
-      true,
-      false,
-      false,
-      false,
-      false,
-    ])
+    assert.deepStrictEqual(
+      ["#3056d3", "#3056d3x", "x#3056d3", "#FF0000", "#ffff00", "red", "#fff"].map(isLight),
+      [true, false, false, false, false, false, false],
+    )
     assert.deepStrictEqual(["#8aa5ff", "#ffff00", "#000080"].map(isDark), [true, true, false])
   })
 

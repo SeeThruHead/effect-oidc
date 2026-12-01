@@ -16,6 +16,7 @@ import {
 import { Consents } from "../interaction/Consents.ts"
 import { Interaction, nothingPerformed } from "../interaction/Interaction.ts"
 import type { Session } from "../session/Sessions.ts"
+import { Records } from "../storage/Records.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Table from "../storage/Table.ts"
 import * as Failing from "../testing/Failing.ts"
@@ -208,6 +209,12 @@ layer(live())("an authorization", (it) => {
         const secrets = yield* Secrets
         const interaction = yield* asked({}, nobody)
 
+        const records = yield* Records
+        const early = yield* records.purge(DateTime.makeUnsafe(3_599_999))
+        const late = yield* records.purge(DateTime.makeUnsafe(3_600_000))
+
+        assert.strictEqual(early, 0)
+        assert.isAtLeast(late, 1)
         assert.deepStrictEqual(interaction, {
           browser: yield* secrets.hash(browser),
           request: requestWith(),

@@ -139,6 +139,20 @@ layer(Live)("a client", (it) => {
     ["with a header without a colon", raw("basic")],
     ["with a header that is badly escaped", raw("%:secret")],
     [
+      "with more before its header",
+      {
+        ...basic("basic", secret),
+        authorization: Option.map(basic("basic", secret).authorization, (text) => `x ${text}`),
+      },
+    ],
+    [
+      "with more behind its header",
+      {
+        ...basic("basic", secret),
+        authorization: Option.map(basic("basic", secret).authorization, (text) => `${text} x`),
+      },
+    ],
+    [
       "with a header that is not base64",
       presentedWith({}, { authorization: Option.some("Basic =") }),
     ],

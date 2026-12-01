@@ -207,10 +207,15 @@ layer(Live)("the passkey store", (it) => {
         yield* passkeys.remove(owner, passkey.id)
         const first = yield* passkeys.restore(passkey)
         const second = yield* passkeys.restore(passkey)
+        const listed = yield* passkeys.ofAccount(owner)
         const answer = yield* answerFrom(authenticator, 2)
         const used = yield* passkeys.signIn(answer)
 
         assert.deepStrictEqual([first, second], [true, false])
+        assert.deepStrictEqual(
+          listed.map(({ id }) => id),
+          [passkey.id],
+        )
         assert.isTrue(Option.isSome(Option.fromUndefinedOr(used.lastUsedAt)))
       }),
     )

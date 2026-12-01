@@ -80,10 +80,8 @@ const byName = Order.mapInput(Order.String, ({ name }: Placed<unknown>) => name)
 
 const preferred = Order.combine(byPlace, byName)
 
-export const entriesIn = <A>({ parts }: Feature, { held, name }: Slot<A>): Entries<A> => {
-  const placed = parts
-    .filter((part) => part.slot === name)
-    .reduce((all, part) => part.placed(all), Context.empty())
+export const entriesIn = <A>({ parts }: Feature, { held }: Slot<A>): Entries<A> => {
+  const placed = parts.reduce((all, part) => part.placed(all), Context.empty())
 
   return Array.sort(Context.get(placed, held), preferred).map((each) => [each.name, each.value])
 }

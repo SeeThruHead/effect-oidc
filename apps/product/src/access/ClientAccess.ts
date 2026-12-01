@@ -5,8 +5,14 @@ import {
 } from "@effect-oidc/provider/authorization/Authorization"
 import type { Client } from "@effect-oidc/provider/client/Client"
 import * as Features from "@effect-oidc/provider/feature/Features"
-import { AccessDenied, orServerError } from "@effect-oidc/provider/endpoint/OAuthError"
+import { TokenRules, type TokenRule } from "@effect-oidc/provider/token/TokenRules"
+import {
+  AccessDenied,
+  InvalidGrant,
+  orServerError,
+} from "@effect-oidc/provider/endpoint/OAuthError"
 import { Effect, Layer, Option, Schema } from "effect"
+import { Settings } from "../app/Settings.ts"
 import { AuditLog, fromInside } from "../audit/AuditLog.ts"
 import { GroupId, type User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
@@ -37,6 +43,7 @@ const denied = new AccessDenied({ description: "you are not in a group that may 
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
+    const { signOut } = yield* Settings
     const users = yield* Users
     const audit = yield* AuditLog
 
@@ -46,7 +53,19 @@ export const layer = Layer.effectDiscard(
       return yield* denied
     })
 
+    const stillMayUse: TokenRule = ({ client, grant: { signIn } }) =>
+      Effect.gen(function* () {
+        if (signIn === undefined || !signOut.whenAccessIsLost) return {}
+
+        const found = yield* users.find(signIn.account)
+        if (!Option.exists(found, (user) => !user.disabled && mayUse(client, user)))
+          return yield* new InvalidGrant({ description: "this person may not use the app" })
+
+        return {}
+      }).pipe(orServerError)
+
     yield* Features.add([
+      TokenRules.entry("allowed_groups", stillMayUse),
       AuthorizationChecks.entry("allowed_groups", ({ client, session }) =>
         Effect.gen(function* () {
           const { account } = session.signIn

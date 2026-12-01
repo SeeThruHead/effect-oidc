@@ -109,7 +109,7 @@ export class Administration extends Context.Service<
       ) {
         if (!profile.admin || profile.disabled) yield* keepsAnAdmin(id)
         const user = yield* users.update(id, profile)
-        if (profile.disabled) yield* signOuts.everywhere(id)
+        yield* profile.disabled ? signOuts.disabled(id) : signOuts.fromLostApps(user)
         yield* record({ _tag: "AccountChanged", by }, id)
 
         return user
@@ -188,6 +188,15 @@ export class Administration extends Context.Service<
         id: GroupId,
       ) {
         yield* groups.remove(id)
+        const everyone = yield* users.list
+        const members = everyone.filter((user) => user.groups.includes(id))
+        yield* Effect.forEach(
+          members,
+          (user) =>
+            users.update(user.id, { ...user, groups: user.groups.filter((each) => each !== id) }),
+          { discard: true },
+        )
+        yield* signOuts.everyoneFromLostApps
         yield* recordGroup(by, id)
       }, answering)
 
@@ -239,7 +248,11 @@ export class Administration extends Context.Service<
         updateApi: (by, api) => changeApi(by, api.id, apis.update(api)),
         removeApi: (by, id) => changeApi(by, id, apis.remove(id)),
         createClient,
-        updateClient: (by, id, settings) => changeClient(by, id, clients.update(id, settings)),
+        updateClient: (by, id, settings) =>
+          Effect.tap(
+            changeClient(by, id, clients.update(id, settings)),
+            answering(signOuts.everyoneFromLostApps),
+          ),
         newSecret: (by, id) => changeClient(by, id, clients.newSecret(id)),
         dropOldSecrets: (by, id) => changeClient(by, id, clients.dropOldSecrets(id)),
         removeClient: (by, id) => changeClient(by, id, clients.remove(id)),

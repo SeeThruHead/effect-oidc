@@ -10,6 +10,7 @@
     "./account": "./src/account/index.ts",
     "./account/AccountProvider": "./src/account/AccountProvider.ts",
     "./account/Claims": "./src/account/Claims.ts",
+    "./account/Endings": "./src/account/Endings.ts",
     "./account/Scopes": "./src/account/Scopes.ts",
     "./account/Subjects": "./src/account/Subjects.ts",
     "./account/UserInfoEndpoint": "./src/account/UserInfoEndpoint.ts",

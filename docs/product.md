@@ -16,23 +16,26 @@ when the database does not.
 
 ## Settings
 
-| Setting                       | Default                    | What                                                                         |
-| ----------------------------- | -------------------------- | ---------------------------------------------------------------------------- |
-| `OIDC_ISSUER`                 | required                   | the address people and apps use, without a trailing slash                    |
-| `OIDC_APP_NAME`               | `Sign in`                  | the name on pages, in mail and beside passkeys                               |
-| `OIDC_ADMIN`                  | `admin`                    | the username of the first admin                                              |
-| `OIDC_DATA_DIR`               | `/data`                    | where its files are kept                                                     |
-| `OIDC_DATABASE_URL`           | `sqlite:<data>/product.db` | `sqlite:<file>` or `postgres://...`                                          |
-| `OIDC_WRAPPING_KEY_FILE`      | `/config/wrapping-key`     | the key that wraps signing keys, TOTP secrets and SCIM tokens at rest        |
-| `PORT`                        | `8080`                     | where it listens                                                             |
-| `OIDC_TRUST_PROXY`            | `false`                    | take people's addresses from the proxy's `x-forwarded-for`                   |
-| `OIDC_ALLOWED_NETWORKS`       | none                       | private networks it may call apps on, such as `192.168.0.0/16,172.16.0.0/12` |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | off                        | where to send telemetry                                                      |
-| `OIDC_PASSWORDS`              | `false`                    | let people set a password, with or without a one-time code                   |
-| `OIDC_EMAIL_SIGN_IN`          | `false`                    | let people ask for a sign-in link by mail                                    |
-| `OIDC_OPEN_SIGN_UP`           | `false`                    | let anyone sign up; links made by an admin work either way                   |
-| `OIDC_SIGN_IN_NOTICES`        | `false`                    | mail people about a sign-in from a new address or browser                    |
-| `OIDC_MCP`                    | `false`                    | serve the actions as MCP tools at `/api/mcp`, for API keys only              |
+| Setting                         | Default                    | What                                                                         |
+| ------------------------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| `OIDC_ISSUER`                   | required                   | the address people and apps use, without a trailing slash                    |
+| `OIDC_APP_NAME`                 | `Sign in`                  | the name on pages, in mail and beside passkeys                               |
+| `OIDC_ADMIN`                    | `admin`                    | the username of the first admin                                              |
+| `OIDC_DATA_DIR`                 | `/data`                    | where its files are kept                                                     |
+| `OIDC_DATABASE_URL`             | `sqlite:<data>/product.db` | `sqlite:<file>` or `postgres://...`                                          |
+| `OIDC_WRAPPING_KEY_FILE`        | `/config/wrapping-key`     | the key that wraps signing keys, TOTP secrets and SCIM tokens at rest        |
+| `PORT`                          | `8080`                     | where it listens                                                             |
+| `OIDC_TRUST_PROXY`              | `false`                    | take people's addresses from the proxy's `x-forwarded-for`                   |
+| `OIDC_ALLOWED_NETWORKS`         | none                       | private networks it may call apps on, such as `192.168.0.0/16,172.16.0.0/12` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`   | off                        | where to send telemetry                                                      |
+| `OIDC_PASSWORDS`                | `false`                    | let people set a password, with or without a one-time code                   |
+| `OIDC_EMAIL_SIGN_IN`            | `false`                    | let people ask for a sign-in link by mail                                    |
+| `OIDC_OPEN_SIGN_UP`             | `false`                    | let anyone sign up; links made by an admin work either way                   |
+| `OIDC_SIGN_IN_NOTICES`          | `false`                    | mail people about a sign-in from a new address or browser                    |
+| `OIDC_SIGN_OUT_DISABLED`        | `true`                     | disabling someone signs them out of everything                               |
+| `OIDC_SIGN_OUT_NEW_CREDENTIALS` | `true`                     | a changed password, code app or removed passkey ends every other sign-in     |
+| `OIDC_SIGN_OUT_LOST_ACCESS`     | `true`                     | losing access to an app ends what it was given                               |
+| `OIDC_MCP`                      | `false`                    | serve the actions as MCP tools at `/api/mcp`, for API keys only              |
 
 The server calls an app to sign someone out, to fetch its keys and to give it people. It calls public addresses over
 HTTPS only: whatever an app's name resolves to is checked, the connection is made to the address that was checked, and

@@ -2,6 +2,7 @@ import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import type { Grant } from "@effect-oidc/provider/grant/Grant"
 import { Grants } from "@effect-oidc/provider/grant/Grants"
 import type { GrantId, SessionId } from "@effect-oidc/provider/identifier/Ids"
+import type { Frames } from "@effect-oidc/provider/logout/Logout"
 import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import type { CredentialId } from "@effect-oidc/webauthn/Ids"
 import { Passkeys, type Passkey } from "@effect-oidc/passkeys/Passkeys"
@@ -41,10 +42,10 @@ export class SelfService extends Context.Service<
     readonly rename: (me: User, names: Names) => Done<User>
     readonly passkeys: (me: User) => Done<ReadonlyArray<Passkey>>
     readonly renamePasskey: (me: User, id: CredentialId, name: string) => Done<void>
-    readonly removePasskey: (me: User, id: CredentialId, seen: Seen) => Done<void>
+    readonly removePasskey: (me: Person, id: CredentialId, seen: Seen) => Done<void>
     readonly sessions: (me: Person) => Done<ReadonlyArray<typeof SessionView.Type>>
     readonly endSession: (me: User, id: SessionId) => Done<void>
-    readonly signOutEverywhere: (me: User, seen: Seen) => Done<void>
+    readonly signOutEverywhere: (me: User, seen: Seen) => Done<Frames>
     readonly apps: (me: User) => Done<ReadonlyArray<typeof AppView.Type>>
     readonly revokeApp: (me: User, grant: GrantId) => Done<void>
     readonly keys: (me: User) => Done<ReadonlyArray<typeof ApiKeyView.Type>>
@@ -66,7 +67,7 @@ export class SelfService extends Context.Service<
       const users = yield* Users
 
       const removePasskey = Effect.fn("SelfService.removePasskey")(function* (
-        me: User,
+        { session, user: me }: Person,
         id: CredentialId,
         seen: Seen,
       ) {
@@ -76,6 +77,7 @@ export class SelfService extends Context.Service<
           return yield* new Refused({ reason: "add another passkey before removing the last one" })
 
         yield* keys.remove(me.id, id)
+        yield* signOuts.changedCredentials(me.id, session)
         yield* auditLog.append({ _tag: "PasskeyRemoved", name: removed?.name ?? id }, me.id, seen)
       }, answering)
 
@@ -94,15 +96,17 @@ export class SelfService extends Context.Service<
         const all = yield* open.ofAccount(me.id)
         const named = all.filter((session) => session.id === id)
 
-        yield* Effect.forEach(named, open.end, { discard: true })
+        yield* Effect.forEach(named, signOuts.session, { discard: true })
       }, answering)
 
       const signOutEverywhere = Effect.fn("SelfService.signOutEverywhere")(function* (
         me: User,
         seen: Seen,
       ) {
-        yield* signOuts.everywhere(me.id)
+        const frames = yield* signOuts.everywhere(me.id)
         yield* auditLog.append({ _tag: "SignedOutEverywhere" }, me.id, seen)
+
+        return frames
       }, answering)
 
       const appOf = Effect.fnUntraced(function* (grant: Grant) {

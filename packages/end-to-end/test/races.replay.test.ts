@@ -1,3 +1,4 @@
+import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
 import { GrantRefused, Grants, type GrantsUnavailable } from "@effect-oidc/provider/grant/Grants"
 import { ClientId } from "@effect-oidc/provider/identifier/Ids"
 import { ProviderConfig } from "@effect-oidc/provider/configuration/ProviderConfig"
@@ -67,6 +68,7 @@ const grantsOver = (records: Records["Service"]) =>
     Grants.layer.pipe(
       Layer.provide(Layer.succeed(Records, records)),
       Layer.provide(ProviderConfig.layer({ issuer })),
+      Layer.provide(AccountProvider.layerStatic([account])),
       Layer.provide(Secrets.layer),
       Layer.provide(BunCrypto.layer),
     ),
@@ -177,7 +179,7 @@ describe.each(Object.entries(stores))("%s", (name, store) => {
 })
 
 describe("the race model", () => {
-  it.effect("is the one these interleavings were exported from; otherwise run check.sh", () =>
+  it.effect("is the one these interleavings were exported from; otherwise run specs/check.sh", () =>
     Effect.gen(function* () {
       const [model, checked] = yield* Effect.promise(() =>
         Promise.all([textOf("Races.lean"), textOf("checked-sources.json")]),

@@ -2,6 +2,7 @@ import { BunCrypto } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Duration, Effect, Layer, Option } from "effect"
 import { TestClock } from "effect/testing"
+import { Endings } from "../account/Endings.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { AccountId, SessionToken } from "../identifier/Ids.ts"
 import { Records } from "../storage/Records.ts"
@@ -10,7 +11,7 @@ import * as Failing from "../testing/Failing.ts"
 import { ada, issuer } from "../testing/Samples.ts"
 import { Sessions } from "./Sessions.ts"
 
-const Live = Sessions.layer.pipe(
+const Live = Layer.mergeAll(Sessions.layer, Endings.layer).pipe(
   Layer.provide(ProviderConfig.layer({ issuer, lifetimes: { session: Duration.hours(1) } })),
   Layer.provide(Secrets.layer),
   Layer.provideMerge(Failing.records),
@@ -77,6 +78,71 @@ layer(Live)("a session", (it) => {
     }),
   )
 
+  it.effect("is over when everything ended after its sign-in began, or it was ended itself", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Sessions
+      const endings = yield* Endings
+      const bob = AccountId.make("fred")
+      const at = yield* DateTime.now
+      const { times: asOf } = yield* endings.of(bob)
+      const early = yield* started(bob)
+      yield* endings.endAccount(bob)
+      const overlapping = yield* sessions.start({ account: bob, at, asOf })
+      const fresh = yield* started(bob)
+      const other = yield* started(bob)
+      yield* endings.endSession({
+        account: bob,
+        session: other.session.id,
+        until: other.session.expiresAt,
+      })
+      const found = yield* Effect.forEach([early, overlapping, fresh, other], ({ token }) =>
+        Effect.map(sessions.find(token), Option.isSome),
+      )
+
+      assert.deepStrictEqual(found, [false, false, true, false])
+      assert.deepStrictEqual(yield* sessions.ofAccount(bob), [fresh.session])
+      assert.strictEqual(fresh.session.signIn.asOf, 1)
+    }),
+  )
+
+  it.effect("from before endings were counted goes on until the first", () =>
+    Effect.gen(function* () {
+      const records = yield* Records
+      const sessions = yield* Sessions
+      const endings = yield* Endings
+      const old = AccountId.make("old")
+      const { session, token } = yield* started(old)
+      const address = { table: "sessions", key: session.token }
+      const { value, version } = Option.getOrThrow(yield* records.find(address))
+      const without = JSON.parse(JSON.stringify(value).replace(/,"asOf":0/, ""))
+      yield* records.replace(address, version, without)
+      const before = yield* sessions.find(token)
+      yield* endings.endAccount(old)
+
+      assert.notInclude(JSON.stringify(without), "asOf")
+      assert.isTrue(Option.isSome(before))
+      assert.deepStrictEqual(yield* sessions.find(token), Option.none())
+    }),
+  )
+
+  it.effect("is renewed only if it was good until that ending", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Sessions
+      const endings = yield* Endings
+      const gail = AccountId.make("gail")
+      const kept = yield* started(gail)
+      const first = yield* endings.endAccount(gail)
+      yield* sessions.renew(kept.session, first)
+      const renewed = yield* sessions.find(kept.token)
+      yield* endings.endAccount(gail)
+      const third = yield* endings.endAccount(gail)
+      yield* sessions.renew(kept.session, third)
+
+      assert.isTrue(Option.isSome(renewed))
+      assert.deepStrictEqual(yield* sessions.find(kept.token), Option.none())
+    }),
+  )
+
   it.effect("is unavailable while its records are down", () =>
     Effect.gen(function* () {
       const sessions = yield* Sessions
@@ -86,6 +152,12 @@ layer(Live)("a session", (it) => {
         Effect.flip(Failing.during("find sessions", sessions.find(token))),
         Effect.flip(Failing.during("remove sessions", sessions.end(session))),
         Effect.flip(Failing.during("tagged sessions", sessions.ofAccount(ada.id))),
+        Effect.flip(Failing.during("find endings", started())),
+        Effect.flip(Failing.during("find endings", sessions.find(token))),
+        Effect.flip(Failing.during("find endings", sessions.ofAccount(ada.id))),
+        Effect.flip(
+          Failing.during("conflict", sessions.renew(session, { times: 1, sessions: {} })),
+        ),
       ])
 
       errors.map(({ _tag }) => assert.strictEqual(_tag, "SessionsUnavailable"))

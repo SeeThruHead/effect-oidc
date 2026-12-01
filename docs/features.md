@@ -51,6 +51,7 @@ discovery document, no rule. Some are also off for each client until its metadat
 | An app asks to sign the person out | `logout/EndSessionEndpoint` on `logout/Logout` | `post_logout_redirect_uris` |
 | Apps are told, server to server    | `back-channel-logout/BackChannelLogout`        | `backchannel_logout_uri`    |
 | Apps are told, in the browser      | `front-channel-logout/FrontChannelLogout`      | `frontchannel_logout_uri`   |
+| You end everything of an account   | `logout/Logout`, `endAccount` and `endApp`     |                             |
 | Apps can watch the session         | `session-management/SessionManagement`         |                             |
 
 ## Serving and storing

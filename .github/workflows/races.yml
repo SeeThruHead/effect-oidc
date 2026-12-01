@@ -34,5 +34,5 @@ jobs:
           echo "LEAN=$RUNNER_TEMP/$name/bin/lean" >> "$GITHUB_ENV"
       - name: Every theorem holds, and the races replayed are the ones it exports
         run: |
-          sh specs/races/check.sh
+          sh specs/check.sh
           git diff --exit-code specs

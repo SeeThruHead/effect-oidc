@@ -16,7 +16,7 @@ export class LogoutTokens extends Context.Service<
     readonly sign: (options: {
       readonly client: Client
       readonly account: AccountId
-      readonly session: SessionId
+      readonly session?: SessionId
     }) => Effect.Effect<string, SigningFailed>
   }
 >()("@effect-oidc/provider/back-channel-logout/LogoutTokens") {
@@ -31,7 +31,7 @@ export class LogoutTokens extends Context.Service<
       const sign = Effect.fn("LogoutTokens.sign")(function* (options: {
         readonly client: Client
         readonly account: AccountId
-        readonly session: SessionId
+        readonly session?: SessionId
       }) {
         const { account, client, session } = options
         const now = yield* DateTime.now
@@ -44,7 +44,7 @@ export class LogoutTokens extends Context.Service<
             iss: issuer,
             aud: client.id,
             sub: yield* subjects.of(client, account),
-            sid: session,
+            ...(session === undefined ? {} : { sid: session }),
             iat: issuedAt,
             exp: issuedAt + LIFETIME_SECONDS,
             jti: yield* secrets.mintId((text) => text),

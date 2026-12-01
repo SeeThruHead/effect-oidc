@@ -1,3 +1,4 @@
+import { Endings } from "@effect-oidc/provider/account/Endings"
 import { Passkeys, SignInAnswer } from "@effect-oidc/passkeys/Passkeys"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { AuditLog, type Seen } from "../audit/AuditLog.ts"
@@ -16,13 +17,15 @@ export class PasskeySignInFailed extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("PasskeySignInFailed", { cause: Schema.Defect() }) {}
 
+export type Holder = { readonly user: User; readonly asOf: number }
+
 export class PasskeySignIn extends Context.Service<
   PasskeySignIn,
   {
     readonly holderOf: (
       answer: string,
       seen: Seen,
-    ) => Effect.Effect<Option.Option<User>, PasskeySignInFailed>
+    ) => Effect.Effect<Option.Option<Holder>, PasskeySignInFailed>
     readonly recordFor: (user: User, seen: Seen) => Effect.Effect<void, PasskeySignInFailed>
   }
 >()("@effect-oidc/product/PasskeySignIn") {
@@ -30,6 +33,7 @@ export class PasskeySignIn extends Context.Service<
     PasskeySignIn,
     Effect.gen(function* () {
       const audit = yield* AuditLog
+      const endings = yield* Endings
       const passkeys = yield* Passkeys
       const signInLog = yield* SignInLog
       const users = yield* Users
@@ -38,9 +42,13 @@ export class PasskeySignIn extends Context.Service<
         function* (text: string) {
           const answer = yield* decodeAnswer(text)
           const passkey = yield* passkeys.signIn(answer)
+          const { times: asOf } = yield* endings.of(passkey.account)
+          const own = yield* passkeys.ofAccount(passkey.account)
           const user = yield* users.find(passkey.account)
+          const isStillTheirs = own.some(({ id }) => id === passkey.id)
+          const enabled = Option.filter(user, ({ disabled }) => !disabled && isStillTheirs)
 
-          return Option.filter(user, ({ disabled }) => !disabled)
+          return Option.map(enabled, (found): Holder => ({ user: found, asOf }))
         },
         Effect.catchTag(["CeremonyRefused", "SchemaError"], () => Effect.succeedNone),
       )

@@ -159,7 +159,7 @@ export const layer = Layer.effectDiscard(
       const fields = yield* posted
       const adding = newcomerFrom(fields).pipe(
         Effect.flatMap(add),
-        Effect.flatMap(({ id }) => startOwnSession(id, USED_SIGN_UP)),
+        Effect.flatMap(({ id }) => startOwnSession({ account: id, amr: USED_SIGN_UP })),
       )
 
       return yield* Effect.catchTag(adding, "Refused", ({ reason }) =>

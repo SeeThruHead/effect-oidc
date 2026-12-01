@@ -59,9 +59,9 @@ export const layer = Layer.effectDiscard(
       const fields = yield* posted
       const from = yield* seen
       const holder = yield* signIns.holderOf(valueOf(fields, "answer"), from)
-      yield* Effect.transposeOption(Option.map(holder, (user) => signIns.recordFor(user, from)))
+      yield* Effect.transposeOption(Option.map(holder, ({ user }) => signIns.recordFor(user, from)))
 
-      return Option.map(holder, (user) => ({ user, amr: USED_PASSKEY }))
+      return Option.map(holder, (held) => ({ ...held, amr: USED_PASSKEY }))
     })
 
     const tried = Effect.fnUntraced(function* (attempt: Attempt, from: Seen) {
@@ -101,8 +101,8 @@ export const layer = Layer.effectDiscard(
       if (Option.isNone(proven))
         return Problems.html(pages.signIn(refusedView(visit, shown, problem)), 401, pages.policy)
 
-      const { amr, user } = proven.value
-      const answer = yield* interactions.signIn(visit, { account: user.id, amr })
+      const { amr, asOf, user } = proven.value
+      const answer = yield* interactions.signIn(visit, { account: user.id, amr, asOf })
 
       return respond(answer, options)
     })
@@ -119,9 +119,9 @@ export const layer = Layer.effectDiscard(
       const proven = yield* proof
       if (Option.isNone(proven)) return showOwn(problem, 401)
 
-      const { amr, user } = proven.value
+      const { amr, asOf, user } = proven.value
 
-      return yield* startOwnSession(user.id, amr)
+      return yield* startOwnSession({ account: user.id, amr, asOf })
     })
 
     const sendLinkTo = Effect.fnUntraced(function* (address: string) {

@@ -53,7 +53,7 @@ export class Visitors extends Context.Service<
     ) => Effect.Effect<SignedIn, SignedOut | SessionsUnavailable | UsersUnavailable>
     readonly recentlySignedIn: (
       request: HttpServerRequest.HttpServerRequest,
-    ) => Effect.Effect<User, Refused | SignedOut | SessionsUnavailable | UsersUnavailable>
+    ) => Effect.Effect<SignedIn, Refused | SignedOut | SessionsUnavailable | UsersUnavailable>
   }
 >()("@effect-oidc/product/Visitors") {
   static readonly layer = Layer.effect(
@@ -104,7 +104,7 @@ export class Visitors extends Context.Service<
         if (DateTime.isLessThan(session.signIn.at, oldest))
           return yield* new Refused({ reason: "sign in again first, at /sign-in" })
 
-        return user
+        return { session, user }
       })
 
       const checkOrigin = Effect.fn("Visitors.checkOrigin")(function* (headers: Headers.Headers) {

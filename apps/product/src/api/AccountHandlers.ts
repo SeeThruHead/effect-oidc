@@ -38,7 +38,7 @@ export const layer = AccountRpcs.toLayer(
       "me.renamePasskey": ({ id, name }) =>
         Effect.flatMap(me, (user) => self.renamePasskey(user, id, name)),
       "me.removePasskey": ({ id }) =>
-        Effect.flatMap(me, (user) => self.removePasskey(user, id, fromInside)),
+        Effect.flatMap(CurrentPerson, (person) => self.removePasskey(person, id, fromInside)),
       "me.sessions": () => Effect.flatMap(CurrentPerson, self.sessions),
       "me.endSession": ({ id }) => Effect.flatMap(me, (user) => self.endSession(user, id)),
       "me.apps": () => Effect.flatMap(me, self.apps),

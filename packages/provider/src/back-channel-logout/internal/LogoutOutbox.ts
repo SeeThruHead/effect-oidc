@@ -13,7 +13,7 @@ const Delivery = Schema.Struct({
   client: ClientId,
   uri: WebUrl,
   account: AccountId,
-  session: SessionId,
+  session: Schema.optionalKey(SessionId),
 })
 export type Delivery = typeof Delivery.Type
 

@@ -1,5 +1,7 @@
 import { Context, DateTime, Effect, Layer, Option, Schema, type Duration } from "effect"
-import { Grant, factsOf, withFacts, type CodeBinding, type SignIn } from "./Grant.ts"
+import { AccountProvider } from "../account/AccountProvider.ts"
+import { Endings } from "../account/Endings.ts"
+import { Grant, factsOf, standOf, withFacts, type CodeBinding, type SignIn } from "./Grant.ts"
 import {
   AccessToken,
   AuthorizationCode,
@@ -167,6 +169,8 @@ export class Grants extends Context.Service<
     Grants,
     Effect.gen(function* () {
       const { lifetimes } = yield* ProviderConfig
+      const accounts = yield* AccountProvider
+      const endings = yield* Endings
       const secrets = yield* Secrets
       const grants = yield* Table.make("grants", Grant)
       const codes = yield* Table.makeSecret("codes", CodeEntry)
@@ -196,6 +200,19 @@ export class Grants extends Context.Service<
             onSome: Effect.succeed,
           }),
         )
+
+      const stands = Effect.fnUntraced(function* (grant: Grant) {
+        if (grant.signIn === undefined) return grant
+
+        const { signIn } = grant
+        const ending = yield* unavailable(endings.of(signIn.account))
+        const account = yield* unavailable(accounts.find(signIn.account))
+        const known = { ...ending, hasAccount: Option.isSome(account) }
+        const { outcome } = Rule.decide(Lifecycle.stand, standOf(grant, signIn, known))
+        yield* refusedUnless<typeof outcome>("Stands")(outcome)
+
+        return grant
+      })
 
       const open = Effect.fn("Grants.open")(function* (wanted: NewGrant) {
         const issuedAt = yield* DateTime.now
@@ -254,7 +271,7 @@ export class Grants extends Context.Service<
 
         yield* refusedUnless<typeof outcome>("Redeemed")(outcome)
 
-        return grant
+        return yield* stands(grant)
       })
 
       const issueRefreshToken = Effect.fn("Grants.issueRefreshToken")(function* (
@@ -310,7 +327,7 @@ export class Grants extends Context.Service<
 
         yield* refusedUnless<typeof outcome>("Rotated")(outcome)
 
-        return grant
+        return yield* stands(grant)
       })
 
       const issueAccessToken = Effect.fn("Grants.issueAccessToken")(function* (
@@ -357,6 +374,7 @@ export class Grants extends Context.Service<
         })
 
         yield* refusedUnless<typeof outcome>("Usable")(outcome)
+        yield* stands(grant)
 
         return { grant, access: entry, holder: entry.holder ?? grant.client }
       })
@@ -374,6 +392,7 @@ export class Grants extends Context.Service<
         })
 
         yield* refusedUnless<typeof outcome>("Usable")(outcome)
+        yield* stands(grant)
 
         return { grant, issuedAt: entry.issuedAt, expiresAt: entry.expiresAt }
       })
@@ -389,7 +408,7 @@ export class Grants extends Context.Service<
 
         yield* refusedUnless<typeof outcome>("Usable")(outcome)
 
-        return grant
+        return yield* stands(grant)
       })
 
       const forgetAccessToken = Effect.fn("Grants.forgetAccessToken")(function* (
@@ -432,5 +451,5 @@ export class Grants extends Context.Service<
         ofAccount,
       })
     }),
-  )
+  ).pipe(Layer.provide(Endings.layer))
 }

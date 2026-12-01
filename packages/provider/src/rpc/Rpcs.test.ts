@@ -9,6 +9,7 @@ import { Grants, GrantsUnavailable } from "../grant/Grants.ts"
 import { ClientId, GrantId, SecretHash, SessionId } from "../identifier/Ids.ts"
 import { KeysUnavailable, RotatingKeys } from "../rotating-keys/RotatingKeys.ts"
 import { Sessions, SessionsUnavailable, type Session } from "../session/Sessions.ts"
+import { Logout } from "../logout/Logout.ts"
 import { RecordsError } from "../storage/Records.ts"
 import { ada, aSession, callWith, grantWith } from "../testing/Samples.ts"
 import * as ClientRpcs from "./ClientRpcs.ts"
@@ -100,7 +101,10 @@ const Behind = Layer.unwrap(
       Layer.mock(Sessions, {
         ofAccount: () =>
           unless(noSessions, Effect.succeed([sessionOf(aSession), sessionOf(other)])),
-        end: ({ id }) => note(`ended ${id}`),
+      }),
+      Layer.mock(Logout, {
+        end: ({ id }) => unless(noSessions, Effect.as(note(`ended ${id}`), [])),
+        endAccount: (id) => unless(noSessions, Effect.as(note(`ended all of ${id}`), [])),
       }),
       Layer.mock(Grants, {
         ofAccount: () => unless(noGrants, Effect.succeed([grantWith(), ended])),
@@ -214,12 +218,7 @@ layer(Live)("sessions and grants over RPC", (it) => {
       const client = yield* RpcTest.makeClient(SessionRpcs.SessionRpcs)
       yield* client["account.signOutEverywhere"](account)
 
-      assert.deepStrictEqual(yield* done, [
-        `ended ${aSession}`,
-        `ended ${other}`,
-        `revoked ${grantWith().id}`,
-        `revoked ${ended.id}`,
-      ])
+      assert.deepStrictEqual(yield* done, [`ended all of ${account.account}`])
     }),
   )
 

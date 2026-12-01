@@ -84,7 +84,10 @@ export const layer = Layer.effectDiscard(
 
     const me = Effect.map(signedIn, ({ user }) => user)
 
-    const recentMe = Effect.flatMap(HttpServerRequest.HttpServerRequest, visitors.recentlySignedIn)
+    const recentMe = Effect.flatMap(
+      HttpServerRequest.HttpServerRequest,
+      visitors.recentlySignedIn,
+    ).pipe(Effect.map(({ user }) => user))
 
     const seen = Effect.map(HttpServerRequest.HttpServerRequest, visitors.seen)
 
@@ -101,7 +104,7 @@ export const layer = Layer.effectDiscard(
 
     const useLink = Effect.gen(function* () {
       const { token } = yield* linkPath
-      const { account, purpose } = yield* links.use(token)
+      const { account, asOf, purpose } = yield* links.use(token)
       const user = yield* users.find(account)
       const enabled = Option.filter(user, ({ disabled }) => !disabled)
       if (Option.isNone(enabled)) return yield* new SignedOut()
@@ -109,7 +112,7 @@ export const layer = Layer.effectDiscard(
       const from = yield* seen
       yield* signInLog.record({ _tag: "LinkUsed", purpose }, account, from)
 
-      return yield* startOwnSession(account, USED_LINK)
+      return yield* startOwnSession({ account, amr: USED_LINK, asOf })
     })
 
     const account = Effect.fnUntraced(function* (problem: string | undefined, status: number) {
@@ -175,10 +178,10 @@ export const layer = Layer.effectDiscard(
     })
 
     const removePasskey = Effect.gen(function* () {
-      const user = yield* me
+      const { session, user } = yield* signedIn
       const { id } = yield* passkeyPath
       const from = yield* seen
-      yield* self.removePasskey(user, id, from)
+      yield* self.removePasskey({ user, session: Option.some(session.id) }, id, from)
 
       return back
     })
@@ -247,12 +250,9 @@ export const layer = Layer.effectDiscard(
     const signOutEverywhere = Effect.gen(function* () {
       const user = yield* me
       const from = yield* seen
-      yield* self.signOutEverywhere(user, from)
+      const frames = yield* self.signOutEverywhere(user, from)
 
-      return respond(
-        { reply: { _tag: "LoggedOut", frames: [] }, session: { _tag: "End" } },
-        options,
-      )
+      return respond({ reply: { _tag: "LoggedOut", frames }, session: { _tag: "End" } }, options)
     })
 
     yield* router.add("GET", "/link/:token", route(showLink))

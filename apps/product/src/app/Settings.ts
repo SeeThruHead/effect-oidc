@@ -8,6 +8,7 @@ import { readBranding, type Branding } from "./BrandingSettings.ts"
 import { readDirectorySettings, type DirectorySettings } from "./DirectorySettings.ts"
 import { readLocationSettings, type LocationSettings } from "./LocationSettings.ts"
 import { readMailSettings, type MailSettings } from "./MailSettings.ts"
+import { readSignOutSettings, type SignOutSettings } from "./SignOutSettings.ts"
 import { SettingsInvalid } from "./SettingsInvalid.ts"
 
 const DEFAULT_PORT = 8080
@@ -35,6 +36,7 @@ export class Settings extends Context.Service<
     readonly mcp: boolean
     readonly openSignUp: boolean
     readonly signInNotices: boolean
+    readonly signOut: SignOutSettings
     readonly locations: Option.Option<LocationSettings>
   }
 >()("@effect-oidc/product/Settings") {
@@ -64,6 +66,7 @@ export class Settings extends Context.Service<
         mail: yield* readMailSettings(appName),
         directory: yield* readDirectorySettings,
         locations: yield* readLocationSettings,
+        signOut: yield* readSignOutSettings,
         emailSignIn: yield* Config.Boolean("OIDC_EMAIL_SIGN_IN").pipe(Config.withDefault(false)),
         passwords: yield* Config.Boolean("OIDC_PASSWORDS").pipe(Config.withDefault(false)),
         mcp: yield* Config.Boolean("OIDC_MCP").pipe(Config.withDefault(false)),

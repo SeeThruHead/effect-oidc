@@ -1,7 +1,8 @@
-import { Schema } from "effect"
+import { Record, Schema } from "effect"
 import { ClaimsRequest } from "../account/Claims.ts"
 import { AccountId, ClientId, CodeChallenge, GrantId, Scope, SessionId } from "../identifier/Ids.ts"
-import type { GrantFacts } from "./Lifecycle.ts"
+import type { Ending } from "../account/Endings.ts"
+import type { GrantFacts, StandFacts } from "./Lifecycle.ts"
 import { Extensions } from "../authorization/RequestExtensions.ts"
 import { RedirectUri } from "../identifier/Uris.ts"
 
@@ -10,6 +11,7 @@ export const SignIn = Schema.Struct({
   at: Schema.DateTimeUtc,
   acr: Schema.optionalKey(Schema.String),
   amr: Schema.optionalKey(Schema.Array(Schema.String)),
+  asOf: Schema.optionalKey(Schema.Int),
 })
 export type SignIn = typeof SignIn.Type
 
@@ -41,6 +43,23 @@ export const factsOf = (grant: Grant): GrantFacts => ({
   redeemed: grant.code === "Redeemed",
   generation: grant.generation,
   grantClient: grant.client,
+})
+
+export const keepsWorking = ({ scopes }: Grant): boolean =>
+  scopes.some((scope) => scope === "offline_access")
+
+export const beganAsOf = ({ asOf = 0 }: SignIn): number => asOf
+
+export const standOf = (
+  grant: Grant,
+  signIn: SignIn,
+  { hasAccount, sessions, times }: Ending & { readonly hasAccount: boolean },
+): StandFacts => ({
+  hasAccount,
+  asOf: beganAsOf(signIn),
+  ended: times,
+  sessionEnded: grant.session !== undefined && Record.has(sessions, grant.session),
+  keepsWorking: keepsWorking(grant),
 })
 
 export const withFacts = (grant: Grant, facts: GrantFacts): Grant => ({

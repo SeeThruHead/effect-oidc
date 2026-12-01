@@ -1,4 +1,5 @@
 import { Layer } from "effect"
+import { Endings } from "./account/Endings.ts"
 import { Scopes } from "./account/Scopes.ts"
 import { UserInfoEndpoint } from "./account/UserInfoEndpoint.ts"
 import { Authorization } from "./authorization/Authorization.ts"
@@ -20,7 +21,7 @@ import { TokenEndpoint } from "./token/TokenEndpoint.ts"
 import { TokenIssuer } from "./token/TokenIssuer.ts"
 import { TokenSigner } from "./token/TokenSigner.ts"
 
-const state = Layer.mergeAll(Grants.layer, Sessions.layer, Consents.layer)
+const state = Layer.mergeAll(Grants.layer, Sessions.layer, Consents.layer, Endings.layer)
 
 const rules = Layer.mergeAll(
   ClientAuthentication.layer,

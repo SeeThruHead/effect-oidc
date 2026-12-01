@@ -1,8 +1,8 @@
 import { assert, layer } from "@effect/vitest"
-import { DateTime, Effect, Layer } from "effect"
+import { Effect, Layer } from "effect"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import * as Features from "../feature/Features.ts"
-import { ClientId, SecretHash } from "../identifier/Ids.ts"
+import { ClientId } from "../identifier/Ids.ts"
 import { Logout, LogoutSteps } from "../logout/Logout.ts"
 import * as Installed from "../testing/Installed.ts"
 import { ada, aSession, clientWith, issuer } from "../testing/Samples.ts"
@@ -13,13 +13,6 @@ const Live = FrontChannelLogout.layer.pipe(
   Layer.provideMerge(Features.Features.layer),
 )
 
-const session = {
-  id: aSession,
-  token: SecretHash.make("t".repeat(43)),
-  signIn: { account: ada.id, at: DateTime.makeUnsafe(0) },
-  expiresAt: DateTime.makeUnsafe(1),
-}
-
 const told = (id: string, frontchannel_logout_uri: string | number) =>
   clientWith({ id: ClientId.make(id), metadata: { frontchannel_logout_uri } })
 
@@ -28,13 +21,14 @@ layer(Live)("apps told in the browser", (it) => {
     Effect.gen(function* () {
       const step = yield* Installed.entry(LogoutSteps, "frontchannel")
       const frames = yield* step({
-        session,
-        clients: [
+        account: ada.id,
+        scope: "Session",
+        left: [
           told("a", "https://a.example/out"),
           clientWith(),
           told("odd", 1),
           told("b", "https://b.example/out?kept=1"),
-        ],
+        ].map((client) => ({ client, sessions: [aSession] })),
       })
       const about = new URLSearchParams({ iss: issuer, sid: aSession }).toString()
 

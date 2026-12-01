@@ -1,3 +1,4 @@
+import { Endings } from "@effect-oidc/provider/account/Endings"
 import { AccountId, SecretHash } from "@effect-oidc/provider/identifier/Ids"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import * as Table from "@effect-oidc/provider/storage/Table"
@@ -46,7 +47,11 @@ export type Status = { readonly isSet: boolean; readonly recoveryLeft: Option.Op
 
 export type Enrolment = { readonly secret: Redacted.Redacted; readonly uri: Redacted.Redacted }
 
-export type Verified = { readonly user: User; readonly amr: ReadonlyArray<string> }
+export type Verified = {
+  readonly user: User
+  readonly amr: ReadonlyArray<string>
+  readonly asOf: number
+}
 
 export type Attempt = {
   readonly username: string
@@ -60,6 +65,8 @@ export class PasswordsUnavailable extends Schema.TaggedError<
 >()("PasswordsUnavailable", { cause: Schema.Defect() }) {}
 
 const unavailable = Effect.mapError((cause: unknown) => new PasswordsUnavailable({ cause }))
+
+const nobody = { id: AccountId.make("nobody") }
 
 const decodeUsername = Schema.decodeOption(Username)
 
@@ -123,6 +130,7 @@ export class Passwords extends Context.Service<
     Passwords,
     Effect.gen(function* () {
       const { appName, passwords: isOn } = yield* Settings
+      const endings = yield* Endings
       const limiter = yield* RateLimiter.RateLimiter
       const mac = yield* Effect.context<Mac.Mac>()
       const passwords = yield* Password.Password
@@ -224,11 +232,17 @@ export class Passwords extends Context.Service<
 
       const holder = Effect.fnUntraced(function* (text: string) {
         const username = decodeUsername(text.trim().toLowerCase())
-        const found = yield* Effect.transposeOption(Option.map(username, users.named))
-        const user = Option.filter(Option.flatten(found), ({ disabled }) => !disabled)
-        const stored = yield* Effect.transposeOption(Option.map(user, ({ id }) => table.find(id)))
+        const named = yield* Effect.transposeOption(Option.map(username, users.named))
+        const { id } = Option.getOrElse(Option.flatten(named), () => nobody)
+        const { times: asOf } = yield* endings.of(id)
+        const user = yield* users.find(id)
+        const stored = yield* table.find(id)
 
-        return Option.all({ user, stored: Option.flatten(stored) })
+        return Option.all({
+          user: Option.filter(user, ({ disabled }) => !disabled),
+          stored,
+          asOf: Option.some(asOf),
+        })
       })
 
       const prove = Effect.fnUntraced(function* ({ code, password, username }: Attempt) {
@@ -240,10 +254,10 @@ export class Passwords extends Context.Service<
         const matches = yield* passwords.verify(password, hash)
         if (Option.isNone(held) || !matches) return Option.none()
 
-        const { stored, user } = held.value
+        const { asOf, stored, user } = held.value
         const amr = yield* amrFor(stored, code)
 
-        return Option.map(amr, (used): Verified => ({ user, amr: used }))
+        return Option.map(amr, (used): Verified => ({ user, amr: used, asOf }))
       })
 
       const check = Effect.fn("Passwords.check")(

@@ -1,3 +1,4 @@
+import { Endings } from "@effect-oidc/provider/account/Endings"
 import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
 import { Client } from "@effect-oidc/provider/client/Client"
 import { AccountId, ClientId } from "@effect-oidc/provider/identifier/Ids"
@@ -179,6 +180,22 @@ layer(Domain.layer)("the product's records", (test) => {
 
   describe("one-time links", () => {
     const account = AccountId.make("someone")
+
+    test.effect("do not outlive an ending of everything", () =>
+      Effect.gen(function* () {
+        const links = yield* OneTimeLinks
+        const endings = yield* Endings
+        const ended = AccountId.make("ended")
+        const before = yield* links.make(ended, "sign-in", Duration.hours(1))
+        yield* endings.endAccount(ended)
+        const after = yield* links.make(ended, "sign-in", Duration.hours(1))
+        const gone = yield* tagOf(links.use(before))
+        const used = yield* links.use(after)
+
+        assert.strictEqual(gone, "LinkGone")
+        assert.include(used, { account: ended, asOf: 1 })
+      }),
+    )
 
     test.effect("work once and within their time", () =>
       Effect.gen(function* () {

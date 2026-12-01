@@ -1,6 +1,9 @@
-import type { AccountId } from "@effect-oidc/core/Ids"
-import { signingKey, type Timed } from "@effect-oidc/keys-rotating/KeySchedule"
-import { RotatingKeys, type KeysUnavailable } from "@effect-oidc/keys-rotating/RotatingKeys"
+import type { AccountId } from "@effect-oidc/provider/identifier/Ids"
+import { signingKey, type Timed } from "@effect-oidc/provider/rotating-keys/KeySchedule"
+import {
+  RotatingKeys,
+  type KeysUnavailable,
+} from "@effect-oidc/provider/rotating-keys/RotatingKeys"
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Jwk } from "effect/jose"
 import { Refused } from "../api/Contract.ts"

@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./*": "./src/*.ts"
+    "./Connection": "./src/Connection.ts",
+    "./Directory": "./src/Directory.ts",
+    "./Filter": "./src/Filter.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs -p tsconfig.json",

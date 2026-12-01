@@ -1,4 +1,4 @@
-import { escape } from "@effect-oidc/http/Html"
+import { escape } from "@effect-oidc/provider/http/Html"
 import type { Fields } from "../admin/Forms.ts"
 import * as Layout from "../pages/Layout.ts"
 import type { Api } from "./Apis.ts"

@@ -1,4 +1,4 @@
-import { Sessions } from "@effect-oidc/core/Sessions"
+import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import { BunServices } from "@effect/platform-bun"
 import { ConfigProvider, DateTime, Effect, FileSystem, Layer } from "effect"
 import { Headers } from "effect/http"

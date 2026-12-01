@@ -1,5 +1,5 @@
-import { escape } from "@effect-oidc/http/Html"
-import type { AccountId } from "@effect-oidc/core/Ids"
+import { escape } from "@effect-oidc/provider/http/Html"
+import type { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import { DateTime, type Schema } from "effect"
 import type { Api } from "../apis/Apis.ts"
 import type { AuditEntry, AuditEvent } from "../audit/AuditLog.ts"

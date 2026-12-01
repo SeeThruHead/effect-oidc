@@ -1,5 +1,5 @@
-import { redeem, revoke, rotate, use, useRefresh } from "@effect-oidc/core/Lifecycle"
-import { all, any, decide, not, on, type Decision } from "@effect-oidc/core/Rule"
+import { redeem, revoke, rotate, use, useRefresh } from "@effect-oidc/provider/grant/Lifecycle"
+import { all, any, decide, not, on, type Decision } from "@effect-oidc/provider/rule/Rule"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { atLeast, both, implies, instantiate, negate, same, type Instance } from "../src/Smt.ts"

@@ -1,4 +1,4 @@
-import * as OidcApi from "@effect-oidc/http-api/OidcApi"
+import * as OidcApi from "@effect-oidc/provider/http-api/OidcApi"
 import { Layer } from "effect"
 import { HttpServer } from "effect/http"
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api"

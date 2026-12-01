@@ -1,5 +1,5 @@
-import type { Decision } from "@effect-oidc/core/Rule"
-import { approve, deny, poll } from "@effect-oidc/grant-device/DeviceLifecycle"
+import type { Decision } from "@effect-oidc/provider/rule/Rule"
+import { approve, deny, poll } from "@effect-oidc/provider/polling/DeviceLifecycle"
 import { assert, layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { atLeast, both, implies, instantiate, negate, same, type Instance } from "../src/Smt.ts"

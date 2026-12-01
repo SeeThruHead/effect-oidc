@@ -1,5 +1,5 @@
-import { Scope } from "@effect-oidc/core/Ids"
-import { ResourceId } from "@effect-oidc/resource-indicators/Resources"
+import { Scope } from "@effect-oidc/provider/identifier/Ids"
+import { ResourceId } from "@effect-oidc/provider/resource-indicators/Resources"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import * as Forms from "../src/admin/Forms.ts"

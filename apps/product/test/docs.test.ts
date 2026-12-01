@@ -8,6 +8,8 @@ const ROW = /^\| `((?:OIDC|OTEL)_[A-Z_]+|PORT)`/gm
 
 const MODULE = /`([a-z-]+\/[A-Z]\w+)`/g
 
+const unlisted = ["end-to-end", "lint", "proofs", "provider"]
+
 const root = new URL("../../../", import.meta.url).pathname
 
 const namesIn = (text: string, pattern: RegExp): ReadonlyArray<string> =>
@@ -31,17 +33,23 @@ layer(BunServices.layer)("the product's documentation", (it) => {
     }),
   )
 
-  it.effect("names only layers there are, and every package", () =>
+  it.effect("names only layers there are, every package and every folder of the provider", () =>
     Effect.gen(function* () {
       const files = yield* FileSystem.FileSystem
       const page = yield* files.readFileString(`${root}docs/features.md`)
       const packages = yield* files.readDirectory(`${root}packages`)
-      const shipped = Array.difference(packages, ["core", "lint", "proofs", "tests"])
+      const provider = `${root}packages/provider/src`
+      const inside = yield* files.readDirectory(provider)
+      const folders = inside.filter((name) => !name.endsWith(".ts"))
+      const shipped = Array.difference([...packages, ...folders], unlisted)
       const modules = namesIn(page, MODULE)
       const missing = yield* Effect.filter(modules, (name) =>
         Effect.map(
-          files.exists(`${root}packages/${name.replace("/", "/src/")}.ts`),
-          (exists) => !exists,
+          Effect.all([
+            files.exists(`${provider}/${name}.ts`),
+            files.exists(`${root}packages/${name.replace("/", "/src/")}.ts`),
+          ]),
+          (found) => !found.includes(true),
         ),
       )
       const unnamed = shipped.filter((name) => !new RegExp(`\`${name}[\`/]`).test(page))

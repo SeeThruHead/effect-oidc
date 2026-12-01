@@ -14,8 +14,7 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
-    "@effect-oidc/core": "workspace:*",
-    "@effect-oidc/grant-device": "workspace:*",
+    "@effect-oidc/provider": "workspace:*",
     "effect": "4.1.7",
     "z3-solver": "5.4.1"
   },

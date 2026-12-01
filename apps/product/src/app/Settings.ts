@@ -1,5 +1,5 @@
-import { Issuer } from "@effect-oidc/core/Uris"
-import type { Networks } from "@effect-oidc/outgoing/Networks"
+import { Issuer } from "@effect-oidc/provider/identifier/Uris"
+import type { Networks } from "@effect-oidc/provider/outgoing/Networks"
 import { HeaderText } from "@effect-oidc/smtp/Mail"
 import { Origin, RpId } from "@effect-oidc/webauthn/Ids"
 import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"

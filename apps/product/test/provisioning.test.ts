@@ -1,6 +1,6 @@
-import { AccountId, ClientId } from "@effect-oidc/core/Ids"
-import { Secrets } from "@effect-oidc/core/Secrets"
-import { RedirectUri, WebUrl } from "@effect-oidc/core/Uris"
+import { AccountId, ClientId } from "@effect-oidc/provider/identifier/Ids"
+import { Secrets } from "@effect-oidc/provider/storage/Secrets"
+import { RedirectUri, WebUrl } from "@effect-oidc/provider/identifier/Uris"
 import {
   ExternalId,
   RemoteId,

@@ -43,7 +43,7 @@ that the request's certificate has that thumbprint. An API that only reads the t
 ## Calling another API
 
 An API that holds a person's token and needs one for another API trades it, with
-`grant-token-exchange/TokenExchangeGrant`. The new token is for that API alone, lasts no longer than the old one and has
+`token-exchange/TokenExchangeGrant`. The new token is for that API alone, lasts no longer than the old one and has
 no more scopes. Only clients named in `token_exchange_from` may trade.
 
-Work with nobody signed in uses `grant-client-credentials/ClientCredentialsGrant`.
+Work with nobody signed in uses `client-credentials/ClientCredentialsGrant`.

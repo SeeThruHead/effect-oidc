@@ -1,4 +1,4 @@
-import * as Table from "@effect-oidc/core/Table"
+import * as Table from "@effect-oidc/provider/storage/Table"
 import { Directory } from "@effect-oidc/ldap/Directory"
 import { Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
 import { SignOut } from "../access/SignOut.ts"

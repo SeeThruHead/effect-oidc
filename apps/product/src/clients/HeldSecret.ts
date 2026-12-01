@@ -1,5 +1,5 @@
-import type { Client } from "@effect-oidc/core/Client"
-import { SecretHash } from "@effect-oidc/core/Ids"
+import type { Client } from "@effect-oidc/provider/client/Client"
+import { SecretHash } from "@effect-oidc/provider/identifier/Ids"
 import { Effect, Option, Redacted, Schema } from "effect"
 
 export const BcryptHash = Schema.String.check(

@@ -24,21 +24,21 @@ folds over contributions. Lifecycle rules are proved with Z3, and races with a L
 
 `effect` and `@effect/*` only, checked in CI over every shipped package. Built here because Effect has no equivalent:
 
-| Module                      | Why                                                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `core/Rule`                 | guarded clauses that run in production and can be handed to a solver                                               |
-| `core/Parameters`           | OAuth parameter sets: no repeats, empty means absent                                                               |
-| `core/Uris`                 | issuers, redirect URIs and RFC 8252 matching                                                                       |
-| `core/ClientAuthentication` | Basic credentials as RFC 6749 encodes them, and the registry of methods                                            |
-| `core/Records`              | a versioned record store with compare-and-swap, the one storage contract                                           |
-| `store-sql/SqlRecords`      | that contract on any `effect/sql` client                                                                           |
-| `logout-backchannel/Outbox` | logout tokens that are delivered or given up on, never dropped                                                     |
-| `ui-default`                | the few HTML pages with forms, from `effect/http/Template`                                                         |
-| `webauthn`                  | passkey registration and sign-in: CBOR, COSE keys, attestation and assertion checks over `effect/crypto/Signature` |
-| `totp`                      | RFC 6238 codes over `effect/crypto/Mac`                                                                            |
-| `smtp`                      | an SMTP client over Effect sockets, with TLS and authentication, for invites and sign-in links                     |
-| `ldap`                      | BER and an LDAP v3 bind and search client over Effect sockets                                                      |
-| `scim`                      | SCIM 2.0 provisioning of users and groups to clients                                                               |
+| Module                        | Why                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `rule/Rule`                   | guarded clauses that run in production and can be handed to a solver                                               |
+| `endpoint/Parameters`         | OAuth parameter sets: no repeats, empty means absent                                                               |
+| `identifier/Uris`             | issuers, redirect URIs and RFC 8252 matching                                                                       |
+| `client/ClientAuthentication` | Basic credentials as RFC 6749 encodes them, and the registry of methods                                            |
+| `storage/Records`             | a versioned record store with compare-and-swap, the one storage contract                                           |
+| `sql/SqlRecords`              | that contract on any `effect/sql` client                                                                           |
+| `back-channel-logout/Outbox`  | logout tokens that are delivered or given up on, never dropped                                                     |
+| `pages`                       | the few HTML pages with forms, from `effect/http/Template`                                                         |
+| `webauthn`                    | passkey registration and sign-in: CBOR, COSE keys, attestation and assertion checks over `effect/crypto/Signature` |
+| `totp`                        | RFC 6238 codes over `effect/crypto/Mac`                                                                            |
+| `smtp`                        | an SMTP client over Effect sockets, with TLS and authentication, for invites and sign-in links                     |
+| `ldap`                        | BER and an LDAP v3 bind and search client over Effect sockets                                                      |
+| `scim`                        | SCIM 2.0 provisioning of users and groups to clients                                                               |
 
 Development only: `z3-solver` (proofs), Lean (the race model), vitest, tsgo, oxlint, oxfmt, moon, lefthook.
 
@@ -141,11 +141,11 @@ private-use schemes containing a dot, and loopback IP redirects whose port is ig
 | ------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------- |
 | `core`                                            | effect          | everything above, the authorization, token, userinfo, discovery and JWKS endpoints     |
 | `grant-authorization-code`, `grant-refresh-token` | core            | one grant each                                                                         |
-| `store-memory`, `store-sql`                       | core            | `Records`                                                                              |
+| `store-memory`, `sql`                             | core            | `Records`                                                                              |
 | `http`                                            | core            | `HttpRouter` routes, and a Request to Response handler for any server                  |
 | `http-api`                                        | core, http      | an `HttpApiGroup` and its handlers                                                     |
 | `rpc`                                             | core            | an `RpcGroup` for clients, keys, sessions and grants                                   |
-| `ui-default`                                      | core, http      | sign-in, consent, logout, device code and error pages; plain HTML and CSS, replaceable |
+| `pages`                                           | core, http      | sign-in, consent, logout, device code and error pages; plain HTML and CSS, replaceable |
 | one per extension below                           | core            |                                                                                        |
 | `proofs`                                          | core, z3-solver | not shipped                                                                            |
 | `apps/server`                                     | all             | the Docker image: a file or environment, SQL storage, the default pages                |
@@ -212,7 +212,7 @@ authorization ask for a sign-in.
 ## Library and product
 
 The library is every directory under `packages/`. It is headless: `Interactions` is the contract, and an app may put any
-front end before it, a single-page app included. `ui-default` is optional and covers only the pages that need a form:
+front end before it, a single-page app included. `pages` is optional and covers only the pages that need a form:
 sign in, consent, confirm logout, enter a device code, and errors. They are server-rendered HTML and CSS with no
 framework and no client script, and each page is a function the app can replace.
 

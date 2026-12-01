@@ -108,8 +108,8 @@ layer(BunServices.layer)("the documentation site", (it) => {
       const headings = all(html, /<h2 id="([^"]+)"/g)
       const unshipped = folders.filter((name) => !headings.includes(name))
 
-      assert.sameMembers(unshipped, ["lint", "proofs", "tests"])
-      assert.include(html, "<code>core/Records</code>")
+      assert.sameMembers(unshipped, ["end-to-end", "lint", "proofs"])
+      assert.include(html, "<code>provider/storage/Records</code>")
       assert.include(html, "<code>Outgoing</code>")
     }),
   )

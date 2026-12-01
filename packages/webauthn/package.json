@@ -5,7 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./*": "./src/*.ts"
+    "./AuthenticatorData": "./src/AuthenticatorData.ts",
+    "./Cbor": "./src/Cbor.ts",
+    "./Ceremony": "./src/Ceremony.ts",
+    "./CoseKey": "./src/CoseKey.ts",
+    "./EcdsaSignature": "./src/EcdsaSignature.ts",
+    "./Ids": "./src/Ids.ts",
+    "./Passkeys": "./src/Passkeys.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs -p tsconfig.json",
@@ -14,7 +20,7 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
-    "@effect-oidc/core": "workspace:*",
+    "@effect-oidc/provider": "workspace:*",
     "effect": "4.1.7"
   },
   "devDependencies": {

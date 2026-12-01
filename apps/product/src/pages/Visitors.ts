@@ -1,6 +1,10 @@
-import type { SessionToken } from "@effect-oidc/core/Ids"
-import { Sessions, type Session, type SessionsUnavailable } from "@effect-oidc/core/Sessions"
-import { browserOf } from "@effect-oidc/http/HttpEndpoints"
+import type { SessionToken } from "@effect-oidc/provider/identifier/Ids"
+import {
+  Sessions,
+  type Session,
+  type SessionsUnavailable,
+} from "@effect-oidc/provider/session/Sessions"
+import { browserOf } from "@effect-oidc/provider/http/HttpEndpoints"
 import type { Origin } from "@effect-oidc/webauthn/Ids"
 import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { HttpServerRequest, type Headers } from "effect/http"

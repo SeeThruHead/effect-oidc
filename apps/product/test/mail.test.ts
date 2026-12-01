@@ -1,5 +1,5 @@
-import { AccountId } from "@effect-oidc/core/Ids"
-import { Secrets } from "@effect-oidc/core/Secrets"
+import { AccountId } from "@effect-oidc/provider/identifier/Ids"
+import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { SmtpBroken, SmtpRefused, type SmtpError } from "@effect-oidc/smtp/Conversation"
 import { HeaderText, MailAddress, type Mail } from "@effect-oidc/smtp/Mail"
 import { Mailer } from "@effect-oidc/smtp/Mailer"

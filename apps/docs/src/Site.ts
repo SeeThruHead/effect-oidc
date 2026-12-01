@@ -29,7 +29,7 @@ const EXAMPLES = { title: "Examples", address: "examples.html" }
 
 const REFERENCE = { title: "Packages", address: "packages.html" }
 
-const unshipped = ["lint", "proofs", "tests"]
+const unshipped = ["end-to-end", "lint", "proofs"]
 
 const EXAMPLE_FOLDER = "apps/examples/src"
 
@@ -183,17 +183,21 @@ const exampleSection = Effect.fnUntraced(function* (root: string, path: string) 
 
 const EXPORTED = /^export (?:declare )?(?:const|class|type|function) (\w+)/gm
 
+const HIDDEN = /(?:^|\/)(?:index\.ts$|internal\/|testing\/)|\.test\.ts$/
+
 const exportsIn = (code: string): ReadonlyArray<string> =>
   Array.dedupe(Array.fromIterable(code.matchAll(EXPORTED)).map(([, name = ""]) => name))
 
 const listed = (names: ReadonlyArray<string>): string =>
   names.map((name) => `<code>${escaped(name)}</code>`).join(" ")
 
+const isModule = (file: string): boolean => file.endsWith(".ts") && !HIDDEN.test(file)
+
 const packageSection = Effect.fnUntraced(function* (root: string, name: string) {
   const files = yield* FileSystem.FileSystem
   const folder = `${root}/packages/${name}/src`
-  const found = yield* files.readDirectory(folder)
-  const modules = found.filter((file) => file.endsWith(".ts") && file !== "index.ts").toSorted()
+  const found = yield* files.readDirectory(folder, { recursive: true })
+  const modules = found.filter(isModule).toSorted()
   const rows = yield* Effect.forEach(modules, (file) =>
     Effect.map(
       files.readFileString(`${folder}/${file}`),

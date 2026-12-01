@@ -1,5 +1,5 @@
-import { SessionToken } from "@effect-oidc/core/Ids"
-import * as BrowserCookies from "@effect-oidc/http/BrowserCookies"
+import { SessionToken } from "@effect-oidc/provider/identifier/Ids"
+import * as BrowserCookies from "@effect-oidc/provider/http/BrowserCookies"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Cookies, type Headers } from "effect/http"
 import { ApiKeys } from "../account/ApiKeys.ts"

@@ -1,7 +1,7 @@
-import type { Client } from "@effect-oidc/core/Client"
-import { ClientId, type AccountId } from "@effect-oidc/core/Ids"
-import * as Table from "@effect-oidc/core/Table"
-import { WebUrl } from "@effect-oidc/core/Uris"
+import type { Client } from "@effect-oidc/provider/client/Client"
+import { ClientId, type AccountId } from "@effect-oidc/provider/identifier/Ids"
+import * as Table from "@effect-oidc/provider/storage/Table"
+import { WebUrl } from "@effect-oidc/provider/identifier/Uris"
 import {
   Owned,
   ownedAfter,

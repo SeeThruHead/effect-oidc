@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./*": "./src/*.ts"
+    "./Provisioning": "./src/Provisioning.ts",
+    "./Scim": "./src/Scim.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs -p tsconfig.json",
@@ -14,8 +15,7 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
-    "@effect-oidc/core": "workspace:*",
-    "@effect-oidc/outgoing": "workspace:*",
+    "@effect-oidc/provider": "workspace:*",
     "effect": "4.1.7"
   },
   "devDependencies": {

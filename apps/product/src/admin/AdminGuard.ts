@@ -1,5 +1,5 @@
-import { Pages } from "@effect-oidc/ui-default/Pages"
-import * as Problems from "@effect-oidc/ui-default/Problems"
+import { Pages } from "@effect-oidc/provider/pages/Pages"
+import * as Problems from "@effect-oidc/provider/pages/Problems"
 import { Effect } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { NotAllowed } from "../api/Contract.ts"

@@ -1,4 +1,4 @@
-import * as SqlBackup from "@effect-oidc/store-sql/SqlBackup"
+import * as SqlBackup from "@effect-oidc/provider/sql/SqlBackup"
 import { Array, Effect, FileSystem } from "effect"
 
 const ONLY_OWNER = 0o600

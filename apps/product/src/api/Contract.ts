@@ -1,4 +1,4 @@
-import { AccountId, ClientId, GrantId, SessionId } from "@effect-oidc/core/Ids"
+import { AccountId, ClientId, GrantId, SessionId } from "@effect-oidc/provider/identifier/Ids"
 import { CredentialId } from "@effect-oidc/webauthn/Ids"
 import { Context, Schema, type Option } from "effect"
 import { Rpc, RpcGroup, RpcMiddleware } from "effect/rpc"

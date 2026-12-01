@@ -1,6 +1,6 @@
-import { AccountId, SecretHash } from "@effect-oidc/core/Ids"
-import { Secrets } from "@effect-oidc/core/Secrets"
-import * as Table from "@effect-oidc/core/Table"
+import { AccountId, SecretHash } from "@effect-oidc/provider/identifier/Ids"
+import { Secrets } from "@effect-oidc/provider/storage/Secrets"
+import * as Table from "@effect-oidc/provider/storage/Table"
 import { Context, DateTime, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
 
 const ALL = "all"

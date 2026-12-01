@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./*": "./src/*.ts"
+    "./Totp": "./src/Totp.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs -p tsconfig.json",
@@ -14,7 +14,7 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
-    "@effect-oidc/core": "workspace:*",
+    "@effect-oidc/provider": "workspace:*",
     "effect": "4.1.7"
   },
   "devDependencies": {

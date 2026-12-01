@@ -4,7 +4,7 @@ import {
   LightAccent,
   defaultTheme,
   type Theme,
-} from "@effect-oidc/ui-default/Theme"
+} from "@effect-oidc/provider/pages/Theme"
 import { Config, Effect, FileSystem, Option } from "effect"
 import { SettingsInvalid } from "./SettingsInvalid.ts"
 

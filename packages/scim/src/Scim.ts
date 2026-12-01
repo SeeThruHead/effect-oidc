@@ -1,5 +1,5 @@
-import type { WebUrl } from "@effect-oidc/core/Uris"
-import { Outgoing } from "@effect-oidc/outgoing/Outgoing"
+import type { WebUrl } from "@effect-oidc/provider/identifier/Uris"
+import { Outgoing } from "@effect-oidc/provider/outgoing/Outgoing"
 import { Context, Duration, Effect, Layer, Schema, type Redacted } from "effect"
 import {
   HttpClient,

@@ -1,4 +1,10 @@
-import type { Assignment, Clause, Condition, Decision, NumberTerm } from "@effect-oidc/core/Rule"
+import type {
+  Assignment,
+  Clause,
+  Condition,
+  Decision,
+  NumberTerm,
+} from "@effect-oidc/provider/rule/Rule"
 import { Array, Predicate, Record } from "effect"
 
 export type Sort = "Bool" | "Int" | "Text"

@@ -1,5 +1,5 @@
-import { formOf } from "@effect-oidc/http/HttpEndpoints"
-import * as Problems from "@effect-oidc/ui-default/Problems"
+import { formOf } from "@effect-oidc/provider/http/HttpEndpoints"
+import * as Problems from "@effect-oidc/provider/pages/Problems"
 import { Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { makeAdminGuard } from "../admin/AdminGuard.ts"

@@ -1,5 +1,5 @@
-import { ClientRegistry } from "@effect-oidc/core/ClientRegistry"
-import { Grants } from "@effect-oidc/core/Grants"
+import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
+import { Grants } from "@effect-oidc/provider/grant/Grants"
 import {
   AccountId,
   ClientId,
@@ -7,9 +7,9 @@ import {
   Scope,
   SecretHash,
   type SessionId,
-} from "@effect-oidc/core/Ids"
-import { Sessions } from "@effect-oidc/core/Sessions"
-import { RedirectUri, WebUrl } from "@effect-oidc/core/Uris"
+} from "@effect-oidc/provider/identifier/Ids"
+import { Sessions } from "@effect-oidc/provider/session/Sessions"
+import { RedirectUri, WebUrl } from "@effect-oidc/provider/identifier/Uris"
 import { CredentialId } from "@effect-oidc/webauthn/Ids"
 import { Passkeys, type Passkey } from "@effect-oidc/webauthn/Passkeys"
 import { assert, describe, layer } from "@effect/vitest"

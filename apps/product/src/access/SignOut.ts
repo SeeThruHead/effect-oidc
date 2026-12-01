@@ -1,6 +1,6 @@
-import { Grants } from "@effect-oidc/core/Grants"
-import type { AccountId } from "@effect-oidc/core/Ids"
-import { Sessions } from "@effect-oidc/core/Sessions"
+import { Grants } from "@effect-oidc/provider/grant/Grants"
+import type { AccountId } from "@effect-oidc/provider/identifier/Ids"
+import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import { Context, Effect, Layer, Schema } from "effect"
 
 export class SignOutFailed extends Schema.TaggedError<

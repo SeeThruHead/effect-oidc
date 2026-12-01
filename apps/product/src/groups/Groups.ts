@@ -1,5 +1,5 @@
-import { Secrets } from "@effect-oidc/core/Secrets"
-import * as Table from "@effect-oidc/core/Table"
+import { Secrets } from "@effect-oidc/provider/storage/Secrets"
+import * as Table from "@effect-oidc/provider/storage/Table"
 import { Array, Context, Effect, Layer, Schema } from "effect"
 import { GroupId } from "../users/User.ts"
 

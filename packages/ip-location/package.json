@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./*": "./src/*.ts"
+    "./Locations": "./src/Locations.ts",
+    "./Mmdb": "./src/Mmdb.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs -p tsconfig.json",

@@ -1,4 +1,4 @@
-import { AccountId, ClientId } from "@effect-oidc/core/Ids"
+import { AccountId, ClientId } from "@effect-oidc/provider/identifier/Ids"
 import * as Cbor from "@effect-oidc/webauthn/Cbor"
 import * as CoseKey from "@effect-oidc/webauthn/CoseKey"
 import { CredentialId } from "@effect-oidc/webauthn/Ids"

@@ -1,8 +1,8 @@
-import { type Account } from "@effect-oidc/core/AccountProvider"
-import { Client } from "@effect-oidc/core/Client"
-import { AccountId, ClientId, Scope } from "@effect-oidc/core/Ids"
-import { Secrets } from "@effect-oidc/core/Secrets"
-import { RedirectUri } from "@effect-oidc/core/Uris"
+import { type Account } from "@effect-oidc/provider/account/AccountProvider"
+import { Client } from "@effect-oidc/provider/client/Client"
+import { AccountId, ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
+import { Secrets } from "@effect-oidc/provider/storage/Secrets"
+import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
 import { Effect } from "effect"
 import * as FapiKeys from "./FapiKeys.ts"
 

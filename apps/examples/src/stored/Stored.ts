@@ -1,6 +1,6 @@
-import { Records } from "@effect-oidc/core/Records"
-import { RotatingKeys } from "@effect-oidc/keys-rotating/RotatingKeys"
-import * as SqlRecords from "@effect-oidc/store-sql/SqlRecords"
+import { Records } from "@effect-oidc/provider/storage/Records"
+import { RotatingKeys } from "@effect-oidc/provider/rotating-keys/RotatingKeys"
+import * as SqlRecords from "@effect-oidc/provider/sql/SqlRecords"
 import { SqliteClient } from "@effect/sql-sqlite-bun"
 import { Config, Duration, Effect, Layer, Redacted } from "effect"
 

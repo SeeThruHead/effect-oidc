@@ -1,72 +1,105 @@
 # Features
 
+Everything here is in `@effect-oidc/provider`, a folder each, unless it says otherwise. `device/DeviceGrant` is imported as
+`@effect-oidc/provider/device/DeviceGrant`.
+
 Every feature is a layer beside `Provider.layer`. Leave it out and the feature is absent: no endpoint, no line in the
 discovery document, no rule. Some are also off for each client until its metadata asks for them.
 
 ## For people signing in
 
-| Feature                                    | Layer                                                                                                | A client's metadata                                                                     |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Authorization codes                        | `grant-authorization-code/AuthorizationCodeGrant`                                                    | `authorization_code` in `grant_types`                                                   |
-| Implicit and hybrid responses              | `implicit/Implicit`, with the flows to allow                                                         | `response_types`                                                                        |
-| Refresh tokens                             | `grant-refresh-token/RefreshTokenGrant`                                                              | `refresh_token` in `grant_types`                                                        |
-| Devices without a browser                  | `grant-device/DeviceGrant`, and `ui-default/DeviceRoutes`                                            | `urn:ietf:params:oauth:grant-type:device_code` in `grant_types`                         |
-| Asking a person on their own device (CIBA) | `ciba/CibaGrant` with your `Approvers`, and `ui-default/ApprovalRoutes`; `push: true` to push tokens | `urn:openid:params:grant-type:ciba` in `grant_types`, `backchannel_token_delivery_mode` |
-| Pushed requests                            | `par/PushedRequests`                                                                                 | `require_pushed_authorization_requests` to accept nothing else                          |
-| Request objects                            | `request-object/RequestObject`                                                                       | `jwks` or `jwks_uri`, `request_uris`                                                    |
-| Only what was signed (RFC 9101)            | the same, with `outside: "Ignored"`                                                                  | `require_signed_request_object` to accept nothing else                                  |
-| Signed authorization responses             | `jarm/Jarm`                                                                                          | `authorization_signed_response_alg`                                                     |
-| A different subject for each site          | `pairwise/Pairwise`                                                                                  | `subject_type`, `sector_identifier_uri`                                                 |
-| Sign in again when the sign-in is old      | in core                                                                                              | `default_max_age`; the stricter of it and the request's counts                          |
-| Passkeys                                   | `webauthn/Passkeys`                                                                                  |                                                                                         |
-| One-time codes                             | `totp/Totp`, plain functions                                                                         |                                                                                         |
-| Sign-in and consent pages                  | `ui-default`, with a `Theme`, or your own                                                            | `logo_uri`, `logo_dark_uri`, `policy_uri`, `tos_uri`                                    |
+| Feature                                    | Layer                                                                                               | A client's metadata                                                                     |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Authorization codes                        | `authorization-code/AuthorizationCodeGrant`                                                         | `authorization_code` in `grant_types`                                                   |
+| Implicit and hybrid responses              | `implicit/Implicit`, with the flows to allow                                                        | `response_types`                                                                        |
+| Refresh tokens                             | `refresh-token/RefreshTokenGrant`                                                                   | `refresh_token` in `grant_types`                                                        |
+| Devices without a browser                  | `device/DeviceGrant`, and `pages/DeviceRoutes`                                                      | `urn:ietf:params:oauth:grant-type:device_code` in `grant_types`                         |
+| Asking a person on their own device (CIBA) | `approval/CibaGrant` with your `Approvers`, and `pages/ApprovalRoutes`; `push: true` to push tokens | `urn:openid:params:grant-type:ciba` in `grant_types`, `backchannel_token_delivery_mode` |
+| Pushed requests                            | `pushed-requests/PushedRequests`                                                                    | `require_pushed_authorization_requests` to accept nothing else                          |
+| Request objects                            | `signed-requests/RequestObject`                                                                     | `jwks` or `jwks_uri`, `request_uris`                                                    |
+| Only what was signed (RFC 9101)            | the same, with `outside: "Ignored"`                                                                 | `require_signed_request_object` to accept nothing else                                  |
+| Signed authorization responses             | `signed-responses/Jarm`                                                                             | `authorization_signed_response_alg`                                                     |
+| A different subject for each site          | `pairwise-subjects/Pairwise`                                                                        | `subject_type`, `sector_identifier_uri`                                                 |
+| Sign in again when the sign-in is old      | in core                                                                                             | `default_max_age`; the stricter of it and the request's counts                          |
+| Passkeys                                   | `webauthn/Passkeys`                                                                                 |                                                                                         |
+| One-time codes                             | `totp/Totp`, plain functions                                                                        |                                                                                         |
+| Sign-in and consent pages                  | `pages`, with a `Theme`, or your own                                                                | `logo_uri`, `logo_dark_uri`, `policy_uri`, `tos_uri`                                    |
 
 ## For apps
 
-| Feature                                      | Layer                                                     | A client's metadata                                                                              |
-| -------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Tokens for the app itself                    | `grant-client-credentials/ClientCredentialsGrant`         | `client_credentials` in `grant_types`, and scopes of its own                                     |
-| A signed assertion instead of a secret       | `client-assertion/ClientAssertion`                        | `private_key_jwt`, `jwks` or `jwks_uri`                                                          |
-| A token of the app's own platform            | `federated-credentials/FederatedCredentials`              | `federated_identities`                                                                           |
-| Apps that register themselves                | `registration/RegistrationEndpoint`                       |                                                                                                  |
-| Shorter tokens                               | in core                                                   | `access_token_lifetime`, `refresh_token_lifetime`, in seconds                                    |
-| Is this token good?                          | `introspection/IntrospectionEndpoint`                     |                                                                                                  |
-| A token for one API                          | `resource-indicators/ResourceIndicators` with `Resources` | the API's scopes in `scopes`                                                                     |
-| Access tokens an API can read itself         | `jwt-access-token/JwtAccessToken`                         | `access_token_format` of `jwt`                                                                   |
-| Tokens bound to the app's key                | `dpop/Dpop`, and `nonces: true` to ask for a fresh nonce  | `dpop_bound_access_tokens` to accept nothing else                                                |
-| A client certificate, and tokens bound to it | `mtls/Mtls`, with the header your proxy sets              | `tls_client_auth` or `self_signed_tls_client_auth`, `tls_client_certificate_bound_access_tokens` |
-| An API's own token, for whoever called it    | `grant-token-exchange/TokenExchangeGrant`                 | the grant in `grant_types`, `token_exchange_from` with the clients whose tokens it may exchange  |
-| Asking for one exact thing, every time       | `rar/RichRequests`, with its types                        | `authorization_details_types`                                                                    |
-| Give a token up                              | `revocation/RevocationEndpoint`                           |                                                                                                  |
-| Keys and documents fetched for a client      | `client-documents`, through `outgoing`                    |                                                                                                  |
+| Feature                                      | Layer                                                                | A client's metadata                                                                              |
+| -------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Tokens for the app itself                    | `client-credentials/ClientCredentialsGrant`                          | `client_credentials` in `grant_types`, and scopes of its own                                     |
+| A signed assertion instead of a secret       | `client-assertion/ClientAssertion`                                   | `private_key_jwt`, `jwks` or `jwks_uri`                                                          |
+| A token of the app's own platform            | `federated-credentials/FederatedCredentials`                         | `federated_identities`                                                                           |
+| Apps that register themselves                | `client-registration/RegistrationEndpoint`                           |                                                                                                  |
+| Shorter tokens                               | in core                                                              | `access_token_lifetime`, `refresh_token_lifetime`, in seconds                                    |
+| Is this token good?                          | `introspection/IntrospectionEndpoint`                                |                                                                                                  |
+| A token for one API                          | `resource-indicators/ResourceIndicators` with `Resources`            | the API's scopes in `scopes`                                                                     |
+| Access tokens an API can read itself         | `jwt-access-token/JwtAccessToken`                                    | `access_token_format` of `jwt`                                                                   |
+| Tokens bound to the app's key                | `key-bound-tokens/Dpop`, and `nonces: true` to ask for a fresh nonce | `dpop_bound_access_tokens` to accept nothing else                                                |
+| A client certificate, and tokens bound to it | `client-certificates/Mtls`, with the header your proxy sets          | `tls_client_auth` or `self_signed_tls_client_auth`, `tls_client_certificate_bound_access_tokens` |
+| An API's own token, for whoever called it    | `token-exchange/TokenExchangeGrant`                                  | the grant in `grant_types`, `token_exchange_from` with the clients whose tokens it may exchange  |
+| Asking for one exact thing, every time       | `rich-requests/RichRequests`, with its types                         | `authorization_details_types`                                                                    |
+| Give a token up                              | `revocation/RevocationEndpoint`                                      |                                                                                                  |
+| Keys and documents fetched for a client      | `client-documents`, through `outgoing`                               |                                                                                                  |
 
 ## Signing out
 
 | Feature                            | Layer                                          | A client's metadata         |
 | ---------------------------------- | ---------------------------------------------- | --------------------------- |
 | An app asks to sign the person out | `logout/EndSessionEndpoint` on `logout/Logout` | `post_logout_redirect_uris` |
-| Apps are told, server to server    | `logout-backchannel/BackChannelLogout`         | `backchannel_logout_uri`    |
-| Apps are told, in the browser      | `logout-frontchannel/FrontChannelLogout`       | `frontchannel_logout_uri`   |
+| Apps are told, server to server    | `back-channel-logout/BackChannelLogout`        | `backchannel_logout_uri`    |
+| Apps are told, in the browser      | `front-channel-logout/FrontChannelLogout`      | `frontchannel_logout_uri`   |
 | Apps can watch the session         | `session-management/SessionManagement`         |                             |
 
 ## Serving and storing
 
-| What                                     | Package         |
-| ---------------------------------------- | --------------- |
-| Routes for whatever is installed         | `http`          |
-| The core endpoints as an `HttpApi`       | `http-api`      |
-| RPC groups for administration            | `rpc`           |
-| State on any `effect/sql` client, backup | `store-sql`     |
-| Signing keys that rotate                 | `keys-rotating` |
-| Mail                                     | `smtp`          |
-| A directory                              | `ldap`          |
-| Sending people and groups to an app      | `scim`          |
-| Where an address is, from an MMDB file   | `ip-location`   |
-| Calling addresses that apps name         | `outgoing`      |
-| Reading and writing BER                  | `ber`           |
+| What                                           | Folder          |
+| ---------------------------------------------- | --------------- |
+| Routes for whatever is installed               | `http`          |
+| The core endpoints as an `HttpApi`             | `http-api`      |
+| RPC groups for administration                  | `rpc`           |
+| State on any `effect/sql` client, backup       | `sql`           |
+| Signing keys that rotate                       | `rotating-keys` |
+| Calling addresses that apps name               | `outgoing`      |
+| What `device` and `approval` ask while waiting | `polling`       |
 
-For FAPI 2.0, put `fapi/Fapi` over the client registry and set a client's `security_profile` to `fapi2`, or
+## What is always there
+
+| What                                                 | Folder          |
+| ---------------------------------------------------- | --------------- |
+| The issuer, its lifetimes and scopes                 | `configuration` |
+| What an endpoint is, its errors and parameters       | `endpoint`      |
+| Asking for authorization, and answering              | `authorization` |
+| Access tokens and ID tokens                          | `token`         |
+| What was granted, and what may still be done with it | `grant`         |
+| Apps, and how they prove themselves                  | `client`        |
+| Who is signed in                                     | `session`       |
+| Asking a person to sign in or to agree               | `interaction`   |
+| People, their claims and `/userinfo`                 | `account`       |
+| Signing keys                                         | `keys`          |
+| The discovery document                               | `discovery`     |
+| Records, tables, secrets and an outbox               | `storage`       |
+| Identifiers and addresses                            | `identifier`    |
+| Lifecycle rules as data                              | `rule`          |
+| What features add to                                 | `registry`      |
+
+## Beside the provider
+
+Packages that know nothing of OpenID Connect.
+
+| What                                   | Package       |
+| -------------------------------------- | ------------- |
+| Mail                                   | `smtp`        |
+| A directory                            | `ldap`        |
+| Sending people and groups to an app    | `scim`        |
+| Where an address is, from an MMDB file | `ip-location` |
+| Reading and writing BER                | `ber`         |
+| Passkeys                               | `webauthn`    |
+| One-time codes                         | `totp`        |
+
+For FAPI 2.0, put `security-profile/Fapi` over the client registry and set a client's `security_profile` to `fapi2`, or
 `fapi2-message-signing`. Such a client must push its requests, use PKCE, bind its tokens and prove itself with a key or a
 certificate; one that has only a secret, or none, is not known at all. Give `Fapi.algorithms` to the DPoP, client
 assertion and request object layers, `audience: "IssuerOnly"` to client assertions, and `longest: Fapi.longestRequest` to
@@ -88,7 +121,7 @@ each mode needs its own.
 
 ## Adding your own
 
-A layer adds to the registry that fits. Each is a service in `core`.
+A layer adds to the registry that fits. Each is a service in the provider.
 
 | Registry                               | To add                                                                          |
 | -------------------------------------- | ------------------------------------------------------------------------------- |

@@ -1,5 +1,5 @@
-import * as EndpointRpcs from "@effect-oidc/rpc/EndpointRpcs"
-import * as SessionRpcs from "@effect-oidc/rpc/SessionRpcs"
+import * as EndpointRpcs from "@effect-oidc/provider/rpc/EndpointRpcs"
+import * as SessionRpcs from "@effect-oidc/provider/rpc/SessionRpcs"
 import { Layer } from "effect"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import * as Provider from "../Provider.ts"

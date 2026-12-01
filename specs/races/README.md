@@ -7,8 +7,8 @@ version; a request whose commit loses reads again. It proves, for every order of
 - a refresh token is rotated at most once
 - a revoked grant stays revoked and issues nothing
 
-The decisions mirror `packages/core/src/Lifecycle.ts`; what each of them may decide is proved by Z3 in `packages/proofs`.
-The model exports every interleaving of seven scenarios as `races.json`. `packages/tests/test/races.replay.test.ts` drives
+The decisions mirror `packages/provider/src/grant/Lifecycle.ts`; what each of them may decide is proved by Z3 in `packages/proofs`.
+The model exports every interleaving of seven scenarios as `races.json`. `packages/end-to-end/test/races.replay.test.ts` drives
 each one through the real `Grants` service on every store, holding each read and commit until the model says it happens.
 
 Change the model, run `check.sh`, commit the results. The replay suite fails when the exports are older than the model.

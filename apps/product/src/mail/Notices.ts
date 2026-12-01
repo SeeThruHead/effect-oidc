@@ -1,5 +1,5 @@
-import { AccountId } from "@effect-oidc/core/Ids"
-import * as Outbox from "@effect-oidc/core/Outbox"
+import { AccountId } from "@effect-oidc/provider/identifier/Ids"
+import * as Outbox from "@effect-oidc/provider/storage/Outbox"
 import { HeaderText, MailAddress, type Mail } from "@effect-oidc/smtp/Mail"
 import { Mailer } from "@effect-oidc/smtp/Mailer"
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"

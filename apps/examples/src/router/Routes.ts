@@ -1,4 +1,4 @@
-import * as HttpEndpoints from "@effect-oidc/http/HttpEndpoints"
+import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
 import { Layer } from "effect"
 import * as Provider from "../Provider.ts"
 

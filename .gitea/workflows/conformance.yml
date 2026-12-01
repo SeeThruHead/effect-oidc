@@ -8,7 +8,7 @@ on:
       - "apps/interop/**"
       - "bun.lock"
       - ".gitea/workflows/conformance.yml"
-      - "!packages/tests/**"
+      - "!packages/end-to-end/**"
       - "!packages/proofs/**"
       - "!**/*.md"
   workflow_dispatch:

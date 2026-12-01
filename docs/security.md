@@ -12,7 +12,7 @@
 | mixing up providers                            | `iss` is in every authorization response                                                                   |
 | finishing another person's sign-in             | an interaction works once, in the browser that started it                                                  |
 | session fixation                               | signing in always makes a new session                                                                      |
-| clickjacking, injected scripts                 | pages may not be framed and run only their own scripts; `ui-default` escapes what it shows                 |
+| clickjacking, injected scripts                 | pages may not be framed and run only their own scripts; `pages` escapes what it shows                      |
 | an app's address that leads into your network  | server-to-server calls reach public addresses only, connect to the address checked, and are not redirected |
 | an ID token used as an access token, or a hint | each kind of JWT has its own `typ`, and it is checked                                                      |
 

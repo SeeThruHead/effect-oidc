@@ -2,9 +2,9 @@ import {
   AuthorizationChecks,
   AuthorizationDemands,
   AuthorizationFields,
-} from "@effect-oidc/core/Authorization"
-import type { Client } from "@effect-oidc/core/Client"
-import { AccessDenied, orServerError } from "@effect-oidc/core/OAuthError"
+} from "@effect-oidc/provider/authorization/Authorization"
+import type { Client } from "@effect-oidc/provider/client/Client"
+import { AccessDenied, orServerError } from "@effect-oidc/provider/endpoint/OAuthError"
 import { Effect, Layer, Option, Schema } from "effect"
 import { AuditLog, fromInside } from "../audit/AuditLog.ts"
 import { GroupId, type User } from "../users/User.ts"

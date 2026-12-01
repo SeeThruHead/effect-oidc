@@ -1,4 +1,4 @@
-import { defaultTheme } from "@effect-oidc/ui-default/Theme"
+import { defaultTheme } from "@effect-oidc/provider/pages/Theme"
 import { BunServices } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
 import { ConfigProvider, Effect, FileSystem } from "effect"

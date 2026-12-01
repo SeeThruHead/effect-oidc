@@ -1,4 +1,4 @@
-import { AccountId } from "@effect-oidc/core/Ids"
+import { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import { Array, HashMap, Option, Schema } from "effect"
 import type { Group, GroupName } from "../groups/Groups.ts"
 import { GroupId, type Profile, type User } from "../users/User.ts"

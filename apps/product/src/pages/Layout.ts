@@ -1,6 +1,6 @@
-import { escape } from "@effect-oidc/http/Html"
-import { image } from "@effect-oidc/ui-default/Shell"
-import { tokens, type Theme } from "@effect-oidc/ui-default/Theme"
+import { escape } from "@effect-oidc/provider/http/Html"
+import { image } from "@effect-oidc/provider/pages/Shell"
+import { tokens, type Theme } from "@effect-oidc/provider/pages/Theme"
 import * as Forms from "../admin/Forms.ts"
 
 const style = `

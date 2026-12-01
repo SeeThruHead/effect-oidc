@@ -1,5 +1,5 @@
-import { KeyStore } from "@effect-oidc/core/KeyStore"
-import { Records } from "@effect-oidc/core/Records"
+import { KeyStore } from "@effect-oidc/provider/keys/KeyStore"
+import { Records } from "@effect-oidc/provider/storage/Records"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, it, layer } from "@effect/vitest"
 import { ConfigProvider, DateTime, Effect, Layer, Redacted, Schema } from "effect"

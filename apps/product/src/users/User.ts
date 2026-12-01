@@ -1,4 +1,4 @@
-import { AccountId } from "@effect-oidc/core/Ids"
+import { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import { Schema } from "effect"
 
 export const Username = Schema.String.check(

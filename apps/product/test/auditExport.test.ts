@@ -1,4 +1,4 @@
-import { AccountId, ClientId } from "@effect-oidc/core/Ids"
+import { AccountId, ClientId } from "@effect-oidc/provider/identifier/Ids"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import { exportText } from "../src/audit/AuditExport.ts"

@@ -1,4 +1,4 @@
-import { escape } from "@effect-oidc/http/Html"
+import { escape } from "@effect-oidc/provider/http/Html"
 import { Locations } from "@effect-oidc/ip-location/Locations"
 import { Array, Effect, FileSystem, Layer, Option } from "effect"
 import { Settings } from "../app/Settings.ts"

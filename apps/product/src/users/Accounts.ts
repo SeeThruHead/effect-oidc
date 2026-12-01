@@ -2,7 +2,7 @@ import {
   AccountProvider,
   AccountProviderError,
   type Account,
-} from "@effect-oidc/core/AccountProvider"
+} from "@effect-oidc/provider/account/AccountProvider"
 import { Array, Effect, Layer, Option, Record } from "effect"
 import { Groups, type Group } from "../groups/Groups.ts"
 import { Pictures } from "./Pictures.ts"

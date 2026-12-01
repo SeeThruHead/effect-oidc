@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./*": "./src/*.ts"
+    "./Conversation": "./src/Conversation.ts",
+    "./Mail": "./src/Mail.ts",
+    "./Mailer": "./src/Mailer.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs -p tsconfig.json",

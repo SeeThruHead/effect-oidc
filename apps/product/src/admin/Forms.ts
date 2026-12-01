@@ -1,4 +1,4 @@
-import { FederatedIdentity } from "@effect-oidc/federated-credentials/FederatedCredentials"
+import { FederatedIdentity } from "@effect-oidc/provider/federated-credentials/FederatedCredentials"
 import { Array, Effect, Schema } from "effect"
 import { Refused } from "../api/Contract.ts"
 import { ApiDetails } from "../apis/Apis.ts"

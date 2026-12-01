@@ -1,4 +1,4 @@
-import { Secrets } from "@effect-oidc/core/Secrets"
+import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { SmtpRefused } from "@effect-oidc/smtp/Conversation"
 import { HeaderText, MailAddress, type Mail } from "@effect-oidc/smtp/Mail"
 import { Mailer } from "@effect-oidc/smtp/Mailer"

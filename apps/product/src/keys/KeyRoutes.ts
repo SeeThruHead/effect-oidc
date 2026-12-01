@@ -1,5 +1,5 @@
-import { escape } from "@effect-oidc/http/Html"
-import * as Problems from "@effect-oidc/ui-default/Problems"
+import { escape } from "@effect-oidc/provider/http/Html"
+import * as Problems from "@effect-oidc/provider/pages/Problems"
 import { Array, DateTime, Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 import { Jwk } from "effect/jose"

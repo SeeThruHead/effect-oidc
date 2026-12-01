@@ -1,5 +1,5 @@
-import { Records, RecordsError } from "@effect-oidc/core/Records"
-import { Secrets } from "@effect-oidc/core/Secrets"
+import { Records, RecordsError } from "@effect-oidc/provider/storage/Records"
+import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { BunCrypto } from "@effect/platform-bun"
 import { Context, Effect, Layer, Ref } from "effect"
 import { AuditLog } from "../src/audit/AuditLog.ts"

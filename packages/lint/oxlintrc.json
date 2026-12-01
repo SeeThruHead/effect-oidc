@@ -201,7 +201,21 @@
     "effecttsgo/unstable-api-usage": "off",
     "effecttsgo/yield-in-call-argument": "error",
     "effecttsgo/match-to-result-or-option": "error",
-    "unicorn/require-post-message-target-origin": "off"
+    "unicorn/require-post-message-target-origin": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": [
+              "@effect-oidc/*/internal/**",
+              "../**/internal/**"
+            ],
+            "message": "what is internal belongs to the folder it is in"
+          }
+        ]
+      }
+    ]
   },
   "overrides": [
     {
@@ -237,13 +251,74 @@
     },
     {
       "files": [
-        "**/packages/core/src/**"
+        "**/provider/src/account/**",
+        "**/provider/src/authorization/**",
+        "**/provider/src/client/**",
+        "**/provider/src/configuration/**",
+        "**/provider/src/discovery/**",
+        "**/provider/src/endpoint/**",
+        "**/provider/src/grant/**",
+        "**/provider/src/identifier/**",
+        "**/provider/src/interaction/**",
+        "**/provider/src/keys/**",
+        "**/provider/src/registry/**",
+        "**/provider/src/rule/**",
+        "**/provider/src/session/**",
+        "**/provider/src/storage/**",
+        "**/provider/src/token/**"
       ],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "patterns": [
+              {
+                "group": [
+                  "@effect-oidc/*/internal/**",
+                  "../**/internal/**"
+                ],
+                "message": "what is internal belongs to the folder it is in"
+              },
+              {
+                "group": [
+                  "../approval/**",
+                  "../authorization-code/**",
+                  "../back-channel-logout/**",
+                  "../client-assertion/**",
+                  "../client-certificates/**",
+                  "../client-credentials/**",
+                  "../client-documents/**",
+                  "../client-registration/**",
+                  "../device/**",
+                  "../federated-credentials/**",
+                  "../front-channel-logout/**",
+                  "../http/**",
+                  "../http-api/**",
+                  "../implicit/**",
+                  "../introspection/**",
+                  "../jwt-access-token/**",
+                  "../key-bound-tokens/**",
+                  "../logout/**",
+                  "../outgoing/**",
+                  "../pages/**",
+                  "../pairwise-subjects/**",
+                  "../polling/**",
+                  "../pushed-requests/**",
+                  "../refresh-token/**",
+                  "../resource-indicators/**",
+                  "../revocation/**",
+                  "../rich-requests/**",
+                  "../rotating-keys/**",
+                  "../rpc/**",
+                  "../security-profile/**",
+                  "../session-management/**",
+                  "../signed-requests/**",
+                  "../signed-responses/**",
+                  "../sql/**",
+                  "../token-exchange/**"
+                ],
+                "message": "a core folder imports no feature"
+              },
               {
                 "group": [
                   "effect/http",
@@ -256,7 +331,82 @@
                   "effect/sql/*",
                   "@effect/*"
                 ],
-                "message": "the provider core is transport-free and storage-free; adapters live in their own packages"
+                "message": "the core is free of transport and storage"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "**/provider/src/account/**/*.test.ts",
+        "**/provider/src/authorization/**/*.test.ts",
+        "**/provider/src/client/**/*.test.ts",
+        "**/provider/src/configuration/**/*.test.ts",
+        "**/provider/src/discovery/**/*.test.ts",
+        "**/provider/src/endpoint/**/*.test.ts",
+        "**/provider/src/grant/**/*.test.ts",
+        "**/provider/src/identifier/**/*.test.ts",
+        "**/provider/src/interaction/**/*.test.ts",
+        "**/provider/src/keys/**/*.test.ts",
+        "**/provider/src/registry/**/*.test.ts",
+        "**/provider/src/rule/**/*.test.ts",
+        "**/provider/src/session/**/*.test.ts",
+        "**/provider/src/storage/**/*.test.ts",
+        "**/provider/src/token/**/*.test.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@effect-oidc/*/internal/**",
+                  "../**/internal/**"
+                ],
+                "message": "what is internal belongs to the folder it is in"
+              },
+              {
+                "group": [
+                  "../approval/**",
+                  "../authorization-code/**",
+                  "../back-channel-logout/**",
+                  "../client-assertion/**",
+                  "../client-certificates/**",
+                  "../client-credentials/**",
+                  "../client-documents/**",
+                  "../client-registration/**",
+                  "../device/**",
+                  "../federated-credentials/**",
+                  "../front-channel-logout/**",
+                  "../http/**",
+                  "../http-api/**",
+                  "../implicit/**",
+                  "../introspection/**",
+                  "../jwt-access-token/**",
+                  "../key-bound-tokens/**",
+                  "../logout/**",
+                  "../outgoing/**",
+                  "../pages/**",
+                  "../pairwise-subjects/**",
+                  "../polling/**",
+                  "../pushed-requests/**",
+                  "../refresh-token/**",
+                  "../resource-indicators/**",
+                  "../revocation/**",
+                  "../rich-requests/**",
+                  "../rotating-keys/**",
+                  "../rpc/**",
+                  "../security-profile/**",
+                  "../session-management/**",
+                  "../signed-requests/**",
+                  "../signed-responses/**",
+                  "../sql/**",
+                  "../token-exchange/**"
+                ],
+                "message": "a core folder imports no feature"
               }
             ]
           }

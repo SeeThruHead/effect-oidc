@@ -1,6 +1,6 @@
-import { AccountId } from "@effect-oidc/core/Ids"
-import { Secrets } from "@effect-oidc/core/Secrets"
-import * as Table from "@effect-oidc/core/Table"
+import { AccountId } from "@effect-oidc/provider/identifier/Ids"
+import { Secrets } from "@effect-oidc/provider/storage/Secrets"
+import * as Table from "@effect-oidc/provider/storage/Table"
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { User, type Email, type Profile, type Username } from "./User.ts"
 

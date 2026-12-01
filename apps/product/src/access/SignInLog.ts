@@ -1,4 +1,4 @@
-import type { AccountId } from "@effect-oidc/core/Ids"
+import type { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import { Context, Effect, Layer } from "effect"
 import {
   AuditLog,

@@ -29,7 +29,7 @@ All of them are run by the tests. Put the RPC groups behind your own authenticat
 
 ## Your own sign-in pages
 
-The provider asks for a person by answering with an interaction id. `ui-default` turns that into a page; you can use any
+The provider asks for a person by answering with an interaction id. `pages` turns that into a page; you can use any
 front end instead. Show `Interactions.show(visit)`, then call one of `signIn`, `keepAccount`, `consent` or `deny`. Each
 gives back the same `Answer` an endpoint does, which `HttpEndpoints.respond` turns into a response.
 

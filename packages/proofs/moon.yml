@@ -5,7 +5,7 @@ fileGroups:
     - /tsconfig.base.json
     - /packages/lint/oxlintrc.json
     - /packages/lint/house-rules.ts
-    - /packages/core/src/**/*
+    - /packages/provider/src/**/*
 tasks:
   typecheck:
     command: bun run typecheck

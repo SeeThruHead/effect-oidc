@@ -15,31 +15,7 @@
     "apps/conformance": {
       "name": "@effect-oidc/conformance",
       "dependencies": {
-        "@effect-oidc/ciba": "workspace:*",
-        "@effect-oidc/client-assertion": "workspace:*",
-        "@effect-oidc/client-documents": "workspace:*",
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/dpop": "workspace:*",
-        "@effect-oidc/fapi": "workspace:*",
-        "@effect-oidc/grant-authorization-code": "workspace:*",
-        "@effect-oidc/grant-refresh-token": "workspace:*",
-        "@effect-oidc/http": "workspace:*",
-        "@effect-oidc/implicit": "workspace:*",
-        "@effect-oidc/introspection": "workspace:*",
-        "@effect-oidc/jarm": "workspace:*",
-        "@effect-oidc/keys-rotating": "workspace:*",
-        "@effect-oidc/logout": "workspace:*",
-        "@effect-oidc/logout-backchannel": "workspace:*",
-        "@effect-oidc/logout-frontchannel": "workspace:*",
-        "@effect-oidc/mtls": "workspace:*",
-        "@effect-oidc/outgoing": "workspace:*",
-        "@effect-oidc/pairwise": "workspace:*",
-        "@effect-oidc/par": "workspace:*",
-        "@effect-oidc/registration": "workspace:*",
-        "@effect-oidc/request-object": "workspace:*",
-        "@effect-oidc/revocation": "workspace:*",
-        "@effect-oidc/session-management": "workspace:*",
-        "@effect-oidc/ui-default": "workspace:*",
+        "@effect-oidc/provider": "workspace:*",
         "@effect/platform-bun": "4.1.7",
         "effect": "4.1.7",
       },
@@ -74,15 +50,7 @@
     "apps/examples": {
       "name": "@effect-oidc/examples",
       "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/grant-authorization-code": "workspace:*",
-        "@effect-oidc/grant-refresh-token": "workspace:*",
-        "@effect-oidc/http": "workspace:*",
-        "@effect-oidc/http-api": "workspace:*",
-        "@effect-oidc/keys-rotating": "workspace:*",
-        "@effect-oidc/rpc": "workspace:*",
-        "@effect-oidc/store-sql": "workspace:*",
-        "@effect-oidc/ui-default": "workspace:*",
+        "@effect-oidc/provider": "workspace:*",
         "@effect/platform-bun": "4.1.7",
         "@effect/sql-sqlite-bun": "4.1.7",
         "effect": "4.1.7",
@@ -101,25 +69,13 @@
     "apps/interop": {
       "name": "@effect-oidc/interop",
       "dependencies": {
-        "@effect-oidc/ciba": "workspace:*",
-        "@effect-oidc/client-documents": "workspace:*",
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/dpop": "workspace:*",
-        "@effect-oidc/grant-authorization-code": "workspace:*",
-        "@effect-oidc/grant-client-credentials": "workspace:*",
-        "@effect-oidc/grant-refresh-token": "workspace:*",
-        "@effect-oidc/http": "workspace:*",
-        "@effect-oidc/introspection": "workspace:*",
-        "@effect-oidc/mtls": "workspace:*",
-        "@effect-oidc/outgoing": "workspace:*",
-        "@effect-oidc/revocation": "workspace:*",
-        "@effect-oidc/ui-default": "workspace:*",
+        "@effect-oidc/provider": "workspace:*",
         "@effect/platform-bun": "4.1.7",
         "effect": "4.1.7",
       },
       "devDependencies": {
+        "@effect-oidc/end-to-end": "workspace:*",
         "@effect-oidc/lint": "workspace:*",
-        "@effect-oidc/tests": "workspace:*",
         "@effect/tsgo": "0.74.1",
         "@effect/vitest": "4.1.7",
         "@types/bun": "1.4.3",
@@ -133,35 +89,12 @@
     "apps/product": {
       "name": "@effect-oidc/product",
       "dependencies": {
-        "@effect-oidc/client-assertion": "workspace:*",
-        "@effect-oidc/client-documents": "workspace:*",
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/federated-credentials": "workspace:*",
-        "@effect-oidc/grant-authorization-code": "workspace:*",
-        "@effect-oidc/grant-client-credentials": "workspace:*",
-        "@effect-oidc/grant-device": "workspace:*",
-        "@effect-oidc/grant-refresh-token": "workspace:*",
-        "@effect-oidc/http": "workspace:*",
-        "@effect-oidc/introspection": "workspace:*",
         "@effect-oidc/ip-location": "workspace:*",
-        "@effect-oidc/jwt-access-token": "workspace:*",
-        "@effect-oidc/keys-rotating": "workspace:*",
         "@effect-oidc/ldap": "workspace:*",
-        "@effect-oidc/logout": "workspace:*",
-        "@effect-oidc/logout-backchannel": "workspace:*",
-        "@effect-oidc/logout-frontchannel": "workspace:*",
-        "@effect-oidc/outgoing": "workspace:*",
-        "@effect-oidc/pairwise": "workspace:*",
-        "@effect-oidc/par": "workspace:*",
-        "@effect-oidc/registration": "workspace:*",
-        "@effect-oidc/request-object": "workspace:*",
-        "@effect-oidc/resource-indicators": "workspace:*",
-        "@effect-oidc/revocation": "workspace:*",
+        "@effect-oidc/provider": "workspace:*",
         "@effect-oidc/scim": "workspace:*",
         "@effect-oidc/smtp": "workspace:*",
-        "@effect-oidc/store-sql": "workspace:*",
         "@effect-oidc/totp": "workspace:*",
-        "@effect-oidc/ui-default": "workspace:*",
         "@effect-oidc/webauthn": "workspace:*",
         "@effect/platform-bun": "4.1.7",
         "@effect/sql-pg": "4.1.7",
@@ -184,22 +117,7 @@
     "apps/server": {
       "name": "@effect-oidc/server",
       "dependencies": {
-        "@effect-oidc/client-assertion": "workspace:*",
-        "@effect-oidc/client-documents": "workspace:*",
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/grant-authorization-code": "workspace:*",
-        "@effect-oidc/grant-refresh-token": "workspace:*",
-        "@effect-oidc/http": "workspace:*",
-        "@effect-oidc/introspection": "workspace:*",
-        "@effect-oidc/keys-rotating": "workspace:*",
-        "@effect-oidc/logout": "workspace:*",
-        "@effect-oidc/logout-backchannel": "workspace:*",
-        "@effect-oidc/logout-frontchannel": "workspace:*",
-        "@effect-oidc/outgoing": "workspace:*",
-        "@effect-oidc/registration": "workspace:*",
-        "@effect-oidc/revocation": "workspace:*",
-        "@effect-oidc/store-sql": "workspace:*",
-        "@effect-oidc/ui-default": "workspace:*",
+        "@effect-oidc/provider": "workspace:*",
         "@effect/platform-bun": "4.1.7",
         "@effect/sql-pg": "4.1.7",
         "@effect/sql-sqlite-bun": "4.1.7",
@@ -231,319 +149,38 @@
         "typescript": "7.0.2",
       },
     },
-    "packages/ciba": {
-      "name": "@effect-oidc/ciba",
-      "version": "0.0.0",
+    "packages/end-to-end": {
+      "name": "@effect-oidc/end-to-end",
       "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/grant-device": "workspace:*",
-        "@effect-oidc/outgoing": "workspace:*",
+        "@effect-oidc/ber": "workspace:*",
+        "@effect-oidc/ip-location": "workspace:*",
+        "@effect-oidc/ldap": "workspace:*",
+        "@effect-oidc/provider": "workspace:*",
+        "@effect-oidc/scim": "workspace:*",
+        "@effect-oidc/smtp": "workspace:*",
+        "@effect-oidc/totp": "workspace:*",
+        "@effect-oidc/webauthn": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
         "@effect-oidc/lint": "workspace:*",
+        "@effect/platform-bun": "4.1.7",
+        "@effect/sql-pglite": "4.1.7",
+        "@effect/sql-sqlite-bun": "4.1.7",
         "@effect/tsgo": "0.74.1",
+        "@effect/vitest": "4.1.7",
         "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.1.2",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
         "typescript": "7.0.2",
-      },
-    },
-    "packages/client-assertion": {
-      "name": "@effect-oidc/client-assertion",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/client-documents": "workspace:*",
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/client-documents": {
-      "name": "@effect-oidc/client-documents",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/outgoing": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/core": {
-      "name": "@effect-oidc/core",
-      "version": "0.0.0",
-      "dependencies": {
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/dpop": {
-      "name": "@effect-oidc/dpop",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/fapi": {
-      "name": "@effect-oidc/fapi",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/federated-credentials": {
-      "name": "@effect-oidc/federated-credentials",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/client-documents": "workspace:*",
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/grant-authorization-code": {
-      "name": "@effect-oidc/grant-authorization-code",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/grant-client-credentials": {
-      "name": "@effect-oidc/grant-client-credentials",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/grant-device": {
-      "name": "@effect-oidc/grant-device",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/grant-refresh-token": {
-      "name": "@effect-oidc/grant-refresh-token",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/grant-token-exchange": {
-      "name": "@effect-oidc/grant-token-exchange",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/http": {
-      "name": "@effect-oidc/http",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/http-api": {
-      "name": "@effect-oidc/http-api",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/http": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/implicit": {
-      "name": "@effect-oidc/implicit",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/introspection": {
-      "name": "@effect-oidc/introspection",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
+        "vitest": "5.1.2",
       },
     },
     "packages/ip-location": {
       "name": "@effect-oidc/ip-location",
       "version": "0.0.0",
       "dependencies": {
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/jarm": {
-      "name": "@effect-oidc/jarm",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/jwt-access-token": {
-      "name": "@effect-oidc/jwt-access-token",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/keys-rotating": {
-      "name": "@effect-oidc/keys-rotating",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -586,130 +223,11 @@
         "vitest": "5.1.2",
       },
     },
-    "packages/logout": {
-      "name": "@effect-oidc/logout",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/logout-backchannel": {
-      "name": "@effect-oidc/logout-backchannel",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/logout": "workspace:*",
-        "@effect-oidc/outgoing": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/logout-frontchannel": {
-      "name": "@effect-oidc/logout-frontchannel",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/logout": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/mtls": {
-      "name": "@effect-oidc/mtls",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/ber": "workspace:*",
-        "@effect-oidc/client-documents": "workspace:*",
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/outgoing": {
-      "name": "@effect-oidc/outgoing",
-      "version": "0.0.0",
-      "dependencies": {
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/pairwise": {
-      "name": "@effect-oidc/pairwise",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/client-documents": "workspace:*",
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/registration": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/par": {
-      "name": "@effect-oidc/par",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
     "packages/proofs": {
       "name": "@effect-oidc/proofs",
       "version": "0.0.0",
       "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/grant-device": "workspace:*",
+        "@effect-oidc/provider": "workspace:*",
         "effect": "4.1.7",
         "z3-solver": "5.4.1",
       },
@@ -726,95 +244,11 @@
         "vitest": "5.1.2",
       },
     },
-    "packages/rar": {
-      "name": "@effect-oidc/rar",
+    "packages/provider": {
+      "name": "@effect-oidc/provider",
       "version": "0.0.0",
       "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/registration": {
-      "name": "@effect-oidc/registration",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/client-documents": "workspace:*",
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/request-object": {
-      "name": "@effect-oidc/request-object",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/client-documents": "workspace:*",
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/resource-indicators": {
-      "name": "@effect-oidc/resource-indicators",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/revocation": {
-      "name": "@effect-oidc/revocation",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/rpc": {
-      "name": "@effect-oidc/rpc",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/keys-rotating": "workspace:*",
-        "@effect-oidc/registration": "workspace:*",
+        "@effect-oidc/ber": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -830,25 +264,7 @@
       "name": "@effect-oidc/scim",
       "version": "0.0.0",
       "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/outgoing": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/session-management": {
-      "name": "@effect-oidc/session-management",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/http": "workspace:*",
+        "@effect-oidc/provider": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -875,109 +291,11 @@
         "typescript": "7.0.2",
       },
     },
-    "packages/store-sql": {
-      "name": "@effect-oidc/store-sql",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/tests": {
-      "name": "@effect-oidc/tests",
-      "dependencies": {
-        "@effect-oidc/ber": "workspace:*",
-        "@effect-oidc/ciba": "workspace:*",
-        "@effect-oidc/client-assertion": "workspace:*",
-        "@effect-oidc/client-documents": "workspace:*",
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/dpop": "workspace:*",
-        "@effect-oidc/fapi": "workspace:*",
-        "@effect-oidc/federated-credentials": "workspace:*",
-        "@effect-oidc/grant-authorization-code": "workspace:*",
-        "@effect-oidc/grant-client-credentials": "workspace:*",
-        "@effect-oidc/grant-device": "workspace:*",
-        "@effect-oidc/grant-refresh-token": "workspace:*",
-        "@effect-oidc/grant-token-exchange": "workspace:*",
-        "@effect-oidc/http": "workspace:*",
-        "@effect-oidc/http-api": "workspace:*",
-        "@effect-oidc/implicit": "workspace:*",
-        "@effect-oidc/introspection": "workspace:*",
-        "@effect-oidc/ip-location": "workspace:*",
-        "@effect-oidc/jarm": "workspace:*",
-        "@effect-oidc/jwt-access-token": "workspace:*",
-        "@effect-oidc/keys-rotating": "workspace:*",
-        "@effect-oidc/ldap": "workspace:*",
-        "@effect-oidc/logout": "workspace:*",
-        "@effect-oidc/logout-backchannel": "workspace:*",
-        "@effect-oidc/logout-frontchannel": "workspace:*",
-        "@effect-oidc/mtls": "workspace:*",
-        "@effect-oidc/outgoing": "workspace:*",
-        "@effect-oidc/pairwise": "workspace:*",
-        "@effect-oidc/par": "workspace:*",
-        "@effect-oidc/rar": "workspace:*",
-        "@effect-oidc/registration": "workspace:*",
-        "@effect-oidc/request-object": "workspace:*",
-        "@effect-oidc/resource-indicators": "workspace:*",
-        "@effect-oidc/revocation": "workspace:*",
-        "@effect-oidc/rpc": "workspace:*",
-        "@effect-oidc/scim": "workspace:*",
-        "@effect-oidc/session-management": "workspace:*",
-        "@effect-oidc/smtp": "workspace:*",
-        "@effect-oidc/store-sql": "workspace:*",
-        "@effect-oidc/totp": "workspace:*",
-        "@effect-oidc/ui-default": "workspace:*",
-        "@effect-oidc/webauthn": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/platform-bun": "4.1.7",
-        "@effect/sql-pglite": "4.1.7",
-        "@effect/sql-sqlite-bun": "4.1.7",
-        "@effect/tsgo": "0.74.1",
-        "@effect/vitest": "4.1.7",
-        "@types/bun": "1.4.3",
-        "@vitest/coverage-istanbul": "5.1.2",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-        "vitest": "5.1.2",
-      },
-    },
     "packages/totp": {
       "name": "@effect-oidc/totp",
       "version": "0.0.0",
       "dependencies": {
-        "@effect-oidc/core": "workspace:*",
-        "effect": "4.1.7",
-      },
-      "devDependencies": {
-        "@effect-oidc/lint": "workspace:*",
-        "@effect/tsgo": "0.74.1",
-        "@types/bun": "1.4.3",
-        "oxfmt": "0.80.0",
-        "oxlint": "1.95.0",
-        "typescript": "7.0.2",
-      },
-    },
-    "packages/ui-default": {
-      "name": "@effect-oidc/ui-default",
-      "version": "0.0.0",
-      "dependencies": {
-        "@effect-oidc/ciba": "workspace:*",
-        "@effect-oidc/core": "workspace:*",
-        "@effect-oidc/grant-device": "workspace:*",
-        "@effect-oidc/http": "workspace:*",
-        "@effect-oidc/logout": "workspace:*",
+        "@effect-oidc/provider": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -993,7 +311,7 @@
       "name": "@effect-oidc/webauthn",
       "version": "0.0.0",
       "dependencies": {
-        "@effect-oidc/core": "workspace:*",
+        "@effect-oidc/provider": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -1025,103 +343,35 @@
 
     "@effect-oidc/ber": ["@effect-oidc/ber@workspace:packages/ber"],
 
-    "@effect-oidc/ciba": ["@effect-oidc/ciba@workspace:packages/ciba"],
-
-    "@effect-oidc/client-assertion": ["@effect-oidc/client-assertion@workspace:packages/client-assertion"],
-
-    "@effect-oidc/client-documents": ["@effect-oidc/client-documents@workspace:packages/client-documents"],
-
     "@effect-oidc/conformance": ["@effect-oidc/conformance@workspace:apps/conformance"],
-
-    "@effect-oidc/core": ["@effect-oidc/core@workspace:packages/core"],
 
     "@effect-oidc/docs": ["@effect-oidc/docs@workspace:apps/docs"],
 
-    "@effect-oidc/dpop": ["@effect-oidc/dpop@workspace:packages/dpop"],
+    "@effect-oidc/end-to-end": ["@effect-oidc/end-to-end@workspace:packages/end-to-end"],
 
     "@effect-oidc/examples": ["@effect-oidc/examples@workspace:apps/examples"],
 
-    "@effect-oidc/fapi": ["@effect-oidc/fapi@workspace:packages/fapi"],
-
-    "@effect-oidc/federated-credentials": ["@effect-oidc/federated-credentials@workspace:packages/federated-credentials"],
-
-    "@effect-oidc/grant-authorization-code": ["@effect-oidc/grant-authorization-code@workspace:packages/grant-authorization-code"],
-
-    "@effect-oidc/grant-client-credentials": ["@effect-oidc/grant-client-credentials@workspace:packages/grant-client-credentials"],
-
-    "@effect-oidc/grant-device": ["@effect-oidc/grant-device@workspace:packages/grant-device"],
-
-    "@effect-oidc/grant-refresh-token": ["@effect-oidc/grant-refresh-token@workspace:packages/grant-refresh-token"],
-
-    "@effect-oidc/grant-token-exchange": ["@effect-oidc/grant-token-exchange@workspace:packages/grant-token-exchange"],
-
-    "@effect-oidc/http": ["@effect-oidc/http@workspace:packages/http"],
-
-    "@effect-oidc/http-api": ["@effect-oidc/http-api@workspace:packages/http-api"],
-
-    "@effect-oidc/implicit": ["@effect-oidc/implicit@workspace:packages/implicit"],
-
     "@effect-oidc/interop": ["@effect-oidc/interop@workspace:apps/interop"],
 
-    "@effect-oidc/introspection": ["@effect-oidc/introspection@workspace:packages/introspection"],
-
     "@effect-oidc/ip-location": ["@effect-oidc/ip-location@workspace:packages/ip-location"],
-
-    "@effect-oidc/jarm": ["@effect-oidc/jarm@workspace:packages/jarm"],
-
-    "@effect-oidc/jwt-access-token": ["@effect-oidc/jwt-access-token@workspace:packages/jwt-access-token"],
-
-    "@effect-oidc/keys-rotating": ["@effect-oidc/keys-rotating@workspace:packages/keys-rotating"],
 
     "@effect-oidc/ldap": ["@effect-oidc/ldap@workspace:packages/ldap"],
 
     "@effect-oidc/lint": ["@effect-oidc/lint@workspace:packages/lint"],
 
-    "@effect-oidc/logout": ["@effect-oidc/logout@workspace:packages/logout"],
-
-    "@effect-oidc/logout-backchannel": ["@effect-oidc/logout-backchannel@workspace:packages/logout-backchannel"],
-
-    "@effect-oidc/logout-frontchannel": ["@effect-oidc/logout-frontchannel@workspace:packages/logout-frontchannel"],
-
-    "@effect-oidc/mtls": ["@effect-oidc/mtls@workspace:packages/mtls"],
-
-    "@effect-oidc/outgoing": ["@effect-oidc/outgoing@workspace:packages/outgoing"],
-
-    "@effect-oidc/pairwise": ["@effect-oidc/pairwise@workspace:packages/pairwise"],
-
-    "@effect-oidc/par": ["@effect-oidc/par@workspace:packages/par"],
-
     "@effect-oidc/product": ["@effect-oidc/product@workspace:apps/product"],
 
     "@effect-oidc/proofs": ["@effect-oidc/proofs@workspace:packages/proofs"],
 
-    "@effect-oidc/rar": ["@effect-oidc/rar@workspace:packages/rar"],
-
-    "@effect-oidc/registration": ["@effect-oidc/registration@workspace:packages/registration"],
-
-    "@effect-oidc/request-object": ["@effect-oidc/request-object@workspace:packages/request-object"],
-
-    "@effect-oidc/resource-indicators": ["@effect-oidc/resource-indicators@workspace:packages/resource-indicators"],
-
-    "@effect-oidc/revocation": ["@effect-oidc/revocation@workspace:packages/revocation"],
-
-    "@effect-oidc/rpc": ["@effect-oidc/rpc@workspace:packages/rpc"],
+    "@effect-oidc/provider": ["@effect-oidc/provider@workspace:packages/provider"],
 
     "@effect-oidc/scim": ["@effect-oidc/scim@workspace:packages/scim"],
 
     "@effect-oidc/server": ["@effect-oidc/server@workspace:apps/server"],
 
-    "@effect-oidc/session-management": ["@effect-oidc/session-management@workspace:packages/session-management"],
-
     "@effect-oidc/smtp": ["@effect-oidc/smtp@workspace:packages/smtp"],
 
-    "@effect-oidc/store-sql": ["@effect-oidc/store-sql@workspace:packages/store-sql"],
-
-    "@effect-oidc/tests": ["@effect-oidc/tests@workspace:packages/tests"],
-
     "@effect-oidc/totp": ["@effect-oidc/totp@workspace:packages/totp"],
-
-    "@effect-oidc/ui-default": ["@effect-oidc/ui-default@workspace:packages/ui-default"],
 
     "@effect-oidc/webauthn": ["@effect-oidc/webauthn@workspace:packages/webauthn"],
 

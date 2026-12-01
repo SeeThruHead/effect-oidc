@@ -1,4 +1,4 @@
-import { AccountId } from "@effect-oidc/core/Ids"
+import { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import * as Totp from "@effect-oidc/totp/Totp"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Fiber, Option, Redacted, Schema } from "effect"

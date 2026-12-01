@@ -1,4 +1,4 @@
-import { AccountId } from "@effect-oidc/core/Ids"
+import { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import { assert, layer } from "@effect/vitest"
 import { Array, Effect, Result } from "effect"
 import { TestClock } from "effect/testing"

@@ -1,4 +1,4 @@
-import { Approvers } from "@effect-oidc/ciba/Approvers"
+import { Approvers } from "@effect-oidc/provider/approval/Approvers"
 import { Context, Effect, Layer, Record, Ref, Schema } from "effect"
 import {
   Cookies,

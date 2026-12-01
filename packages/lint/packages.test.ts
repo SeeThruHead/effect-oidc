@@ -1,47 +1,87 @@
 import { assert, it } from "@effect/vitest"
-import { Effect, Schema } from "effect"
+import { Array, Effect, Schema } from "effect"
 
-const internal = new Set(["lint", "proofs", "tests"])
+const unshipped = new Set(["end-to-end", "lint", "proofs"])
 
 const Manifest = Schema.fromJsonString(
-  Schema.Struct({ dependencies: Schema.Record(Schema.String, Schema.String) }),
+  Schema.Struct({
+    dependencies: Schema.Record(Schema.String, Schema.String),
+    exports: Schema.Record(Schema.String, Schema.String),
+  }),
 )
 
 const isOurs = (name: string): boolean =>
   name === "effect" || name.startsWith("@effect/") || name.startsWith("@effect-oidc/")
 
-const shipped = [...new Bun.Glob("*/package.json").scanSync("..")].filter(
-  (path) => !internal.has(path.split("/")[0] ?? ""),
-)
+const shipped = [...new Bun.Glob("*/package.json").scanSync("..")]
+  .map((path) => path.split("/")[0] ?? "")
+  .filter((name) => !unshipped.has(name))
+
+const manifestOf = Effect.fnUntraced(function* (name: string) {
+  const text = yield* Effect.promise(() => Bun.file(`../${name}/package.json`).text())
+
+  return yield* Schema.decodeEffect(Manifest)(text)
+})
+
+const isPublic = (file: string): boolean =>
+  !file.endsWith(".test.ts") && !file.split("/").includes("internal")
+
+const filesIn = (name: string): ReadonlyArray<string> =>
+  [...new Bun.Glob("**/*.ts").scanSync(`../${name}/src`)].filter(isPublic)
+
+const isEntry = (file: string): boolean => /(?:^|\/)index\.ts$/.test(file)
+
+const addressOf = (file: string): string =>
+  isEntry(file) ? `./${file}`.replace(/\/index\.ts$/, "") : `./${file}`.replace(/\.ts$/, "")
+
+const nameOf = (file: string): string => file.replace(/^.*\//, "").replace(/\.ts$/, "")
+
+const folderOf = (file: string): string => file.replace(/[^/]+$/, "")
+
+const lineFor = (file: string): string =>
+  `export * as ${nameOf(file)} from "./${nameOf(file)}.ts"\n`
 
 it.effect.each(shipped)(
   "%s depends on Effect and on these packages only",
-  Effect.fn(function* (path) {
-    const text = yield* Effect.promise(() => Bun.file(`../${path}`).text())
-    const { dependencies } = yield* Schema.decodeEffect(Manifest)(text)
-    const foreign = Object.keys(dependencies).filter((name) => !isOurs(name))
+  Effect.fn(function* (name) {
+    const { dependencies } = yield* manifestOf(name)
+    const foreign = Object.keys(dependencies).filter((each) => !isOurs(each))
 
     assert.deepStrictEqual(foreign, [])
   }),
 )
 
-const modulesOf = (name: string): ReadonlyArray<string> =>
-  [...new Bun.Glob("*.ts").scanSync(`../${name}/src`)]
-    .filter((file) => file !== "index.ts")
-    .map((file) => file.replace(/\.ts$/, ""))
-
-const lineFor = (module: string): string => `export * as ${module} from "./${module}.ts"\n`
-
-it.effect.each(shipped.map((path) => path.split("/")[0] ?? ""))(
-  "%s has an entry point with every module",
+it.effect.each(shipped)(
+  "%s exports each public module by name, and nothing internal",
   Effect.fn(function* (name) {
-    const index = yield* Effect.promise(() => Bun.file(`../${name}/src/index.ts`).text())
-    const lines = index.split(/(?<=\n)/)
+    const { exports } = yield* manifestOf(name)
+    const listed = filesIn(name).map((file): [string, string] => [addressOf(file), `./src/${file}`])
 
-    assert.sameMembers(lines, modulesOf(name).map(lineFor))
+    assert.deepStrictEqual(exports, Object.fromEntries(listed))
+  }),
+)
+
+it.effect.each(shipped)(
+  "every folder of %s has an entry point with each of its public modules",
+  Effect.fn(function* (name) {
+    const files = filesIn(name)
+    const modules = files.filter((file) => !isEntry(file))
+    const folders = Array.dedupe(modules.map(folderOf))
+    const written = yield* Effect.forEach(folders, (folder) =>
+      Effect.promise(() => Bun.file(`../${name}/src/${folder}index.ts`).text()),
+    )
+    const wanted = folders.map((folder) =>
+      modules
+        .filter((file) => folderOf(file) === folder)
+        .toSorted()
+        .map(lineFor)
+        .join(""),
+    )
+
+    assert.deepStrictEqual(written, wanted)
   }),
 )
 
 it("finds the shipped packages", () => {
-  assert.includeMembers(shipped, ["core/package.json", "http/package.json"])
+  assert.includeMembers(shipped, ["provider", "smtp"])
 })

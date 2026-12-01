@@ -1,5 +1,5 @@
-import { Secrets } from "@effect-oidc/core/Secrets"
-import { Sessions } from "@effect-oidc/core/Sessions"
+import { Secrets } from "@effect-oidc/provider/storage/Secrets"
+import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import { LdapBroken } from "@effect-oidc/ldap/Connection"
 import { Directory, type Entry } from "@effect-oidc/ldap/Directory"
 import { FilterText } from "@effect-oidc/ldap/Filter"

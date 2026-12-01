@@ -1,4 +1,4 @@
-import { AccountProvider } from "@effect-oidc/core/AccountProvider"
+import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
 import { assert, describe, it, layer } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { Base64 } from "effect/encoding"

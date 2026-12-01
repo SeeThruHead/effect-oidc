@@ -1,6 +1,6 @@
-import { AccountId, ClientId } from "@effect-oidc/core/Ids"
-import { Issuer } from "@effect-oidc/core/Uris"
-import type { Networks } from "@effect-oidc/outgoing/Networks"
+import { AccountId, ClientId } from "@effect-oidc/provider/identifier/Ids"
+import { Issuer } from "@effect-oidc/provider/identifier/Uris"
+import type { Networks } from "@effect-oidc/provider/outgoing/Networks"
 import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { Yaml } from "effect/encoding"
 

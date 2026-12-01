@@ -1,5 +1,5 @@
-import { AccountProvider } from "@effect-oidc/core/AccountProvider"
-import { Authenticator, AuthenticatorError } from "@effect-oidc/ui-default/Authenticator"
+import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
+import { Authenticator, AuthenticatorError } from "@effect-oidc/provider/pages/Authenticator"
 import { Effect, Layer, Option } from "effect"
 import { Password } from "effect/crypto"
 import { RateLimiter } from "effect/persistence"

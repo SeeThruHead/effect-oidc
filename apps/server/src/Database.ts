@@ -1,4 +1,4 @@
-import * as SqlRecords from "@effect-oidc/store-sql/SqlRecords"
+import * as SqlRecords from "@effect-oidc/provider/sql/SqlRecords"
 import { PgClient } from "@effect/sql-pg"
 import { SqliteClient } from "@effect/sql-sqlite-bun"
 import { Effect, Layer, Redacted } from "effect"

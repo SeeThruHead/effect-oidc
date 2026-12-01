@@ -1,12 +1,12 @@
-import { ProviderConfig } from "@effect-oidc/core/ProviderConfig"
-import { Secrets } from "@effect-oidc/core/Secrets"
-import * as Table from "@effect-oidc/core/Table"
+import { ProviderConfig } from "@effect-oidc/provider/configuration/ProviderConfig"
+import { Secrets } from "@effect-oidc/provider/storage/Secrets"
+import * as Table from "@effect-oidc/provider/storage/Table"
 import {
   Resource,
   ResourceId,
   Resources,
   ResourcesUnavailable,
-} from "@effect-oidc/resource-indicators/Resources"
+} from "@effect-oidc/provider/resource-indicators/Resources"
 import { Array, Context, Effect, Layer, Option, Schema } from "effect"
 
 const KEY = "all"

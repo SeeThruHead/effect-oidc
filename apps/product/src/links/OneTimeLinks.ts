@@ -1,6 +1,6 @@
-import { AccountId } from "@effect-oidc/core/Ids"
-import { Secrets } from "@effect-oidc/core/Secrets"
-import * as Table from "@effect-oidc/core/Table"
+import { AccountId } from "@effect-oidc/provider/identifier/Ids"
+import { Secrets } from "@effect-oidc/provider/storage/Secrets"
+import * as Table from "@effect-oidc/provider/storage/Table"
 import { Context, DateTime, Effect, Layer, Option, Schema, type Duration } from "effect"
 
 export const LinkToken = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/)).pipe(

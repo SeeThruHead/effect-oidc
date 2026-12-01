@@ -114,8 +114,15 @@ describe("a reply", () => {
       assert.include(body, Scripts.submit.code)
       assert.include(policy, `script-src ${Scripts.submit.source}`)
       assert.include(policy, "frame-src 'none'")
+      assert.include(policy, "form-action 'self' https:;")
     }),
   )
+
+  it("that leads to an app may send its form on by that app's own scheme", () => {
+    assert.strictEqual(Replies.formsTo("https://a.example/cb"), "'self' https:")
+    assert.strictEqual(Replies.formsTo("http://127.0.0.1:1/cb"), "'self' https: http:")
+    assert.strictEqual(Replies.formsTo("com.example.app:/cb"), "'self' https: com.example.app:")
+  })
 
   it.effect("that signs out may frame only the apps it tells", () =>
     Effect.gen(function* () {
@@ -139,7 +146,7 @@ describe("a reply", () => {
       assert.strictEqual(headers.get("referrer-policy"), "no-referrer")
       assert.strictEqual(
         headers.get("content-security-policy"),
-        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; script-src 'none'; connect-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; script-src 'none'; connect-src 'none'; frame-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
       )
     }),
   )

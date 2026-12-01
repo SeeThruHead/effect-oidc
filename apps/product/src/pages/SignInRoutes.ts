@@ -1,6 +1,7 @@
 import { Interactions } from "@effect-oidc/provider/interaction/Interactions"
 import { formOf, respond } from "@effect-oidc/provider/http/HttpEndpoints"
 import { HttpOptions } from "@effect-oidc/provider/http/HttpOptions"
+import { formsTo } from "@effect-oidc/provider/http/Replies"
 import { Pages } from "@effect-oidc/provider/pages/Pages"
 import * as Problems from "@effect-oidc/provider/pages/Problems"
 import { render } from "@effect-oidc/provider/pages/Shell"
@@ -103,7 +104,10 @@ export const layer = Layer.effectDiscard(
       const shown = yield* interactions.show(visit)
       const proven = yield* proof
       if (Option.isNone(proven))
-        return Problems.html(pages.signIn(refusedView(visit, shown, problem)), 401, pages.policy)
+        return Problems.html(pages.signIn(refusedView(visit, shown, problem)), 401, {
+          ...pages.policy,
+          forms: formsTo(shown.request.target.redirectUri),
+        })
 
       const { amr, asOf, user } = proven.value
       const answer = yield* interactions.signIn(visit, { account: user.id, amr, asOf })

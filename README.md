@@ -70,11 +70,9 @@ Chromium is looked for at `/usr/bin/chromium`; `CHROMIUM` says another place. `b
 
 ## Conformance
 
-The workflow `conformance` is made to run every plan here against the suite, on `main` when the provider or the
-deployment under test changes. It has not yet run on `main`: all but Implicit and Hybrid passed in CI at `f66156a`,
-before the project was on GitHub, and those two were last run by hand, before the provider's folders were rearranged.
-[The results](conformance-results/README.md) committed now are of earlier commits, and will be replaced by those of the
-first run.
+CI runs every plan here against the suite, on `main` when the provider or the deployment under test changes, and on a
+pull request that changes the plans. [The results](conformance-results/README.md) say the commit and the run each came
+from, what Warning, Review and Skipped mean, and every test that is not a plain pass.
 
 | Plan                               | What                                        |
 | ---------------------------------- | ------------------------------------------- |

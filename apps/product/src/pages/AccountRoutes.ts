@@ -58,6 +58,8 @@ const SHOWN_EVENTS = 25
 
 const posted = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 
+const secret = { redactedParams: ["token"] }
+
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
@@ -94,7 +96,8 @@ export const layer = Layer.effectDiscard(
     const change = <E extends { readonly _tag: string; readonly message: string }, R>(
       path: HttpRouter.PathInput,
       handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
-    ) => router.add("POST", path, route(Effect.andThen(visitors.fromOurPages, handler)))
+      hidden: { readonly redactedParams?: ReadonlyArray<string> } = {},
+    ) => router.add("POST", path, route(Effect.andThen(visitors.fromOurPages, handler)), hidden)
 
     const showLink = Effect.gen(function* () {
       const { token } = yield* linkPath
@@ -256,8 +259,8 @@ export const layer = Layer.effectDiscard(
       return respond({ reply: { _tag: "LoggedOut", frames }, session: { _tag: "End" } }, options)
     })
 
-    yield* router.add("GET", "/link/:token", route(showLink))
-    yield* change("/link/:token", useLink)
+    yield* router.add("GET", "/link/:token", route(showLink), secret)
+    yield* change("/link/:token", useLink, secret)
     yield* router.add("GET", "/account", route(showAccount))
     yield* change("/account/names", saveNames)
     yield* change("/account/passkeys/options", startPasskey)

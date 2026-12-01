@@ -32,7 +32,7 @@ export const layer = Layer.effectDiscard(
       return respond(answer, options)
     })
 
-    yield* router.add("GET", "/logout/:id", route(ask))
-    yield* router.add("POST", "/logout/:id", route(confirm))
+    yield* router.add("GET", "/logout/:id", route(ask), { redactedParams: ["id"] })
+    yield* router.add("POST", "/logout/:id", route(confirm), { redactedParams: ["id"] })
   }),
 )

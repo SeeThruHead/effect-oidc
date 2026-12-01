@@ -31,6 +31,8 @@ const visitOf = Effect.gen(function* () {
   return visit
 })
 
+const secret = { redactedParams: ["id"] }
+
 const form = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 
 export const layerOptions = (settings: { readonly stateCookie: boolean } & CertificateHeader) =>
@@ -136,10 +138,10 @@ export const layer = Layer.effectDiscard(
       return respond(answer, options)
     })
 
-    yield* router.add("GET", "/interaction/:id", route(ask))
-    yield* router.add("POST", "/interaction/:id/sign-in", route(signIn))
-    yield* router.add("POST", "/interaction/:id/keep", route(keep))
-    yield* router.add("POST", "/interaction/:id/consent", route(consent))
-    yield* router.add("POST", "/interaction/:id/deny", route(deny))
+    yield* router.add("GET", "/interaction/:id", route(ask), secret)
+    yield* router.add("POST", "/interaction/:id/sign-in", route(signIn), secret)
+    yield* router.add("POST", "/interaction/:id/keep", route(keep), secret)
+    yield* router.add("POST", "/interaction/:id/consent", route(consent), secret)
+    yield* router.add("POST", "/interaction/:id/deny", route(deny), secret)
   }),
 )

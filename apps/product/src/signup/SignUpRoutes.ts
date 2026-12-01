@@ -131,6 +131,8 @@ const signUpsPage = (view: {
       ),
   )
 
+const secret = { redactedParams: ["token"] }
+
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
@@ -234,8 +236,9 @@ export const layer = Layer.effectDiscard(
       "GET",
       "/sign-up/:token",
       route(Effect.map(tokenPath, ({ token }) => showSignUp(`${OPEN_PATH}/${token}`))),
+      secret,
     )
-    yield* router.add("POST", "/sign-up/:token", route(byLink))
+    yield* router.add("POST", "/sign-up/:token", route(byLink), secret)
     yield* guard.view(ADMIN_PATH, showAdmin(usualOffer, undefined))
     yield* guard.change(ADMIN_PATH, offer)
     yield* guard.change("/admin/sign-ups/:id/withdraw", withdraw)

@@ -35,7 +35,7 @@ export const layer = Layer.effectDiscard(
 
     const done = Effect.map(decodeResult, ({ result }) => html(pages.approvalDone(result), 200))
 
-    yield* router.add("GET", `${APPROVE_PATH}/:id`, route(open))
+    yield* router.add("GET", `${APPROVE_PATH}/:id`, route(open), { redactedParams: ["id"] })
     yield* router.add("GET", `${APPROVE_PATH}/done/:result`, route(done))
   }),
 )

@@ -85,6 +85,8 @@
     "./http/Html": "./src/http/Html.ts",
     "./http/HttpEndpoints": "./src/http/HttpEndpoints.ts",
     "./http/HttpOptions": "./src/http/HttpOptions.ts",
+    "./http/NotFound": "./src/http/NotFound.ts",
+    "./http/QuietTracer": "./src/http/QuietTracer.ts",
     "./http/Replies": "./src/http/Replies.ts",
     "./identifier": "./src/identifier/index.ts",
     "./identifier/Ids": "./src/identifier/Ids.ts",

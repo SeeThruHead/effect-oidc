@@ -1,3 +1,4 @@
+import * as QuietTracer from "@effect-oidc/provider/http/QuietTracer"
 import { BunCrypto, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
 import { Console, Effect, Layer, Option } from "effect"
 import { Argument, Command } from "effect/cli"
@@ -19,10 +20,16 @@ const Telemetry = Layer.unwrap(
     Option.match(otlp, {
       onNone: () => Layer.empty,
       onSome: (baseUrl) =>
-        Otlp.layer({
-          baseUrl,
-          resource: { serviceName: "effect-oidc-product", serviceVersion: VERSION },
-        }).pipe(Layer.provide(OtlpSerialization.layerJson), Layer.provide(FetchHttpClient.layer)),
+        QuietTracer.layer.pipe(
+          Layer.provideMerge(
+            Otlp.layer({
+              baseUrl,
+              resource: { serviceName: "effect-oidc-product", serviceVersion: VERSION },
+            }),
+          ),
+          Layer.provide(OtlpSerialization.layerJson),
+          Layer.provide(FetchHttpClient.layer),
+        ),
     }),
   ),
 )

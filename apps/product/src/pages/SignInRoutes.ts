@@ -28,6 +28,8 @@ const NO_MATCH = "That did not match. Check the username, password and code."
 
 const posted = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 
+const secret = { redactedParams: ["id"] }
+
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
@@ -143,16 +145,18 @@ export const layer = Layer.effectDiscard(
       return Problems.html(onSheet(linkSentSheet(appName)), 200)
     })
 
-    yield* router.add("POST", "/interaction/:id/passkey-options", route(startForApp))
+    yield* router.add("POST", "/interaction/:id/passkey-options", route(startForApp), secret)
     yield* router.add(
       "POST",
       "/interaction/:id/passkey",
       route(finishForApp(withPasskey, NOT_RECOGNISED)),
+      secret,
     )
     yield* router.add(
       "POST",
       "/interaction/:id/password",
       route(finishForApp(withPassword, NO_MATCH)),
+      secret,
     )
     yield* router.add("GET", "/sign-in", showOwn(undefined, 200))
     yield* router.add("POST", "/sign-in/passkey-options", route(challenge))

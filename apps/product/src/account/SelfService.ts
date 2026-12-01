@@ -15,6 +15,8 @@ import {
   type SessionView,
   type Unavailable,
 } from "../api/Contract.ts"
+import { mayUse } from "../access/ClientAccess.ts"
+import { Clients } from "../clients/Clients.ts"
 import { SignOut } from "../access/SignOut.ts"
 import { AuditLog, type AuditEntry, type Seen } from "../audit/AuditLog.ts"
 import type { User } from "../users/User.ts"
@@ -36,6 +38,8 @@ type Done<A> = Effect.Effect<A, Refused | Unavailable>
 
 type Names = Pick<User, "firstName" | "lastName">
 
+export type Launchable = { readonly name: string; readonly address: string }
+
 export class SelfService extends Context.Service<
   SelfService,
   {
@@ -47,6 +51,7 @@ export class SelfService extends Context.Service<
     readonly endSession: (me: User, id: SessionId) => Done<void>
     readonly signOutEverywhere: (me: User, seen: Seen) => Done<Frames>
     readonly apps: (me: User) => Done<ReadonlyArray<typeof AppView.Type>>
+    readonly launchable: (me: User) => Done<ReadonlyArray<Launchable>>
     readonly revokeApp: (me: User, grant: GrantId) => Done<void>
     readonly keys: (me: User) => Done<ReadonlyArray<typeof ApiKeyView.Type>>
     readonly createKey: (me: User, key: NewKey, seen: Seen) => Done<Redacted.Redacted>
@@ -60,6 +65,7 @@ export class SelfService extends Context.Service<
       const apiKeys = yield* ApiKeys
       const auditLog = yield* AuditLog
       const clients = yield* ClientRegistry
+      const known = yield* Clients
       const grants = yield* Grants
       const keys = yield* Passkeys
       const open = yield* Sessions
@@ -129,6 +135,20 @@ export class SelfService extends Context.Service<
         )
       }, answering)
 
+      const launchable = Effect.fn("SelfService.launchable")(function* (me: User) {
+        const all = yield* known.list
+        const mine = yield* Effect.filter(all, ({ id }) =>
+          Effect.map(
+            clients.find(id),
+            Option.exists((client) => mayUse(client, me)),
+          ),
+        )
+
+        return mine.flatMap(({ settings: { launchUri, name } }): ReadonlyArray<Launchable> =>
+          launchUri === undefined ? [] : [{ name, address: launchUri }],
+        )
+      }, answering)
+
       const revokeApp = Effect.fn("SelfService.revokeApp")(function* (me: User, grant: GrantId) {
         const given = yield* grants.ofAccount(me.id)
         if (!given.some(({ id }) => id === grant))
@@ -171,6 +191,7 @@ export class SelfService extends Context.Service<
         endSession,
         signOutEverywhere,
         apps,
+        launchable,
         revokeApp,
         keys: (me) => answering(Effect.map(apiKeys.ofAccount(me.id), (own) => own.map(apiKeyView))),
         createKey,

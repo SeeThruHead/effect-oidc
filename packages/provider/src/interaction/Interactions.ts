@@ -4,7 +4,12 @@ import type { AuthorizationRequest } from "../authorization/AuthorizationRequest
 import type { Client } from "../client/Client.ts"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
 import { Consents } from "./Consents.ts"
-import type { Answer } from "../endpoint/Endpoint.ts"
+import { answer, type Answer } from "../endpoint/Endpoint.ts"
+import { ProviderConfig } from "../configuration/ProviderConfig.ts"
+import { Endings } from "../account/Endings.ts"
+import * as Features from "../feature/Features.ts"
+import { WebUrl } from "../identifier/Uris.ts"
+import { SignInHolders } from "./SignInHolders.ts"
 import type { SignIn } from "../grant/Grant.ts"
 import {
   Scope,
@@ -22,7 +27,7 @@ import * as Table from "../storage/Table.ts"
 export class InteractionGone extends Schema.TaggedError<
   InteractionGone,
   { readonly brand: unique symbol }
->()("InteractionGone", {}) {
+>()("InteractionGone", { next: Schema.optionalKey(Schema.String) }) {
   override get message() {
     return "this sign-in is no longer open; start again from the app"
   }
@@ -32,6 +37,19 @@ export class InteractionsUnavailable extends Schema.TaggedError<
   InteractionsUnavailable,
   { readonly brand: unique symbol }
 >()("InteractionsUnavailable", { cause: Schema.Defect() }) {}
+
+export class SignInHeld extends Schema.TaggedError<SignInHeld, { readonly brand: unique symbol }>()(
+  "SignInHeld",
+  { app: Schema.String },
+) {
+  override get message() {
+    return `you are signed in, but ${this.app} asked too long ago; go back to it to go on`
+  }
+
+  get problemPage() {
+    return { code: "signed_in", status: 200, title: "You are signed in" }
+  }
+}
 
 export type InteractionError = InteractionGone | InteractionsUnavailable
 
@@ -52,18 +70,31 @@ type Opened = Omit<Shown, "details"> & {
   readonly performed: Performed
   readonly browser: BrowserToken
   readonly session: Option.Option<Session>
+  readonly isLate: boolean
 }
 
-const gone = new InteractionGone()
+const decodeInitiation = Schema.decodeUnknownOption(Schema.Struct({ initiate_login_uri: WebUrl }))
+
+const withIssuer = (uri: string, issuer: string): string => {
+  const location = new URL(uri)
+  const query = new URLSearchParams([...location.searchParams.entries(), ["iss", issuer]])
+
+  return `${location.origin}${location.pathname}?${query.toString()}`
+}
+
+const gone = new InteractionGone({})
 
 const isGone = Schema.is(InteractionGone)
 
 const found = <A, E>(effect: Effect.Effect<Option.Option<A>, E>) =>
   Effect.flatMap(effect, Option.match({ onNone: () => Effect.fail(gone), onSome: Effect.succeed }))
 
-const asInteractionError = Effect.mapError((error: { readonly _tag: string }) =>
-  isGone(error) ? error : new InteractionsUnavailable({ cause: error }),
-)
+const asInteraction = (error: { readonly _tag: string }): InteractionError =>
+  isGone(error) ? error : new InteractionsUnavailable({ cause: error })
+
+const asInteractionError = Effect.mapError(asInteraction)
+
+const isHeld = Schema.is(SignInHeld)
 
 const answersAs = (session: Option.Option<Session>, question: Question): boolean => {
   if (question._tag === "Login") return true
@@ -79,7 +110,7 @@ export class Interactions extends Context.Service<
     readonly signIn: (
       visit: Visit,
       signIn: Omit<SignIn, "at">,
-    ) => Effect.Effect<Answer, InteractionError>
+    ) => Effect.Effect<Answer, InteractionError | SignInHeld>
     readonly keepAccount: (visit: Visit) => Effect.Effect<Answer, InteractionError>
     readonly consent: (
       visit: Visit,
@@ -91,13 +122,22 @@ export class Interactions extends Context.Service<
   static readonly layer = Layer.effect(
     Interactions,
     Effect.gen(function* () {
+      const { issuer } = yield* ProviderConfig
       const authorization = yield* Authorization
+      const holders = yield* Features.view(SignInHolders)
       const clients = yield* ClientRegistry
       const consents = yield* Consents
       const extensions = yield* RequestExtensions
+      const endings = yield* Endings
       const secrets = yield* Secrets
       const sessions = yield* Sessions
       const table = yield* Table.makeSecret("interactions", Interaction)
+
+      const startOf = ({ metadata }: Client): { readonly next?: string } =>
+        Option.match(decodeInitiation(metadata), {
+          onNone: () => ({}),
+          onSome: ({ initiate_login_uri }) => ({ next: withIssuer(initiate_login_uri, issuer) }),
+        })
 
       const sessionOf = Effect.fnUntraced(function* (token: Option.Option<SessionToken>) {
         const current = yield* Effect.transposeOption(
@@ -113,16 +153,22 @@ export class Interactions extends Context.Service<
         const presented = yield* secrets.hash(browser)
         const now = yield* DateTime.now
         if (interaction.browser !== presented) return yield* gone
-        if (!DateTime.isLessThan(now, interaction.expiresAt)) return yield* gone
 
         const { performed, question, request } = interaction
+        const isLate = !DateTime.isLessThan(now, interaction.expiresAt)
+        const held = yield* holders.all
+        const client = yield* found(clients.find(request.client))
+        if (isLate && (held.length === 0 || question._tag === "Consent"))
+          return yield* new InteractionGone(startOf(client))
+
         const opened: Opened = {
-          client: yield* found(clients.find(request.client)),
+          client,
           request,
           performed,
           question,
           browser,
           session: yield* sessionOf(visit.session),
+          isLate,
         }
 
         return opened
@@ -139,6 +185,32 @@ export class Interactions extends Context.Service<
         return opened
       })
 
+      const takeInTime = Effect.fnUntraced(function* (visit: Visit, asked: ReadonlyArray<string>) {
+        const { isLate } = yield* look(visit)
+        if (isLate) return yield* gone
+
+        return yield* take(visit, asked)
+      })
+
+      const hold = Effect.fnUntraced(function* (
+        { browser, client, request }: Opened,
+        signIn: SignIn,
+      ) {
+        const all = yield* holders.all
+        yield* Effect.forEach(all, (holder) => holder.hold({ browser, request, signIn }), {
+          discard: true,
+        })
+        const { next } = startOf(client)
+        if (next === undefined) return yield* new SignInHeld({ app: client.name })
+
+        return answer({ _tag: "Redirect", location: next })
+      })
+
+      const dropHeld = Effect.fnUntraced(function* (browser: BrowserToken) {
+        const all = yield* holders.all
+        yield* Effect.forEach(all, (holder) => holder.drop(browser), { discard: true })
+      })
+
       const show = Effect.fn("Interactions.show")(function* (visit: Visit) {
         const { client, question, request } = yield* look(visit)
         const details = yield* extensions.describe(request.extensions)
@@ -146,26 +218,34 @@ export class Interactions extends Context.Service<
         return { client, question, request, details }
       }, asInteractionError)
 
-      const signIn = Effect.fn("Interactions.signIn")(function* (
-        visit: Visit,
-        details: Omit<SignIn, "at">,
-      ) {
-        const opened = yield* take(visit, ["Login", "Account"])
-        const at = yield* DateTime.now
-        const { session, token } = yield* sessions.start({ ...details, at })
-        yield* Effect.transposeOption(Option.map(opened.session, (old) => sessions.end(old)))
+      const signIn = Effect.fn("Interactions.signIn")(
+        function* (visit: Visit, details: Omit<SignIn, "at">) {
+          const opened = yield* take(visit, ["Login", "Account"])
+          const at = yield* DateTime.now
+          const { times } = yield* endings.of(details.account)
+          const signedIn: SignIn = { ...details, at, asOf: details.asOf ?? times }
+          if (opened.isLate) return yield* hold(opened, signedIn)
 
-        const answered = yield* authorization.advance({
-          ...opened,
-          performed: { ...opened.performed, login: true },
-          session: Option.some(session),
-        })
+          yield* dropHeld(opened.browser)
+          const { session, token } = yield* sessions.start(signedIn)
+          yield* Effect.transposeOption(Option.map(opened.session, (old) => sessions.end(old)))
 
-        return { ...answered, session: { _tag: "Start" as const, session: token, id: session.id } }
-      }, asInteractionError)
+          const answered = yield* authorization.advance({
+            ...opened,
+            performed: { ...opened.performed, login: true },
+            session: Option.some(session),
+          })
+
+          return {
+            ...answered,
+            session: { _tag: "Start" as const, session: token, id: session.id },
+          }
+        },
+        Effect.mapError((error) => (isHeld(error) ? error : asInteraction(error))),
+      )
 
       const keepAccount = Effect.fn("Interactions.keepAccount")(function* (visit: Visit) {
-        const opened = yield* take(visit, ["Account"])
+        const opened = yield* takeInTime(visit, ["Account"])
 
         return yield* authorization.advance({
           ...opened,
@@ -190,7 +270,8 @@ export class Interactions extends Context.Service<
       }, asInteractionError)
 
       const deny = Effect.fn("Interactions.deny")(function* (visit: Visit) {
-        const { request } = yield* look(visit)
+        const { isLate, request } = yield* look(visit)
+        if (isLate) return yield* gone
         yield* table.remove(visit.interaction)
 
         return yield* authorization.deny(
@@ -201,5 +282,5 @@ export class Interactions extends Context.Service<
 
       return Interactions.of({ show, signIn, keepAccount, consent, deny })
     }),
-  )
+  ).pipe(Layer.provide(Endings.layer))
 }

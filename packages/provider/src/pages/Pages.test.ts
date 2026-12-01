@@ -162,6 +162,9 @@ describe("the other pages", () => {
   })
 
   it("say what went wrong", () => {
+    const leading = pages.error({ code: "c", description: "d", title: "Done", next: "/on?a=1&b=2" })
+    assert.include(leading, "<h1>Done</h1>")
+    assert.include(leading, 'href="/on?a=1&#38;b=2"')
     const page = pages.error({ code: evil, description: evil })
 
     assert.include(page, `<p>${ESCAPED}</p><p><code>${ESCAPED}</code></p>`)

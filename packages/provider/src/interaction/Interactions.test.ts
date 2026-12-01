@@ -13,10 +13,11 @@ import { Secrets } from "../storage/Secrets.ts"
 import * as Table from "../storage/Table.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Foundation from "../testing/Foundation.ts"
-import { ada, callback, clientWith, scopesNamed } from "../testing/Samples.ts"
+import { ada, callback, clientWith, issuer, scopesNamed } from "../testing/Samples.ts"
 import { Consents } from "./Consents.ts"
 import { Interaction, nothingPerformed, type Question } from "./Interaction.ts"
 import { InteractionGone, Interactions, type Visit } from "./Interactions.ts"
+import { SignInHolders } from "./SignInHolders.ts"
 
 class Asked extends Context.Service<
   Asked,
@@ -76,6 +77,50 @@ const Live = Interactions.layer.pipe(
     ).pipe(Layer.provideMerge(Asked.layer)),
   ),
   Layer.provideMerge(Foundation.layer()),
+  Layer.provide(BunCrypto.layer),
+)
+
+class Holding extends Context.Service<Holding, Ref.Ref<ReadonlyArray<string>>>()(
+  "@effect-oidc/provider/interaction/test/Holding",
+) {
+  static readonly layer = Layer.effect(
+    Holding,
+    Effect.gen(function* () {
+      const done = yield* Ref.make<ReadonlyArray<string>>([])
+      const note = (text: string) => Ref.update(done, (all) => [...all, text])
+      yield* Features.add([
+        SignInHolders.entry("noting", {
+          hold: ({ request: { target }, signIn }) =>
+            note(`held ${signIn.account} ${String(signIn.asOf)} for ${target.client}`),
+          take: () => Effect.succeedNone,
+          drop: () => note("dropped"),
+        }),
+      ])
+
+      return done
+    }),
+  )
+}
+
+const web = clientWith()
+
+const led = clientWith({
+  id: ClientId.make("led"),
+  metadata: { initiate_login_uri: "https://app.example/start?kept=1" },
+})
+
+const HoldingLive = Interactions.layer.pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(
+      Recording,
+      Consents.layer,
+      Sessions.layer,
+      RequestExtensions.layer,
+      Described,
+      Holding.layer,
+    ).pipe(Layer.provideMerge(Asked.layer)),
+  ),
+  Layer.provideMerge(Foundation.layer({ clients: [web, led] })),
   Layer.provide(BunCrypto.layer),
 )
 
@@ -196,7 +241,7 @@ layer(Live)("an interaction", (it) => {
           [...before, after],
           ["InteractionGone", "InteractionGone", "InteractionGone"],
         )
-        assert.include(new InteractionGone().message, "start again")
+        assert.include(new InteractionGone({}).message, "start again")
       }),
     )
 
@@ -374,6 +419,102 @@ layer(Live)("an interaction", (it) => {
       ])
 
       tags.map((tag) => assert.strictEqual(tag, "InteractionsUnavailable"))
+    }),
+  )
+})
+
+const doneSince = Effect.flatMap(Holding, (done) => Ref.getAndSet(done, []))
+
+layer(HoldingLive)("an interaction that ran out, where a late sign-in is held", (it) => {
+  const late = Effect.fnUntraced(function* (question: Question, client = web.id) {
+    const visit = yield* opened(question, { request: { ...request, client } })
+    yield* TestClock.adjust("1 hour")
+
+    return visit
+  })
+
+  it.effect("still asks who it is, and holds the answer", () =>
+    Effect.gen(function* () {
+      const interactions = yield* Interactions
+      const sessions = yield* Sessions
+      const visit = yield* late(login)
+      const shown = yield* interactions.show(visit)
+      const error = yield* Effect.flip(interactions.signIn(visit, { account: ada.id }))
+      const again = yield* tagOf(interactions.signIn(visit, { account: ada.id }))
+
+      assert.strictEqual(shown.client.id, web.id)
+      assert.include(error, { _tag: "SignInHeld", app: web.name })
+      assert.include(error.message, web.name)
+      assert.deepInclude(error, {
+        problemPage: { code: "signed_in", status: 200, title: "You are signed in" },
+      })
+      assert.strictEqual(again, "InteractionGone")
+      assert.deepStrictEqual(yield* doneSince, ["held ada 0 for web"])
+      assert.deepStrictEqual(yield* sessions.ofAccount(ada.id), [])
+    }),
+  )
+
+  it.effect("keeps when the sign-in began, where that is known", () =>
+    Effect.gen(function* () {
+      const interactions = yield* Interactions
+      const visit = yield* late(account)
+      const { visit: known } = yield* signedIn(visit)
+      yield* Effect.flip(interactions.signIn(known, { account: ada.id, asOf: 7 }))
+
+      assert.deepStrictEqual(yield* doneSince, ["held ada 7 for web"])
+    }),
+  )
+
+  it.effect("leads to where the app starts a sign-in, when it says", () =>
+    Effect.gen(function* () {
+      const interactions = yield* Interactions
+      const visit = yield* late(login, led.id)
+      const { reply, session } = yield* interactions.signIn(visit, { account: ada.id })
+
+      assert.deepStrictEqual(reply, {
+        _tag: "Redirect",
+        location: `https://app.example/start?kept=1&iss=${encodeURIComponent(issuer)}`,
+      })
+      assert.strictEqual(session._tag, "Keep")
+    }),
+  )
+
+  it.effect("that takes no answer says where the app starts again", () =>
+    Effect.gen(function* () {
+      const interactions = yield* Interactions
+      const visit = yield* late(consent, led.id)
+      const error = yield* Effect.flip(interactions.show(visit))
+      const next = error._tag === "InteractionGone" ? error.next : undefined
+
+      assert.strictEqual(next, `https://app.example/start?kept=1&iss=${encodeURIComponent(issuer)}`)
+    }),
+  )
+
+  it.effect("takes no other answer", () =>
+    Effect.gen(function* () {
+      const interactions = yield* Interactions
+      const asked = yield* late(consent)
+      const { visit: known } = yield* signedIn(yield* late(account))
+      const asking = yield* late(login)
+      const tags = yield* Effect.all([
+        tagOf(interactions.show(asked)),
+        tagOf(interactions.keepAccount(known)),
+        tagOf(interactions.deny(asking)),
+      ])
+
+      tags.map((tag) => assert.strictEqual(tag, "InteractionGone"))
+    }),
+  )
+
+  it.effect("in time is answered as ever, and drops what was held", () =>
+    Effect.gen(function* () {
+      const interactions = yield* Interactions
+      yield* doneSince
+      const visit = yield* opened(login)
+      const { session } = yield* interactions.signIn(visit, { account: ada.id })
+
+      assert.strictEqual(session._tag, "Start")
+      assert.deepStrictEqual(yield* doneSince, ["dropped"])
     }),
   )
 })

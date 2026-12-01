@@ -9,6 +9,7 @@ import * as Features from "../feature/Features.ts"
 import type { Grant } from "../grant/Grant.ts"
 import { Grants } from "../grant/Grants.ts"
 import { BrowserToken, ClientId, InteractionId, SessionId, Subject } from "../identifier/Ids.ts"
+import { SignInHolders } from "../interaction/SignInHolders.ts"
 import { Sessions, type Session } from "../session/Sessions.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Foundation from "../testing/Foundation.ts"
@@ -33,6 +34,7 @@ class Seen extends Context.Service<
     readonly ended: Ref.Ref<ReadonlyArray<Ended>>
     readonly frames: Ref.Ref<ReadonlyArray<string>>
     readonly isBroken: Ref.Ref<boolean>
+    readonly dropped: Ref.Ref<ReadonlyArray<BrowserToken>>
     readonly whenTold: Ref.Ref<Effect.Effect<void, never, Grants>>
   }
 >()("@effect-oidc/provider/logout/test/Seen") {
@@ -42,6 +44,7 @@ class Seen extends Context.Service<
       const ended = yield* Ref.make<ReadonlyArray<Ended>>([])
       const frames = yield* Ref.make<ReadonlyArray<string>>([])
       const isBroken = yield* Ref.make(false)
+      const dropped = yield* Ref.make<ReadonlyArray<BrowserToken>>([])
       const whenTold = yield* Ref.make<Effect.Effect<void, never, Grants>>(Effect.void)
       const grants = yield* Grants
       yield* Features.add([
@@ -57,9 +60,14 @@ class Seen extends Context.Service<
           }),
         ),
         LogoutSteps.entry("b", () => Effect.succeed([])),
+        SignInHolders.entry("noting", {
+          hold: () => Effect.void,
+          take: () => Effect.succeedNone,
+          drop: (browser) => Ref.update(dropped, (all) => [...all, browser]),
+        }),
       ])
 
-      return Seen.of({ ended, frames, isBroken, whenTold })
+      return Seen.of({ dropped, ended, frames, isBroken, whenTold })
     }),
   )
 }
@@ -370,6 +378,20 @@ layer(Live)("an app that asks to sign the person out", (test) => {
         reply: { _tag: "Redirect", location: `${back}?state=a+b` },
       })
       assert.isTrue(yield* isOver(token))
+    }),
+  )
+
+  test.effect("has what was held for the browser dropped, signed in or not", () =>
+    Effect.gen(function* () {
+      const { dropped } = yield* Seen
+      const { token } = yield* signedIn
+      const [one, two] = [BrowserToken.make("1".repeat(43)), BrowserToken.make("2".repeat(43))]
+      yield* Ref.set(dropped, [])
+      yield* asked({ id_token_hint: "web" }, { session: token, browser: one })
+      yield* asked({}, { browser: two })
+      yield* asked({})
+
+      assert.deepStrictEqual(yield* Ref.get(dropped), [one, two])
     }),
   )
 

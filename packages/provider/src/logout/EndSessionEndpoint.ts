@@ -2,6 +2,7 @@ import * as Features from "../feature/Features.ts"
 import type { Client } from "../client/Client.ts"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
 import * as Endpoint from "../endpoint/Endpoint.ts"
+import { SignInHolders } from "../interaction/SignInHolders.ts"
 import { IdTokens, type VerifiedHint } from "../token/IdTokens.ts"
 import { BrowserToken, ClientId, InteractionId, SecretHash } from "../identifier/Ids.ts"
 import { InvalidRequest, orServerError } from "../endpoint/OAuthError.ts"
@@ -89,6 +90,7 @@ export class EndSessionEndpoint extends Context.Service<
       const clients = yield* ClientRegistry
       const idTokens = yield* IdTokens
       const logout = yield* Logout
+      const holders = yield* Features.view(SignInHolders)
       const secrets = yield* Secrets
       const sessions = yield* Sessions
       const confirmations = yield* Table.makeSecret("logouts", Confirmation)
@@ -162,6 +164,21 @@ export class EndSessionEndpoint extends Context.Service<
         }
       })
 
+      const leaving = Effect.fnUntraced(function* (
+        { browser }: Pick<Endpoint.Call, "browser">,
+        answered: Endpoint.Answer,
+      ) {
+        const all = yield* holders.all
+        const known = Option.toArray(Option.fromUndefinedOr(browser))
+        yield* Effect.forEach(
+          known,
+          (token) => Effect.forEach(all, (holder) => holder.drop(token), { discard: true }),
+          { discard: true },
+        )
+
+        return answered
+      })
+
       const endSession = Effect.fn("EndSessionEndpoint.endSession")(function* (
         call: Endpoint.Call,
       ) {
@@ -173,12 +190,12 @@ export class EndSessionEndpoint extends Context.Service<
         const client = yield* clientFor(Option.fromUndefinedOr(request.client_id), hint)
         const next = yield* nextFor(client, request.post_logout_redirect_uri, request.state)
         const session = yield* sessionOf(call)
-        if (Option.isNone(session)) return loggedOut([], next)
+        if (Option.isNone(session)) return yield* leaving(call, loggedOut([], next))
         if (!isAbout(session.value, hint)) return yield* askToConfirm(call, next)
 
         const frames = yield* logout.end(session.value)
 
-        return loggedOut(frames, next)
+        return yield* leaving(call, loggedOut(frames, next))
       }, orServerError)
 
       const open = Effect.fnUntraced(function* (visit: Visit) {
@@ -198,11 +215,11 @@ export class EndSessionEndpoint extends Context.Service<
           const { next } = yield* open(visit)
           yield* confirmations.remove(visit.interaction)
           const session = yield* sessionOf(visit.call)
-          if (Option.isNone(session)) return loggedOut([], next)
+          if (Option.isNone(session)) return yield* leaving(visit.call, loggedOut([], next))
 
           const frames = yield* logout.end(session.value)
 
-          return loggedOut(frames, next)
+          return yield* leaving(visit.call, loggedOut(frames, next))
         },
         Effect.mapError((error) =>
           isGone(error) ? error : new LogoutUnavailable({ cause: error }),

@@ -10,6 +10,7 @@ import { Subjects } from "@effect-oidc/provider/account/Subjects"
 import { FederatedCredentials } from "@effect-oidc/provider/federated-credentials/FederatedCredentials"
 import { AuthorizationCodeGrant } from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
 import { ClientCredentialsGrant } from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
+import { HeldSignIn } from "@effect-oidc/provider/held-sign-in/HeldSignIn"
 import { DeviceGrant } from "@effect-oidc/provider/device/DeviceGrant"
 import { RefreshTokenGrant } from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
 import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
@@ -162,6 +163,7 @@ const Features = Layer.mergeAll(
   FederatedCredentials.layer,
   PushedRequests.layer(),
   DeviceGrant.layer,
+  HeldSignIn.layer,
   ClientCredentialsGrant.layer,
   JwtAccessToken.layer(),
   ResourceIndicators.layer.pipe(Layer.provide(layerResources)),

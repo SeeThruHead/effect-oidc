@@ -6,6 +6,7 @@ import {
   use,
   useRefresh,
 } from "@effect-oidc/provider/grant/Lifecycle"
+import { take } from "@effect-oidc/provider/held-sign-in/HeldPolicy"
 import { all, any, decide, not, on, type Decision } from "@effect-oidc/provider/rule/Rule"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect } from "effect"
@@ -157,6 +158,50 @@ layer(Solver.layer)("grant lifecycle, for every state and input", (it) => {
             negate(atLeast(now.fact("now"), now.fact("until"))),
           ),
           now.is("Stands"),
+        ),
+      ),
+    )
+  })
+
+  describe("a sign-in held for the app's next request", () => {
+    const first = instantiate(take, "first")
+    const second = instantiate(take, "second", { taken: first.next("taken") })
+
+    it.effect("is taken at most once", () =>
+      proved([first, second], implies(first.is("Taken"), negate(second.is("Taken")))),
+    )
+
+    it.effect("is not taken once it was superseded", () =>
+      proved([first, second], implies(first.is("Superseded"), negate(second.is("Taken")))),
+    )
+
+    it.effect("answers nothing that may not ask", () =>
+      proved([first], implies(first.fact("promptNone"), negate(first.is("Taken")))),
+    )
+
+    it.effect("answers nothing after its time", () =>
+      proved(
+        [first],
+        implies(atLeast(first.fact("now"), first.fact("expiresAt")), negate(first.is("Taken"))),
+      ),
+    )
+
+    it.effect("answers a request for a new sign-in only when that is its own", () =>
+      proved(
+        [first],
+        implies(
+          both(first.fact("promptLogin"), negate(first.fact("isItsOwn"))),
+          negate(first.is("Taken")),
+        ),
+      ),
+    )
+
+    it.effect("never takes the place of another account's", () =>
+      proved(
+        [first],
+        implies(
+          both(first.fact("signedIn"), first.fact("otherAccount")),
+          negate(first.is("Taken")),
         ),
       ),
     )

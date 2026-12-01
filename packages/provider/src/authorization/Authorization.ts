@@ -7,7 +7,7 @@ import { answer, type Answer } from "../endpoint/Endpoint.ts"
 import { worksOffline, type CodeBinding, type Grant } from "../grant/Grant.ts"
 import { Grants } from "../grant/Grants.ts"
 import { BrowserToken, InteractionId } from "../identifier/Ids.ts"
-import { Interaction, type Performed, type Question } from "../interaction/Interaction.ts"
+import { Interaction, LATE, type Performed, type Question } from "../interaction/Interaction.ts"
 import {
   AccessDenied,
   ConsentRequired,
@@ -165,7 +165,7 @@ export class Authorization extends Context.Service<
             question,
             expiresAt,
           },
-          { expiresAt },
+          { expiresAt: DateTime.addDuration(expiresAt, LATE) },
         )
 
         return answer({ _tag: "Interact", interaction: id })

@@ -5,6 +5,12 @@ export SUITE_VERSION="${SUITE_VERSION:-release-v5.3.5}"
 export OP_URL="https://127.0.0.1:${OP_PORT:-19443}"
 export SUITE_API="https://127.0.0.1:${SUITE_PORT:-18443}"
 export FAPI_KEYS=.data/fapi-keys.json
+COMMIT="$(git rev-parse HEAD)"
+git diff --quiet HEAD -- ../../packages ../../apps ../../bun.lock || COMMIT="$COMMIT-dirty"
+export COMMIT
+if [ -n "${GITHUB_RUN_ID:-}" ]; then
+  export RUN="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+fi
 case "$1" in
   fapi2-*) plan="$1-final-test-plan" ;;
   fapi-ciba-*) plan="fapi-ciba-id1-test-plan" ;;

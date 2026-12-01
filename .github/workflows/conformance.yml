@@ -26,9 +26,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  suite:
+  plans:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 5
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        run: echo "names=$(jq -c 'map(.name)' apps/conformance/suite/plans.json)" >> "$GITHUB_OUTPUT"
+  suite:
+    needs: plans
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        plan: ${{ fromJson(needs.plans.outputs.names) }}
     defaults:
       run:
         working-directory: apps/conformance
@@ -37,22 +53,46 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - name: The OpenID Foundation's suite, every plan on main and two on a pull request
-        run: bun run suite:all ${{ github.event_name == 'pull_request' && 'basic config' || '' }}
-      - name: Results
-        if: github.event_name != 'pull_request'
-        run: |
-          bun run suite:summary
-          cat ../../conformance-results/README.md >> "$GITHUB_STEP_SUMMARY"
+      - name: The plan in the OpenID Foundation's suite
+        run: bun run suite:all ${{ matrix.plan }}
       - name: Stop
         if: always()
         run: bun run suite:down
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: conformance
+          name: result-${{ matrix.plan }}
+          path: conformance-results/${{ matrix.plan }}.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: log-${{ matrix.plan }}
+          path: apps/conformance/.data/op.log
+          include-hidden-files: true
+  results:
+    needs: suite
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Only results of this run
+        run: rm conformance-results/*.json conformance-results/README.md
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: result-*
+          path: conformance-results
+          merge-multiple: true
+      - name: Every plan has a result
+        run: |
+          cd apps/conformance && bun run suite:summary
+          cat ../../conformance-results/README.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: conformance-results
           path: |
             conformance-results/*.json
-            apps/conformance/.data/op.log
-          include-hidden-files: true
-          retention-days: 14
+            conformance-results/README.md

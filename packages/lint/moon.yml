@@ -14,6 +14,11 @@ tasks:
       - /tsconfig.base.json
       - /packages/*/package.json
       - /packages/*/src/**/*
+      - /README.md
+      - /conformance-results/*
+      - /apps/conformance/suite/plans.json
+      - /apps/conformance/tools/plans.ts
+      - /.github/workflows/conformance.yml
   format:
     command: bun run format:check
     inputs: ["**/*", /.oxfmtrc.json]

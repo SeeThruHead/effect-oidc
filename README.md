@@ -18,10 +18,8 @@ layers. Take the parts you need, or run one of the two images.
 ## Status
 
 - Not released. Nothing is on npm, no image is published, and names may still change.
-- **Not certified.** The OpenID Foundation's conformance suite passes against it in this repository's CI: Basic, Implicit,
-  Hybrid, Config, Dynamic, the four logout plans, FAPI 2.0 and FAPI-CIBA. The counts, with every warning, review and
-  skipped test, are in [conformance-results](conformance-results/README.md). Certification is a submission to the
-  Foundation, which has not been made. What is tested is `apps/conformance`, a deployment made for the suite.
+- **Not certified.** Certification is a submission to the OpenID Foundation, which has not been made. Its conformance
+  suite is run against `apps/conformance`, a deployment made for it; see [below](#conformance).
 - The rules about codes and tokens are data the server evaluates, and Z3 proves that same data for every input. Every
   interleaving of racing requests in a Lean model is replayed against memory, SQLite and PostgreSQL (PGlite). The rest is
   tested, not proved.
@@ -69,6 +67,30 @@ more:
 | mutation testing of one folder or package        |          | `SUBJECT=grant bun run mutate`             |
 
 Chromium is looked for at `/usr/bin/chromium`; `CHROMIUM` says another place. `bun run suite:down` stops the suite.
+
+## Conformance
+
+The workflow `conformance` is made to run every plan here against the suite, on `main` when the provider or the
+deployment under test changes. It has not yet run on `main`: all but Implicit and Hybrid passed in CI at `f66156a`,
+before the project was on GitHub, and those two were last run by hand, before the provider's folders were rearranged.
+[The results](conformance-results/README.md) committed now are of earlier commits, and will be replaced by those of the
+first run.
+
+| Plan                               | What                                        |
+| ---------------------------------- | ------------------------------------------- |
+| `basic`                            | Basic OP: the code flow                     |
+| `implicit`                         | Implicit OP                                 |
+| `hybrid`                           | Hybrid OP                                   |
+| `config`                           | Config OP: discovery                        |
+| `dynamic`                          | Dynamic OP: registration                    |
+| `rp-initiated-logout`              | RP-Initiated Logout                         |
+| `session-management`               | Session Management                          |
+| `frontchannel-rp-initiated-logout` | Front-Channel Logout                        |
+| `backchannel-rp-initiated-logout`  | Back-Channel Logout                         |
+| `fapi2-security-profile`           | FAPI 2.0 Security Profile, with DPoP        |
+| `fapi2-message-signing`            | FAPI 2.0 Message Signing                    |
+| `fapi-ciba-poll`                   | FAPI-CIBA, polled, with client certificates |
+| `fapi-ciba-ping`                   | FAPI-CIBA, pinged, with client certificates |
 
 ## Security problems and licence
 

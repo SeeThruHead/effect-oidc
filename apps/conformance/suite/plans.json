@@ -1,0 +1,15 @@
+[
+  { "name": "basic", "features": "" },
+  { "name": "implicit", "features": "dynamic" },
+  { "name": "hybrid", "features": "dynamic" },
+  { "name": "config", "features": "" },
+  { "name": "dynamic", "features": "dynamic" },
+  { "name": "rp-initiated-logout", "features": "" },
+  { "name": "session-management", "features": "session" },
+  { "name": "frontchannel-rp-initiated-logout", "features": "frontchannel" },
+  { "name": "backchannel-rp-initiated-logout", "features": "backchannel" },
+  { "name": "fapi2-security-profile", "features": "fapi" },
+  { "name": "fapi2-message-signing", "features": "fapi-message-signing" },
+  { "name": "fapi-ciba-poll", "features": "fapi-ciba-poll" },
+  { "name": "fapi-ciba-ping", "features": "fapi-ciba-ping" }
+]

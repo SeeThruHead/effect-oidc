@@ -11,7 +11,7 @@
     "serve": "bun src/main.ts",
     "suite:keys": "bun tools/keys.ts",
     "suite": "suite/plan.sh",
-    "suite:all": "suite/all.sh",
+    "suite:all": "bun tools/all.ts",
     "suite:up": "suite/up.sh",
     "suite:down": "suite/down.sh",
     "suite:summary": "bun tools/summary.ts",

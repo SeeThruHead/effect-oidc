@@ -33,9 +33,19 @@ const withPassword = Effect.fnUntraced(function* (name: string) {
   return user
 })
 
-const signIn = Effect.fnUntraced(function* (username: string, password = right, code = "") {
+const signIn = Effect.fnUntraced(function* (
+  username: string,
+  password = right,
+  code = "",
+  address = "192.0.2.1",
+) {
   const passwords = yield* Passwords
-  const verified = yield* passwords.check({ username, password: Redacted.make(password), code })
+  const verified = yield* passwords.check({
+    username,
+    password: Redacted.make(password),
+    code,
+    address: Option.some(address),
+  })
 
   return Option.getOrUndefined(Option.map(verified, ({ amr }) => amr.join(" ")))
 })
@@ -79,10 +89,11 @@ layer(Product.layerWith({ OIDC_PASSWORDS: "true" }))("passwords", (it) => {
       yield* withPassword("pass-guess")
       yield* Effect.replicateEffect(signIn("pass-guess", "wrong"), 10)
       const locked = yield* signIn("pass-guess")
+      const elsewhere = yield* signIn("pass-guess", right, "", "192.0.2.2")
       yield* TestClock.adjust("6 minutes")
       const later = yield* signIn("pass-guess")
 
-      assert.deepStrictEqual([locked, later], [undefined, "pwd"])
+      assert.deepStrictEqual([locked, elsewhere, later], [undefined, "pwd", "pwd"])
     }),
   )
 

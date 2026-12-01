@@ -382,7 +382,7 @@ Imported as `@effect-oidc/` and the name.
 | `webauthn/Passkeys`                               | `passkeys/Passkeys`                                   |
 
 New: `account/Endings`, `client-certificates/Certificates`, `feature/Features`,
-`held-sign-in`, `interaction/SignInHolders`, and `testing` with its modules, all of the provider.
+`held-sign-in`, `http/ClientAddress`, `http/NotFound`, `http/QuietTracer`, `interaction/SignInHolders`, `tries`, and `testing` with its modules, all of the provider.
 
 Naming follows Effect-TS/effect #9884 (`Pkce`, `Oidc`, `layer` and `make`, `Redacted` secrets, reasons as literals),
 which #11247 (`effect/oauth`) has replaced. The client in #11247 is the other half of an end-to-end test in

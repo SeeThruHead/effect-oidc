@@ -1,4 +1,5 @@
 export * as BrowserCookies from "./BrowserCookies.ts"
+export * as ClientAddress from "./ClientAddress.ts"
 export * as Html from "./Html.ts"
 export * as HttpEndpoints from "./HttpEndpoints.ts"
 export * as HttpOptions from "./HttpOptions.ts"

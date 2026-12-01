@@ -1,7 +1,8 @@
 import { InteractionId, Scope } from "../identifier/Ids.ts"
 import { Interactions, type Shown, type Visit } from "../interaction/Interactions.ts"
 import { browserOf, formOf, respond } from "../http/HttpEndpoints.ts"
-import { HttpOptions, type CertificateHeader } from "../http/HttpOptions.ts"
+import { addressOf } from "../http/ClientAddress.ts"
+import { HttpOptions, type CertificateHeader, type TrustedProxies } from "../http/HttpOptions.ts"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest } from "effect/http"
 import { Authenticator } from "./Authenticator.ts"
@@ -35,7 +36,9 @@ const secret = { redactedParams: ["id"] }
 
 const form = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 
-export const layerOptions = (settings: { readonly stateCookie: boolean } & CertificateHeader) =>
+export const layerOptions = (
+  settings: { readonly stateCookie: boolean } & CertificateHeader & TrustedProxies,
+) =>
   Layer.effect(
     HttpOptions,
     Effect.map(Pages, (pages) =>
@@ -94,6 +97,7 @@ export const layer = Layer.effectDiscard(
     })
 
     const signIn = Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest
       const visit = yield* visitOf
       const current = yield* interactions.show(visit)
       const credentials = yield* Effect.flatMap(form, (pairs) =>
@@ -102,6 +106,7 @@ export const layer = Layer.effectDiscard(
       const verified = yield* authenticator.check({
         username: credentials.username,
         password: Redacted.make(credentials.password),
+        address: addressOf(request, options.trustedProxies),
       })
       if (Option.isNone(verified))
         return Problems.html(

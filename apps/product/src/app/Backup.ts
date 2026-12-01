@@ -50,6 +50,7 @@ export const passingTables: ReadonlyArray<string> = [
   "refresh-tokens",
   "sessions",
   "sign-up-links",
+  "tries",
 ]
 
 const checkTables = Effect.gen(function* () {

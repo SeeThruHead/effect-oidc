@@ -23,6 +23,20 @@ import { SettingsInvalid } from "./SettingsInvalid.ts"
 
 const DEFAULT_PORT = 8080
 
+const readTrustedProxies = Effect.gen(function* () {
+  const trusts = yield* Config.Boolean("OIDC_TRUST_PROXY").pipe(Config.withDefault(false))
+  const count = yield* Config.Int("OIDC_TRUSTED_PROXIES").pipe(Config.withDefault(0))
+  if (count < 0)
+    return yield* new SettingsInvalid({ setting: "OIDC_TRUSTED_PROXIES", cause: "less than 0" })
+  if (trusts && count === 0)
+    return yield* new SettingsInvalid({
+      setting: "OIDC_TRUST_PROXY",
+      cause: "say how many proxies there are, in OIDC_TRUSTED_PROXIES",
+    })
+
+  return count
+})
+
 export class Settings extends Context.Service<
   Settings,
   {
@@ -37,7 +51,7 @@ export class Settings extends Context.Service<
     readonly dataDirectory: string
     readonly wrappingKey: Redacted.Redacted
     readonly allowedNetworks: Networks
-    readonly trustProxy: boolean
+    readonly trustedProxies: number
     readonly otlp: Option.Option<string>
     readonly mail: Option.Option<MailSettings>
     readonly directory: Option.Option<DirectorySettings>
@@ -101,7 +115,7 @@ export class Settings extends Context.Service<
           Schema.IpNetworkFromString,
           "OIDC_ALLOWED_NETWORKS",
         ).pipe(Config.withDefault([])),
-        trustProxy: yield* Config.Boolean("OIDC_TRUST_PROXY").pipe(Config.withDefault(false)),
+        trustedProxies: yield* readTrustedProxies,
         otlp: yield* Config.option(Config.String("OTEL_EXPORTER_OTLP_ENDPOINT")),
       })
     }),

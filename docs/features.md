@@ -25,6 +25,7 @@ discovery document, no rule. Some are also off for each client until its metadat
 | Passkeys                                                                         | `passkeys/Passkeys`                                                                                     |                                                                                         |
 | One-time codes                                                                   | `totp/Totp`, plain functions                                                                            |                                                                                         |
 | Sign-in and consent pages                                                        | `pages`, with a `Theme`, or your own                                                                    | `logo_uri`, `logo_dark_uri`, `policy_uri`, `tos_uri`                                    |
+| A limit on tries that servers share                                              | `tries/Tries`, for your `Authenticator`                                                                 |                                                                                         |
 
 ## For apps
 

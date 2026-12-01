@@ -8,6 +8,7 @@ import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { Subjects } from "@effect-oidc/provider/account/Subjects"
 import { AuthorizationCodeGrant } from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
 import { RefreshTokenGrant } from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
+import { Tries } from "@effect-oidc/provider/tries/Tries"
 import * as NotFound from "@effect-oidc/provider/http/NotFound"
 import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
 import { IntrospectionEndpoint } from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
@@ -31,7 +32,6 @@ import { BunCrypto, BunDns } from "@effect/platform-bun"
 import { Duration, Effect, Layer, Option, Redacted } from "effect"
 import { Kdf, Password } from "effect/crypto"
 import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
-import { RateLimiter } from "effect/persistence"
 import * as Clients from "./Clients.ts"
 import * as Database from "./Database.ts"
 import * as People from "./People.ts"
@@ -124,7 +124,7 @@ const Core = Features.pipe(Layer.provideMerge(Provider.layer), Layer.provideMerg
 
 const Passwords = People.layerAuthenticator.pipe(
   Layer.provide(Password.layer({ algorithm: Kdf.argon2id() })),
-  Layer.provide(RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory))),
+  Layer.provide(Tries.layer),
   Layer.provide(BunCrypto.layer),
 )
 
@@ -141,13 +141,16 @@ const Health = Layer.effectDiscard(
   }),
 )
 
+const Options = Layer.unwrap(
+  Effect.map(Settings, ({ trustedProxies }) =>
+    InteractionRoutes.layerOptions({ stateCookie: false, trustedProxies }),
+  ),
+)
+
 export const layer = Layer.mergeAll(
   HttpEndpoints.layer,
   InteractionRoutes.layer,
   LogoutRoutes.layer,
   Health,
   NotFound.layer,
-).pipe(
-  Layer.provide(InteractionRoutes.layerOptions({ stateCookie: false })),
-  Layer.provide([Core, Pages.layer, Passwords]),
-)
+).pipe(Layer.provide(Options), Layer.provide([Passwords, Pages.layer]), Layer.provide(Core))

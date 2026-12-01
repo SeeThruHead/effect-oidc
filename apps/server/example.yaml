@@ -21,6 +21,8 @@ clients:
         - https://app.example.com/
       backchannel_logout_uri: https://app.example.com/backchannel-logout
 
+trusted_proxies: 1
+
 allowed_networks:
   - 192.168.0.0/16
 

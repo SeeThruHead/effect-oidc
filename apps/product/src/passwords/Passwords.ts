@@ -2,16 +2,14 @@ import { Endings } from "@effect-oidc/provider/account/Endings"
 import { AccountId, SecretHash } from "@effect-oidc/provider/identifier/Ids"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import * as Table from "@effect-oidc/provider/storage/Table"
+import { limitsFor, Tries } from "@effect-oidc/provider/tries/Tries"
 import * as Totp from "@effect-oidc/totp/Totp"
 import { Context, DateTime, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Mac, Password, SecureRandom } from "effect/crypto"
-import { RateLimiter } from "effect/persistence"
 import { Settings } from "../app/Settings.ts"
 import { Username, type User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
 import { Sealed, SealedBytes } from "./Sealed.ts"
-
-const ATTEMPTS = { window: "5 minutes", limit: 10 } as const
 
 const SECRET_BYTES = 20
 
@@ -54,6 +52,7 @@ export type Verified = {
 }
 
 export type Attempt = {
+  readonly address: Option.Option<string>
   readonly username: string
   readonly password: Redacted.Redacted
   readonly code: string
@@ -131,7 +130,7 @@ export class Passwords extends Context.Service<
     Effect.gen(function* () {
       const { appName, passwords: isOn } = yield* Settings
       const endings = yield* Endings
-      const limiter = yield* RateLimiter.RateLimiter
+      const tries = yield* Tries
       const mac = yield* Effect.context<Mac.Mac>()
       const passwords = yield* Password.Password
       const random = yield* SecureRandom.SecureRandom
@@ -260,17 +259,14 @@ export class Passwords extends Context.Service<
         return Option.map(amr, (used): Verified => ({ user, amr: used, asOf }))
       })
 
-      const check = Effect.fn("Passwords.check")(
-        function* (attempt: Attempt) {
-          if (!isOn) return Option.none()
-          const key = `password:${attempt.username.trim().toLowerCase()}`
-          yield* limiter.consume({ ...ATTEMPTS, key })
+      const check = Effect.fn("Passwords.check")(function* (attempt: Attempt) {
+        if (!isOn) return Option.none()
+        const account = attempt.username.trim().toLowerCase()
+        const mayTry = yield* tries.allows(limitsFor({ address: attempt.address, account }))
+        if (!mayTry) return Option.none()
 
-          return yield* prove(attempt)
-        },
-        Effect.catchTag("RateLimiterError", () => Effect.succeedNone),
-        unavailable,
-      )
+        return yield* prove(attempt)
+      }, unavailable)
 
       return Passwords.of({
         isOn,

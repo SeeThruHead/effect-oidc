@@ -1,10 +1,10 @@
-import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Digest, Signature } from "effect/crypto"
 import { Jws, Jwks } from "effect/jose"
 import { AccountProvider, releasedClaims } from "../account/AccountProvider.ts"
 import { type ClaimSet, pick, requestedClaims } from "../account/Claims.ts"
 import type { Client } from "../client/Client.ts"
-import type { Grant } from "../grant/Grant.ts"
+import { endsBy, type Grant } from "../grant/Grant.ts"
 import {
   ClientId,
   SessionId,
@@ -136,7 +136,7 @@ export class IdTokens extends Context.Service<
             sub: subject,
             aud: client.id,
             iat: issuedAt,
-            exp: issuedAt + Duration.toSeconds(lifetimes.idToken),
+            exp: seconds(endsBy(grant, DateTime.addDuration(now, lifetimes.idToken))),
             auth_time: seconds(signIn.at),
           }
 

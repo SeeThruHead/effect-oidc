@@ -58,6 +58,7 @@ export type NewGrant = {
   readonly client: ClientId
   readonly signIn?: SignIn
   readonly session?: SessionId
+  readonly until?: DateTime.Utc
   readonly scopes: ReadonlyArray<Scope>
   readonly nonce?: string
   readonly claims?: ClaimsRequest
@@ -207,7 +208,8 @@ export class Grants extends Context.Service<
         const { signIn } = grant
         const ending = yield* unavailable(endings.of(signIn.account))
         const account = yield* unavailable(accounts.find(signIn.account))
-        const known = { ...ending, hasAccount: Option.isSome(account) }
+        const now = yield* DateTime.now
+        const known = { ...ending, hasAccount: Option.isSome(account), now }
         const { outcome } = Rule.decide(Lifecycle.stand, standOf(grant, signIn, known))
         yield* refusedUnless<typeof outcome>("Stands")(outcome)
 

@@ -173,9 +173,24 @@ layer(live())("an authorization", (it) => {
         client: web,
         signIn: sessionOf().signIn,
         session: aSession,
+        until: sessionOf().expiresAt,
         scopes: scopesNamed("openid email"),
         binding: { redirectUri: callback },
       })
+    }),
+  )
+
+  it.effect("is not bound to the session's end when it is to work offline", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const account = AccountId.make("offline")
+      const session = sessionOf({ account })
+      const scopes = scopesNamed("openid offline_access")
+      yield* answered({ scopes }, { session: Option.some(session) })
+      const [grant] = yield* grants.ofAccount(account)
+
+      assert.deepStrictEqual(grant?.scopes, scopes)
+      assert.notProperty(grant, "until")
     }),
   )
 

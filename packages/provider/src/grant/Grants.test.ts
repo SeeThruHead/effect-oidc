@@ -1,6 +1,7 @@
 import { AccountProvider } from "../account/AccountProvider.ts"
 import { Endings } from "../account/Endings.ts"
 import { decide } from "../rule/Rule.ts"
+import { endsBy } from "./Grant.ts"
 import * as Lifecycle from "./Lifecycle.ts"
 import { Grants, type GrantRefused, type GrantsUnavailable } from "./Grants.ts"
 import {
@@ -547,6 +548,31 @@ layer(Live)("a grant whose sign-in has ended", (it) => {
 
       assert.include(error, { _tag: "GrantRefused", reason: "Ended" })
       assert.strictEqual(working.id, offline.id)
+    }),
+  )
+
+  it.effect("is refused from the moment its session would have ended", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const at = yield* DateTime.now
+      const until = DateTime.addDuration(at, Duration.minutes(1))
+      const grant = yield* grants.open({
+        client,
+        signIn: { account: ada.id, at },
+        scopes: scopesNamed("openid"),
+        until,
+      })
+      yield* TestClock.adjust("59 seconds")
+      const before = yield* grants.active(grant.id)
+      yield* TestClock.adjust("1 second")
+      const error = yield* Effect.flip(grants.active(grant.id))
+      const later = DateTime.addDuration(until, Duration.minutes(1))
+
+      assert.strictEqual(before.id, grant.id)
+      assert.include(error, { _tag: "GrantRefused", reason: "Ended" })
+      assert.deepStrictEqual([endsBy(grant, at), endsBy(grant, later)], [at, until])
+      assert.deepStrictEqual(endsBy({ ...grant, until: later }, until), until)
+      assert.deepStrictEqual(endsBy(yield* open(), later), later)
     }),
   )
 

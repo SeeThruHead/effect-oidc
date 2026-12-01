@@ -1,4 +1,4 @@
-import { Record, Schema } from "effect"
+import { DateTime, Record, Schema } from "effect"
 import { ClaimsRequest } from "../account/Claims.ts"
 import { AccountId, ClientId, CodeChallenge, GrantId, Scope, SessionId } from "../identifier/Ids.ts"
 import type { Ending } from "../account/Endings.ts"
@@ -26,6 +26,7 @@ export const Grant = Schema.Struct({
   client: ClientId,
   signIn: Schema.optionalKey(SignIn),
   session: Schema.optionalKey(SessionId),
+  until: Schema.optionalKey(Schema.DateTimeUtc),
   scopes: Schema.Array(Scope),
   nonce: Schema.optionalKey(Schema.String),
   claims: Schema.optionalKey(ClaimsRequest),
@@ -45,17 +46,26 @@ export const factsOf = (grant: Grant): GrantFacts => ({
   grantClient: grant.client,
 })
 
-export const keepsWorking = ({ scopes }: Grant): boolean =>
+export const worksOffline = (scopes: ReadonlyArray<Scope>): boolean =>
   scopes.some((scope) => scope === "offline_access")
+
+export const keepsWorking = ({ scopes }: Grant): boolean => worksOffline(scopes)
+
+export const endsBy = ({ until }: Grant, at: DateTime.Utc): DateTime.Utc =>
+  until === undefined ? at : DateTime.min(until, at)
+
+export type Known = Ending & { readonly hasAccount: boolean; readonly now: DateTime.Utc }
 
 export const beganAsOf = ({ asOf = 0 }: SignIn): number => asOf
 
 export const standOf = (
   grant: Grant,
   signIn: SignIn,
-  { hasAccount, sessions, times }: Ending & { readonly hasAccount: boolean },
+  { hasAccount, now, sessions, times }: Known,
 ): StandFacts => ({
   hasAccount,
+  now: DateTime.toEpochMillis(now),
+  until: grant.until === undefined ? Infinity : DateTime.toEpochMillis(grant.until),
   asOf: beganAsOf(signIn),
   ended: times,
   sessionEnded: grant.session !== undefined && Record.has(sessions, grant.session),

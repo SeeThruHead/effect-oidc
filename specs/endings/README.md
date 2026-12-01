@@ -12,6 +12,9 @@ Each step is one read or one compare-and-swap of `packages/provider/src/account/
 model exports every interleaving of six scenarios as `endings.json`, and `packages/end-to-end/test/endings.replay.test.ts`
 takes the same steps against the real services on every store.
 
+A sign-in that came too late for its request is held before its session starts (`held-sign-in`). To this model that is a
+sign-in that finishes later, so an ending or a change of credentials in between drops it.
+
 A grant carries the sign-in of its session, so it stands when that does; that rule is `stand` in `grant/Lifecycle.ts`,
 which Z3 proves in `packages/proofs`.
 

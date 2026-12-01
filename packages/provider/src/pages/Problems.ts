@@ -3,7 +3,11 @@ import { Effect, Option, Schema } from "effect"
 import { HttpServerResponse } from "effect/http"
 import type { Pages } from "./Pages.ts"
 
-export const ProblemPage = Schema.Struct({ code: Schema.String, status: Schema.Int })
+export const ProblemPage = Schema.Struct({
+  code: Schema.String,
+  status: Schema.Int,
+  title: Schema.optionalKey(Schema.String),
+})
 export type ProblemPage = typeof ProblemPage.Type
 
 type Problem = { readonly _tag: string; readonly message: string }
@@ -16,6 +20,11 @@ const known: Readonly<Record<string, ProblemPage>> = {
 }
 
 const decodePresented = Schema.decodeUnknownOption(Schema.Struct({ problemPage: ProblemPage }))
+
+const decodeNext = Schema.decodeUnknownOption(Schema.Struct({ next: Schema.String }))
+
+const nextOf = (problem: Problem) =>
+  Option.getOrElse(decodeNext(problem), (): { readonly next?: string } => ({}))
 
 const pageOf = (problem: Problem): Option.Option<ProblemPage> =>
   Option.orElse(Option.fromUndefinedOr(known[problem._tag]), () =>
@@ -33,7 +42,8 @@ const responseFor = (pages: Pages["Service"], problem: Problem) =>
   Option.match(pageOf(problem), {
     onNone: () =>
       html(pages.error({ code: "server_error", description: "try again in a moment" }), 500),
-    onSome: ({ code, status }) => html(pages.error({ code, description: problem.message }), status),
+    onSome: ({ status, ...page }) =>
+      html(pages.error({ ...page, ...nextOf(problem), description: problem.message }), status),
   })
 
 const isExpected = (problem: Problem): boolean => Option.isSome(pageOf(problem))

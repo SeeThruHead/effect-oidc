@@ -219,14 +219,14 @@ layer(live())("an authorization", (it) => {
   )
 
   describe("asks to sign in", () => {
-    it.effect("somebody nobody knows, and remembers the request for an hour", () =>
+    it.effect("somebody nobody knows, and remembers the request for an hour and a day", () =>
       Effect.gen(function* () {
         const secrets = yield* Secrets
         const interaction = yield* asked({}, nobody)
 
         const records = yield* Records
-        const early = yield* records.purge(DateTime.makeUnsafe(3_599_999))
-        const late = yield* records.purge(DateTime.makeUnsafe(3_600_000))
+        const early = yield* records.purge(DateTime.makeUnsafe(89_999_999))
+        const late = yield* records.purge(DateTime.makeUnsafe(90_000_000))
 
         assert.strictEqual(early, 0)
         assert.isAtLeast(late, 1)

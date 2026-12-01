@@ -21,6 +21,7 @@ import {
   publicClient,
   scopesNamed,
 } from "../testing/Samples.ts"
+import { SignInHolders } from "../interaction/SignInHolders.ts"
 import { IdTokens } from "../token/IdTokens.ts"
 import { Authorization, type Attempt } from "./Authorization.ts"
 import { AuthorizationEndpoint } from "./AuthorizationEndpoint.ts"
@@ -86,10 +87,27 @@ const code: ResponseType = {
   respond: () => Effect.succeed({}),
 }
 
+const heldBy: Readonly<Record<string, { readonly isItsOwn: boolean; readonly asOf: number }>> = {
+  own: { isItsOwn: true, asOf: 0 },
+  another: { isItsOwn: false, asOf: 0 },
+  ended: { isItsOwn: true, asOf: -1 },
+}
+
 const Extra = Layer.effectDiscard(
   Features.add([
     ResponseTypes.entry("code", code),
     ResponseTypes.entry("token", { ...code, defaultMode: "fragment", carriesTokens: true }),
+    SignInHolders.entry("by nonce", {
+      hold: () => Effect.void,
+      drop: () => Effect.void,
+      take: ({ request: { nonce } }) =>
+        Effect.succeed(
+          Option.map(Option.fromUndefinedOr(heldBy[nonce ?? ""]), (held) => ({
+            isItsOwn: held.isItsOwn,
+            signIn: { account: ada.id, at: DateTime.makeUnsafe(0), asOf: held.asOf },
+          })),
+        ),
+    }),
     RequestResolution.entry("request_object", (_, parameters) =>
       parameters["request"] === "broken"
         ? new InvalidRequestObject({ description: "broken" })
@@ -222,6 +240,25 @@ layer(Live)("the authorization endpoint", (it) => {
       assert.deepStrictEqual(attempt?.session, Option.some(session))
       assert.notStrictEqual(first?.browser, second?.browser)
       assert.notProperty(first?.request, "extensions")
+    }),
+  )
+
+  it.effect("starts the session of a sign-in that was held, unless it has ended", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Sessions
+      const own = yield* asking({ nonce: "own" })
+      const another = yield* asking({ nonce: "another" })
+      const ended = yield* asking({ nonce: "ended" })
+      const started = own.answered.session._tag === "Start" ? [own.answered.session.session] : []
+      const found = yield* Effect.forEach(started, sessions.find)
+
+      assert.deepStrictEqual(found, [own.attempt?.session ?? Option.none()])
+      assert.isTrue(Option.isSome(own.attempt?.session ?? Option.none()))
+      assert.deepStrictEqual(own.attempt?.performed, { ...nothingPerformed, login: true })
+      assert.strictEqual(another.answered.session._tag, "Start")
+      assert.deepStrictEqual(another.attempt?.performed, nothingPerformed)
+      assert.strictEqual(ended.answered.session._tag, "Keep")
+      assert.deepStrictEqual(ended.attempt?.session, Option.none())
     }),
   )
 

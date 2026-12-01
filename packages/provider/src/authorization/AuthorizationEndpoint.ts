@@ -7,7 +7,8 @@ import { hasSteps } from "../internal/ClientDemands.ts"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
 import * as Endpoint from "../endpoint/Endpoint.ts"
 import { IdTokens } from "../token/IdTokens.ts"
-import { BrowserToken, ClientId } from "../identifier/Ids.ts"
+import { SignInHolders, type Taken, type Wanted } from "../interaction/SignInHolders.ts"
+import { BrowserToken, ClientId, type SessionToken } from "../identifier/Ids.ts"
 import { nothingPerformed } from "../interaction/Interaction.ts"
 import {
   InvalidRequest,
@@ -29,12 +30,20 @@ import {
 import { ResponseTypes, normalized } from "./ResponseType.ts"
 import { Scopes } from "../account/Scopes.ts"
 import { Secrets } from "../storage/Secrets.ts"
-import { Sessions } from "../session/Sessions.ts"
+import { Sessions, type Session } from "../session/Sessions.ts"
 
 const PATH = "/authorize"
 
 const unprotected = new ServerError({
   description: "the client wants its requests protected in a way this provider cannot",
+})
+
+type Started = { readonly session: Session; readonly token: SessionToken }
+
+const startOf = ({ session, token }: Started): Endpoint.SessionChange => ({
+  _tag: "Start",
+  session: token,
+  id: session.id,
 })
 
 const decodeClientId = Schema.decodeUnknownOption(ClientId)
@@ -63,6 +72,7 @@ export class AuthorizationEndpoint extends Context.Service<
       const secrets = yield* Secrets
       const idTokens = yield* IdTokens
       const authorization = yield* Authorization
+      const holders = yield* Features.view(SignInHolders)
 
       const clientOf = Effect.fnUntraced(function* (parameters: Parameters.Parameters) {
         const id = decodeClientId(parameters["client_id"])
@@ -186,6 +196,22 @@ export class AuthorizationEndpoint extends Context.Service<
         return Option.flatten(found)
       })
 
+      const startedFrom = Effect.fnUntraced(function* ({ isItsOwn, signIn }: Taken) {
+        const { token } = yield* sessions.start(signIn)
+        const session = yield* sessions.find(token)
+
+        return Option.map(session, (found) => ({ isItsOwn, session: found, token }))
+      })
+
+      const heldFor = Effect.fnUntraced(function* (wanted: Wanted) {
+        const all = yield* holders.all
+        const found = yield* Effect.forEach(all, (holder) => holder.take(wanted))
+        const taken = Option.firstSomeOf(found)
+        const started = yield* Effect.transposeOption(Option.map(taken, startedFrom))
+
+        return Option.flatten(started)
+      })
+
       const authorize = Effect.fn("AuthorizationEndpoint.authorize")(
         function* (call: Endpoint.Call) {
           const identified = yield* identify(call)
@@ -195,15 +221,26 @@ export class AuthorizationEndpoint extends Context.Service<
             const request = yield* requestFor(identified)
             const browser = yield* browserOf(call)
             const session = yield* sessionOf(call)
+            const held = yield* heldFor({ browser, request, session })
             const answered = yield* authorization.advance({
               client,
               request,
-              performed: nothingPerformed,
+              performed: {
+                ...nothingPerformed,
+                login: Option.exists(held, (each) => each.isItsOwn),
+              },
               browser,
-              session,
+              session: Option.orElse(
+                Option.map(held, (each) => each.session),
+                () => session,
+              ),
             })
 
-            return { ...answered, browser }
+            return {
+              ...answered,
+              browser,
+              session: Option.match(held, { onNone: () => answered.session, onSome: startOf }),
+            }
           }).pipe(
             orServerError,
             Effect.catch((error) => authorization.deny(target, error)),

@@ -42,7 +42,12 @@ export type LoggedOutView = {
   readonly next: string | undefined
 }
 
-export type ErrorView = { readonly code: string; readonly description: string }
+export type ErrorView = {
+  readonly code: string
+  readonly description: string
+  readonly title?: string
+  readonly next?: string
+}
 
 const decodeBranding = Schema.decodeUnknownOption(
   Schema.Struct({
@@ -160,10 +165,13 @@ const loggedOut = ({ frames, next }: LoggedOutView): Sheet =>
     }`,
   )
 
-const error = ({ code, description }: ErrorView): Sheet =>
+const onward = (next: string | undefined): string =>
+  next === undefined ? "" : `<p><a href="${escape(next)}">Go on</a></p>`
+
+const error = ({ code, description, next, title = "Something went wrong" }: ErrorView): Sheet =>
   sheet(
-    "Something went wrong",
-    `<h1>Something went wrong</h1><p>${escape(description)}</p><p><code>${escape(code)}</code></p>`,
+    title,
+    `<h1>${escape(title)}</h1><p>${escape(description)}</p>${onward(next)}<p><code>${escape(code)}</code></p>`,
   )
 
 export class Pages extends Context.Service<

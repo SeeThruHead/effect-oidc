@@ -1,6 +1,8 @@
-import { Schema } from "effect"
+import { Duration, Schema } from "effect"
 import { AuthorizationRequest } from "../authorization/AuthorizationRequest.ts"
 import { AccountId, SecretHash } from "../identifier/Ids.ts"
+
+export const LATE = Duration.days(1)
 
 export const Performed = Schema.Struct({
   login: Schema.Boolean,

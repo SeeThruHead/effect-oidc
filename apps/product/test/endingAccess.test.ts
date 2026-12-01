@@ -1,5 +1,6 @@
 import { Parameters } from "@effect-oidc/provider/endpoint/Parameters"
 import * as Features from "@effect-oidc/provider/feature/Features"
+import { SignInHolders } from "@effect-oidc/provider/interaction/SignInHolders"
 import { TokenRules } from "@effect-oidc/provider/token/TokenRules"
 import type { Grant } from "@effect-oidc/provider/grant/Grant"
 import { Grants } from "@effect-oidc/provider/grant/Grants"
@@ -390,6 +391,49 @@ layer(weaker)("ending access, where it is turned off", (it) => {
       assert.isTrue(yield* isWorking(grant))
       assert.strictEqual(yield* toldOf(client), 0)
       assert.isTrue(sessions.some((each) => each.id === session.id))
+    }),
+  )
+})
+
+const Anyone = Site.layer.pipe(Layer.provideMerge(Product.layer))
+
+layer(Anyone, { excludeTestServices: true })("a page that nobody asked for", (it) => {
+  it.effect("leads to one's apps, which can be opened from there", () =>
+    Effect.gen(function* () {
+      const clients = yield* Clients
+      const groups = yield* Groups
+      const site = yield* Site
+      const few = yield* groups.create(GroupName.make("few-launch"), {})
+      const launchUri = WebUrl.make("https://app.example/open")
+      yield* clients.create({ ...settings, name: "Opened", launchUri })
+      yield* clients.create({ ...settings, name: "No address" })
+      yield* clients.create({
+        ...settings,
+        name: "Not mine",
+        launchUri,
+        access: { _tag: "Groups", groups: [few.id] },
+      })
+      const { user } = yield* Product.person("launcher")
+      const { headers } = yield* Product.headersFor(user)
+      const path = `/interaction/${"i".repeat(43)}`
+      const lost = yield* site.send(new Request(`${Product.origin}${path}`))
+      const lostPage = yield* Effect.promise(() => lost.text())
+      const own = yield* site.send(new Request(`${Product.origin}/account`, { headers }))
+      const ownPage = yield* Effect.promise(() => own.text())
+
+      assert.strictEqual(lost.status, 410)
+      assert.include(lostPage, 'href="/account"')
+      assert.include(ownPage, '<a href="https://app.example/open">Opened</a>')
+      assert.notInclude(ownPage, ">Not mine<")
+      assert.notInclude(ownPage, ">No address<")
+    }),
+  )
+
+  it.effect("and a late sign-in is held here", () =>
+    Effect.gen(function* () {
+      const holders = yield* Features.view(SignInHolders)
+
+      assert.deepStrictEqual([...(yield* holders.names)], ["held"])
     }),
   )
 })

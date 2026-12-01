@@ -3,6 +3,7 @@ import * as Default from "@effect-oidc/provider/pages/Pages"
 import { button, render, sheet, type Sheet } from "@effect-oidc/provider/pages/Shell"
 import type { Passkey } from "@effect-oidc/passkeys/Passkeys"
 import { DateTime, Effect, Layer, Option, Redacted, flow } from "effect"
+import type { Launchable } from "../account/SelfService.ts"
 import { auditRows } from "../admin/AdminPages.ts"
 import type { Fields } from "../admin/Forms.ts"
 import type { ApiKeyView, AppView, SessionView } from "../api/Contract.ts"
@@ -49,6 +50,11 @@ const signIn = (byPassword: boolean) => (view: Default.SignInView) =>
     })}${byPassword ? passwordForm(stepBeside(view.action, "/password")) : ""}${button(view.cancel, "Cancel")}${scriptTag}`,
   )
 
+const OVER = ["interaction_gone", "link_gone", "signed_in"]
+
+const leadingOn = (view: Default.ErrorView): Default.ErrorView =>
+  OVER.includes(view.code) ? { next: "/account", ...view } : view
+
 export const layer = Layer.effect(
   Default.Pages,
   Effect.map(Settings, ({ branding: { theme }, passwords }) =>
@@ -56,6 +62,7 @@ export const layer = Layer.effect(
       ...Default.Pages.themed(theme),
       policy,
       signIn: flow(signIn(passwords), render(theme)),
+      error: (view) => Default.Pages.themed(theme).error(leadingOn(view)),
     }),
   ),
 )
@@ -125,6 +132,10 @@ const sessionRow = ({ expiresAt, id, isThisOne, signedInAt }: OpenSession) => [
   day(signedInAt),
   day(expiresAt),
   isThisOne ? "this browser" : Layout.action(`/account/sessions/${id}/end`, "Sign out"),
+]
+
+const launchRow = ({ address, name }: Launchable): ReadonlyArray<string> => [
+  `<a href="${escape(address)}">${escape(name)}</a>`,
 ]
 
 const appRow = ({ grant, name, since }: typeof AppView.Type): ReadonlyArray<string> => [
@@ -244,6 +255,7 @@ export const accountPage = (view: {
   readonly passkeys: ReadonlyArray<Passkey>
   readonly sessions: ReadonlyArray<OpenSession>
   readonly apps: ReadonlyArray<typeof AppView.Type>
+  readonly launchable: ReadonlyArray<Launchable>
   readonly keys: ReadonlyArray<typeof ApiKeyView.Type>
   readonly audit: ReadonlyArray<AuditEntry>
   readonly password: Status | undefined
@@ -262,6 +274,10 @@ export const accountPage = (view: {
       Layout.section(
         "Where you are signed in",
         `${Layout.table(["Signed in", "Until", ""], view.sessions.map(sessionRow), "")}<p></p>${Layout.action("/account/sign-out-everywhere", "Sign out everywhere")}`,
+      ),
+      Layout.section(
+        "Your apps",
+        Layout.table(["App"], view.launchable.map(launchRow), "None that can be opened from here."),
       ),
       Layout.section(
         "Apps you have signed in to",

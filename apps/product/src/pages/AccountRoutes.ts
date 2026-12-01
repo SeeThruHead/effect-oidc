@@ -122,6 +122,7 @@ export const layer = Layer.effectDiscard(
         sessions: self.sessions({ user, session: Option.some(session.id) }),
         keys: self.keys(user),
         apps: self.apps(user),
+        launchable: self.launchable(user),
         audit: self.audit(user),
         password: passwords.status(user.id),
         picture: pictures.addressFor(user.id),

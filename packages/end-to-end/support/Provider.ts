@@ -25,6 +25,7 @@ import { Subjects } from "@effect-oidc/provider/account/Subjects"
 import { Issuer, RedirectUri } from "@effect-oidc/provider/identifier/Uris"
 import { AuthorizationCodeGrant } from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
 import { RefreshTokenGrant } from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
+import { HeldSignIn } from "@effect-oidc/provider/held-sign-in/HeldSignIn"
 import { IntrospectionEndpoint } from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
 import { BackChannelLogout } from "@effect-oidc/provider/back-channel-logout/BackChannelLogout"
 import { FrontChannelLogout } from "@effect-oidc/provider/front-channel-logout/FrontChannelLogout"
@@ -193,6 +194,7 @@ export type Options = Partial<Parameters<typeof ProviderConfig.layer>[0]> & {
   readonly requests?: RequestObjectOptions
   readonly subjects?: typeof Pairwise | typeof Subjects.layerPublic
   readonly registry?: Layer.Layer<ClientRegistry, never, Records>
+  readonly holds?: true
 }
 
 export const AllAccounts = AccountProvider.layerStatic([account, secondAccount])
@@ -268,7 +270,7 @@ export const layerBare = (options: Options = {}) =>
   )
 
 export const layer = (options: Options = {}) =>
-  Features(options.access ?? tokenAccess, options.requests).pipe(
-    Layer.provideMerge(CoreProvider.layer),
-    Layer.provideMerge(Foundation(options)),
-  )
+  Layer.mergeAll(
+    Features(options.access ?? tokenAccess, options.requests),
+    options.holds === undefined ? Layer.empty : HeldSignIn.layer,
+  ).pipe(Layer.provideMerge(CoreProvider.layer), Layer.provideMerge(Foundation(options)))

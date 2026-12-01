@@ -33,7 +33,7 @@ import { Logout } from "@effect-oidc/provider/logout/Logout"
 import { RevocationEndpoint } from "@effect-oidc/provider/revocation/RevocationEndpoint"
 import { BunCrypto } from "@effect/platform-bun"
 import { Effect, Layer, Redacted } from "effect"
-import * as Receiver from "./Receiver.ts"
+import * as Receiver from "@effect-oidc/provider/testing/Receiver"
 
 export const issuer = Issuer.make("https://op.example")
 

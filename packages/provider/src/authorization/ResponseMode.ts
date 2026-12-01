@@ -55,9 +55,9 @@ export class StandardModes extends Context.Service<StandardModes, Feature.Featur
   static readonly layer = Features.layer(
     StandardModes,
     Effect.succeed([
-      ResponseModes.entry("query", sends.query),
-      ResponseModes.entry("fragment", sends.fragment),
-      ResponseModes.entry("form_post", sends.form_post),
+      ResponseModes.entry("query", sends.query, 0),
+      ResponseModes.entry("fragment", sends.fragment, 1),
+      ResponseModes.entry("form_post", sends.form_post, 2),
     ]),
   )
 }

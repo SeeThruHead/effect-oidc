@@ -51,7 +51,7 @@ import {
   codeIn,
 } from "../support/Flow.ts"
 import * as Provider from "../support/Provider.ts"
-import * as Receiver from "../support/Receiver.ts"
+import * as Receiver from "@effect-oidc/provider/testing/Receiver"
 import { signed } from "../support/Registered.ts"
 
 const { during } = Failing

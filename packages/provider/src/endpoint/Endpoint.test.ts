@@ -1,0 +1,80 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect, Result } from "effect"
+import * as Feature from "../feature/Feature.ts"
+import * as Endpoint from "./Endpoint.ts"
+import * as OAuthError from "./OAuthError.ts"
+
+const description = "why"
+
+describe("an answer", () => {
+  it("leaves the session as it is", () => {
+    const { session } = Endpoint.answer({ _tag: "Empty" })
+
+    assert.deepStrictEqual(session, { _tag: "Keep" })
+  })
+
+  it("is a document nobody keeps, or one anybody may", () => {
+    const { reply } = Endpoint.document({ a: 1 })
+    const { reply: published } = Endpoint.published({ a: 1 })
+
+    assert.deepStrictEqual(reply, { _tag: "Document", body: { a: 1 }, caching: "Never" })
+    assert.deepStrictEqual(published, { _tag: "Document", body: { a: 1 }, caching: "Public" })
+  })
+
+  it("to a failed request says what failed and how to do better", () => {
+    const { reply } = Endpoint.failed("Basic")(new OAuthError.InvalidClient({ description }))
+
+    assert.deepStrictEqual(reply, {
+      _tag: "Failed",
+      code: "invalid_client",
+      description,
+      standing: "Unauthenticated",
+      scheme: "Basic",
+    })
+  })
+
+  it("to a proof without a nonce brings one", () => {
+    const error = new OAuthError.DpopNonceRequired({ description, nonce: "fresh" })
+    const { reply } = Endpoint.failed("DPoP")(error)
+
+    assert.deepInclude(reply, { code: "use_dpop_nonce", nonce: "fresh" })
+  })
+
+  it("that refuses a person has no scheme", () => {
+    const { reply } = Endpoint.refused(new OAuthError.InvalidRequest({ description }))
+
+    assert.deepStrictEqual(reply, { _tag: "Refused", code: "invalid_request", description })
+  })
+})
+
+const ping: Endpoint.Endpoint = {
+  name: "ping",
+  path: "/ping",
+  methods: ["GET"],
+  handle: () => Effect.succeed(Endpoint.answer({ _tag: "Empty" })),
+}
+
+const whole = (features: ReadonlyArray<Feature.Feature>) =>
+  Result.getOrThrow(Feature.combineAll(features))
+
+describe("an endpoint", () => {
+  it.effect("is added with its part of the discovery document", () =>
+    Effect.gen(function* () {
+      const feature = whole(Endpoint.features(ping, Effect.succeed({ ping_endpoint: "here" })))
+      const [metadata] = Feature.entriesIn(feature, Endpoint.Metadata)
+      const told = yield* metadata?.[1] ?? Effect.succeed({})
+
+      assert.deepStrictEqual(Feature.entriesIn(feature, Endpoint.Endpoints), [["ping", ping]])
+      assert.deepStrictEqual(told, { ping_endpoint: "here" })
+    }),
+  )
+
+  it.effect("may have none", () =>
+    Effect.gen(function* () {
+      const [metadata] = Feature.entriesIn(whole(Endpoint.features(ping)), Endpoint.Metadata)
+      const told = yield* metadata?.[1] ?? Effect.succeed({ wrong: true })
+
+      assert.deepStrictEqual(told, {})
+    }),
+  )
+})

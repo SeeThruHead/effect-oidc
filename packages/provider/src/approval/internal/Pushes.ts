@@ -45,7 +45,7 @@ const settled = (id: string, error: OAuthError) => {
 }
 
 export class Pushes extends Context.Service<Pushes, Outbox.Outbox<Push>>()(
-  "@effect-oidc/provider/internal/Pushes",
+  "@effect-oidc/provider/approval/Pushes",
 ) {
   static readonly layer = Layer.effect(
     Pushes,

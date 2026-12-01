@@ -5,7 +5,7 @@ import { TestClock } from "effect/testing"
 import { layer as siteLayer, visitor, type Visitor } from "../support/Browser.ts"
 import { authorizeUrl, codeIn, exchange, interactionOf, signIn } from "../support/Flow.ts"
 import { callback, issuer } from "../support/Provider.ts"
-import { Receiver, fetches, publish } from "../support/Receiver.ts"
+import { Receiver, fetches, publish } from "@effect-oidc/provider/testing/Receiver"
 import { asserted, assertionFor, keyPair, register, signed } from "../support/Registered.ts"
 
 const registerWithKey = Effect.fnUntraced(function* (ada: Visitor, metadata: ClaimSet = {}) {

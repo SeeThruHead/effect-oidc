@@ -48,7 +48,7 @@ const Zone = Layer.succeed(
 )
 
 class Reached extends Context.Service<Reached, Ref.Ref<ReadonlyArray<string>>>()(
-  "@effect-oidc/end-to-end/Reached",
+  "@effect-oidc/provider/outgoing/test/Reached",
 ) {
   static readonly layer = Layer.effect(Reached, Ref.make<ReadonlyArray<string>>([]))
 }
@@ -234,7 +234,7 @@ describe("a public address", () => {
 })
 
 class Visits extends Context.Service<Visits, Ref.Ref<ReadonlyArray<string>>>()(
-  "@effect-oidc/end-to-end/Visits",
+  "@effect-oidc/provider/outgoing/test/Visits",
 ) {
   static readonly layer = Layer.effect(Visits, Ref.make<ReadonlyArray<string>>([]))
 }

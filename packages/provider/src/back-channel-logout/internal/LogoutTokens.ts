@@ -19,7 +19,7 @@ export class LogoutTokens extends Context.Service<
       readonly session: SessionId
     }) => Effect.Effect<string, SigningFailed>
   }
->()("@effect-oidc/provider/internal/LogoutTokens") {
+>()("@effect-oidc/provider/back-channel-logout/LogoutTokens") {
   static readonly layer = Layer.effect(
     LogoutTokens,
     Effect.gen(function* () {

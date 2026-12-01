@@ -10,11 +10,15 @@ type Part = {
 
 export type Feature = { readonly parts: ReadonlyArray<Part> }
 
+type Placed<A> = { readonly name: string; readonly value: A; readonly place: number }
+
 export type Slot<A> = {
   readonly name: string
-  readonly held: Context.Reference<Entries<A>>
-  readonly entry: (name: string, value: A) => Feature
+  readonly held: Context.Reference<ReadonlyArray<Placed<A>>>
+  readonly entry: (name: string, value: A, place?: number) => Feature
 }
+
+const LAST = Infinity
 
 export class DuplicateEntry extends Schema.TaggedError<
   DuplicateEntry,
@@ -26,19 +30,23 @@ export class DuplicateEntry extends Schema.TaggedError<
 }
 
 export const slot = <A>(name: string): Slot<A> => {
-  const held = Context.Reference<Entries<A>>(`@effect-oidc/provider/feature/Slot/${name}`, {
-    defaultValue: () => [],
-  })
+  const held = Context.Reference<ReadonlyArray<Placed<A>>>(
+    `@effect-oidc/provider/feature/Slot/${name}`,
+    {
+      defaultValue: () => [],
+    },
+  )
 
   return {
     name,
     held,
-    entry: (entry, value) => ({
+    entry: (entry, value, place = LAST) => ({
       parts: [
         {
           slot: name,
           entry,
-          placed: (all) => Context.add(all, held, [...Context.get(all, held), [entry, value]]),
+          placed: (all) =>
+            Context.add(all, held, [...Context.get(all, held), { name: entry, value, place }]),
         },
       ],
     }),
@@ -66,12 +74,16 @@ export const combineAll = (
     Result.flatMap(all, (combined) => combine(combined, each)),
   )
 
-const byName = Order.mapInput(Order.String, ([name]: readonly [string, unknown]) => name)
+const byPlace = Order.mapInput(Order.Number, ({ place }: Placed<unknown>) => place)
+
+const byName = Order.mapInput(Order.String, ({ name }: Placed<unknown>) => name)
+
+const preferred = Order.combine(byPlace, byName)
 
 export const entriesIn = <A>({ parts }: Feature, { held, name }: Slot<A>): Entries<A> => {
   const placed = parts
     .filter((part) => part.slot === name)
     .reduce((all, part) => part.placed(all), Context.empty())
 
-  return Array.sort(Context.get(placed, held), byName)
+  return Array.sort(Context.get(placed, held), preferred).map((each) => [each.name, each.value])
 }

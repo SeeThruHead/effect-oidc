@@ -143,13 +143,13 @@ layer(site)("a signed authorization response", (it) => {
 
       assert.deepInclude(reply.json, {
         response_modes_supported: [
-          "form_post",
-          "form_post.jwt",
-          "fragment",
-          "fragment.jwt",
-          "jwt",
           "query",
+          "fragment",
+          "form_post",
           "query.jwt",
+          "fragment.jwt",
+          "form_post.jwt",
+          "jwt",
         ],
         authorization_signing_alg_values_supported: ["RS256", "ES384", "EdDSA"],
       })

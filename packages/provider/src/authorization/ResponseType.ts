@@ -36,13 +36,17 @@ export class CodeResponse extends Context.Service<CodeResponse, Feature.Feature>
   static readonly layer = Features.layer(
     CodeResponse,
     Effect.map(Grants, (grants) => [
-      ResponseTypes.entry("code", {
-        defaultMode: "query",
-        carriesTokens: false,
-        needsNonce: false,
-        issuesCode: true,
-        respond: ({ grant }) => Effect.map(grants.issueCode(grant), (code) => ({ code })),
-      }),
+      ResponseTypes.entry(
+        "code",
+        {
+          defaultMode: "query",
+          carriesTokens: false,
+          needsNonce: false,
+          issuesCode: true,
+          respond: ({ grant }) => Effect.map(grants.issueCode(grant), (code) => ({ code })),
+        },
+        0,
+      ),
     ]),
   )
 }

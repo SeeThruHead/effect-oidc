@@ -18,7 +18,7 @@ const Delivery = Schema.Struct({
 export type Delivery = typeof Delivery.Type
 
 export class Outbox extends Context.Service<Outbox, Deliveries.Outbox<Delivery>>()(
-  "@effect-oidc/provider/internal/Outbox",
+  "@effect-oidc/provider/back-channel-logout/LogoutOutbox",
 ) {
   static readonly layer = Layer.effect(
     Outbox,

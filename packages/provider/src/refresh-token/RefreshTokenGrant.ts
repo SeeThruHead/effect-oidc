@@ -73,7 +73,7 @@ export class RefreshTokenGrant extends Context.Service<RefreshTokenGrant, Featur
         orServerError,
       )
 
-      return [GrantTypes.entry("refresh_token", exchange)]
+      return [GrantTypes.entry("refresh_token", exchange, 1)]
     }),
   )
 }

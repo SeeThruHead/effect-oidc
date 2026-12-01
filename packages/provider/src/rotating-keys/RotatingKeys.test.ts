@@ -9,7 +9,7 @@ import { DateTime, Duration, Effect, Layer, Option, Redacted, Schema } from "eff
 import { Jwks, Jwt } from "effect/jose"
 import { TestClock } from "effect/testing"
 import * as Failing from "../testing/Failing.ts"
-import { passTime } from "../../../end-to-end/support/Flow.ts"
+import * as Time from "../testing/Time.ts"
 
 const periods: Periods = {
   announceFor: Duration.hours(1),
@@ -106,12 +106,12 @@ layer(Rotating)("rotating keys", (test) => {
       const first = yield* Effect.flatMap(sign, kidOf)
       yield* Failing.during(
         "tagged signing-keys",
-        Effect.andThen(TestClock.adjust("6 seconds"), passTime(20)),
+        Effect.andThen(TestClock.adjust("6 seconds"), Time.passed(20)),
       )
       yield* TestClock.adjust("30 days")
-      yield* passTime(90)
+      yield* Time.passed(90)
       yield* TestClock.adjust("30 days")
-      yield* passTime(90)
+      yield* Time.passed(90)
       const last = yield* Effect.flatMap(sign, kidOf)
       const all = yield* keys.all
 

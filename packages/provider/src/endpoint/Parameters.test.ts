@@ -37,3 +37,63 @@ describe("parameters", () => {
     }),
   )
 })
+
+describe("a parameter that may repeat", () => {
+  it.effect.each(["resource", "audience"])(
+    "%s is joined by spaces",
+    Effect.fn(function* (name) {
+      const parameters = yield* Parameters.fromPairs([
+        [name, "a"],
+        [name, ""],
+        [name, "b"],
+      ])
+
+      assert.deepStrictEqual({ ...parameters }, { [name]: "a b" })
+      assert.isTrue(Parameters.isRepeatable(name))
+    }),
+  )
+
+  it.effect("is no other, and the refusal names it", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        Parameters.fromPairs([
+          ["scope", "a"],
+          ["state", "b"],
+          ["scope", "c"],
+          ["state", "d"],
+        ]),
+      )
+
+      assert.strictEqual(error.description, "repeated parameter: scope, state")
+      assert.isFalse(Parameters.isRepeatable("scope"))
+    }),
+  )
+})
+
+describe("decoding", () => {
+  const decode = Parameters.decode(Schema.Struct({ code: Schema.String }))
+
+  it.effect("gives what the schema describes", () =>
+    Effect.gen(function* () {
+      const parameters = yield* Parameters.fromPairs([
+        ["code", "c"],
+        ["other", "o"],
+      ])
+      const decoded = yield* decode(parameters)
+
+      assert.deepStrictEqual(decoded, { code: "c" })
+    }),
+  )
+
+  it.effect("says at most so much of what is wrong", () =>
+    Effect.gen(function* () {
+      const parameters = yield* Parameters.fromPairs([["n", "x".repeat(1000)]])
+      const error = yield* Effect.flip(
+        Parameters.decode(Schema.Struct({ n: Schema.Literal("never") }))(parameters),
+      )
+
+      assert.isAtMost(error.description.length, 300)
+      assert.isNotEmpty(error.description)
+    }),
+  )
+})

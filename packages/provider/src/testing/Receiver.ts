@@ -2,7 +2,11 @@ import { Context, Effect, Layer, Ref } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import * as Reached from "./Reached.ts"
 
-export type Received = { readonly url: string; readonly body: string }
+export type Received = {
+  readonly url: string
+  readonly body: string
+  readonly authorization: string
+}
 
 export class Receiver extends Context.Service<
   Receiver,
@@ -11,7 +15,7 @@ export class Receiver extends Context.Service<
     readonly statuses: Ref.Ref<number>
     readonly pages: Ref.Ref<Readonly<Record<string, string>>>
   }
->()("@effect-oidc/end-to-end/Receiver") {}
+>()("@effect-oidc/provider/testing/Receiver") {}
 
 const Web = Layer.effectContext(
   Effect.gen(function* () {
@@ -22,7 +26,10 @@ const Web = Layer.effectContext(
       Effect.fnUntraced(function* (request, url) {
         const body =
           request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : ""
-        yield* Ref.update(received, (all) => [...all, { url: url.href, body }])
+        yield* Ref.update(received, (all) => [
+          ...all,
+          { url: url.href, body, authorization: request.headers["authorization"] ?? "" },
+        ])
         const status = yield* Ref.get(statuses)
         const known = yield* Ref.get(pages)
         const page = known[`${url.origin}${url.pathname}`]

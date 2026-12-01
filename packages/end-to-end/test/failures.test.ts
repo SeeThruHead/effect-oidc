@@ -20,7 +20,7 @@ import {
   web,
 } from "../support/Flow.ts"
 import { AllAccounts, AllClients } from "../support/Provider.ts"
-import { Receiver } from "../support/Receiver.ts"
+import { Receiver } from "@effect-oidc/provider/testing/Receiver"
 
 const { during } = Failing
 

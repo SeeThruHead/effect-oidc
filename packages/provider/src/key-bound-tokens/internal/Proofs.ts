@@ -86,7 +86,7 @@ export class Proofs extends Context.Service<
       expected: Expected,
     ) => Effect.Effect<Thumbprint, DpopNonceRequired | InvalidDpopProof | ServerError>
   }
->()("@effect-oidc/provider/internal/Proofs") {
+>()("@effect-oidc/provider/key-bound-tokens/Proofs") {
   static readonly layer = (offered: ReadonlyArray<Jwk.AsymmetricAlgorithm>) =>
     Layer.effect(
       Proofs,

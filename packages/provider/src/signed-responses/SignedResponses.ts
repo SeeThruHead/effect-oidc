@@ -31,6 +31,8 @@ const algorithmOf = (client: Client): string =>
 
 const carriers = Record.toEntries(sends)
 
+const FIRST = 3
+
 export class SignedResponses extends Context.Service<SignedResponses, Feature>()(
   "@effect-oidc/provider/signed-responses/SignedResponses",
 ) {
@@ -77,10 +79,18 @@ export class SignedResponses extends Context.Service<SignedResponses, Feature>()
           )
 
       return [
-        ...carriers.map(([name, { carrier, send }]) =>
-          ResponseModes.entry(`${name}.jwt`, { _tag: "Sends", carrier, send: sending(send) }),
+        ...carriers.map(([name, { carrier, send }], index) =>
+          ResponseModes.entry(
+            `${name}.jwt`,
+            { _tag: "Sends", carrier, send: sending(send) },
+            FIRST + index,
+          ),
         ),
-        ResponseModes.entry("jwt", { _tag: "StandsFor", mode: (usual) => `${usual}.jwt` }),
+        ResponseModes.entry(
+          "jwt",
+          { _tag: "StandsFor", mode: (usual) => `${usual}.jwt` },
+          FIRST + carriers.length,
+        ),
         Endpoint.Metadata.entry(
           "jarm",
           Effect.map(keys.algorithms, (algorithms) => ({

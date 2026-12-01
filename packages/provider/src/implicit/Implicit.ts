@@ -117,7 +117,9 @@ export class Implicit extends Context.Service<Implicit, Feature>()(
         })
 
         return [
-          ...flows.map((parts) => ResponseTypes.entry(parts.join(" "), typeOf(parts))),
+          ...flows.map((parts, index) =>
+            ResponseTypes.entry(parts.join(" "), typeOf(parts), index + 1),
+          ),
           GrantTypes.entry(
             "implicit",
             () => new UnauthorizedClient({ description: "implicit is not a token request" }),

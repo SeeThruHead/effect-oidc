@@ -1,25 +1,35 @@
-import { Grants } from "./Grants.ts"
+import { Grants, type GrantRefused, type GrantsUnavailable } from "./Grants.ts"
 import {
   AccessToken,
   AuthorizationCode,
   ClientId,
+  CodeChallenge,
+  CodeVerifier,
   GrantId,
   RefreshToken,
   SessionId,
 } from "../identifier/Ids.ts"
 import { Records } from "../storage/Records.ts"
-import { RedirectUri } from "../identifier/Uris.ts"
 import { assert, describe, layer } from "@effect/vitest"
-import { DateTime, Effect, Option } from "effect"
+import { DateTime, Duration, Effect, Layer, Option, type Schema } from "effect"
 import { TestClock } from "effect/testing"
-import {
-  account,
-  callback,
-  layer as providerLayer,
-  scopes,
-} from "../../../end-to-end/support/Provider.ts"
+import { ProviderConfig } from "../configuration/ProviderConfig.ts"
+import { Secrets } from "../storage/Secrets.ts"
+import * as Failing from "../testing/Failing.ts"
+import { ada, callback, issuer, scopesNamed } from "../testing/Samples.ts"
+import { BunCrypto } from "@effect/platform-bun"
 
 const client = ClientId.make("web")
+
+const scopes = scopesNamed("openid email offline_access")
+
+const Live = Grants.layer.pipe(
+  Layer.provideMerge(Secrets.layer),
+  Layer.provide(ProviderConfig.layer({ issuer })),
+  Layer.provideMerge(Failing.records),
+  Layer.provideMerge(Failing.Faults.layer),
+  Layer.provide(BunCrypto.layer),
+)
 
 const open = Effect.fnUntraced(function* (session?: SessionId) {
   const grants = yield* Grants
@@ -27,9 +37,9 @@ const open = Effect.fnUntraced(function* (session?: SessionId) {
 
   return yield* grants.open({
     client,
-    signIn: { account: account.id, at },
+    signIn: { account: ada.id, at },
     scopes,
-    binding: { redirectUri: RedirectUri.make(callback) },
+    binding: { redirectUri: callback },
     ...(session === undefined ? {} : { session }),
   })
 })
@@ -41,7 +51,7 @@ const redemption = (code: AuthorizationCode) => ({
   verifier: Option.none(),
 })
 
-layer(providerLayer())("grants", (it) => {
+layer(Live)("grants", (it) => {
   describe("under many requests at once", () => {
     it.effect("one code is redeemed at most once, and the race ends the grant", () =>
       Effect.gen(function* () {
@@ -189,7 +199,7 @@ layer(providerLayer())("grants", (it) => {
     Effect.gen(function* () {
       const grants = yield* Grants
       const at = yield* DateTime.now
-      const grant = yield* grants.open({ client, signIn: { account: account.id, at }, scopes })
+      const grant = yield* grants.open({ client, signIn: { account: ada.id, at }, scopes })
       const code = yield* grants.issueCode(grant)
       const refused = yield* Effect.flip(grants.redeem(redemption(code)))
 
@@ -203,10 +213,230 @@ layer(providerLayer())("grants", (it) => {
       const session = SessionId.make("01a22baa-1952-74b8-b6da-b73d7bbfada2")
       const grant = yield* open(session)
       const ofSession = yield* grants.ofSession(session)
-      const ofAccount = yield* grants.ofAccount(account.id)
+      const ofAccount = yield* grants.ofAccount(ada.id)
 
       assert.deepStrictEqual(ofSession, [grant])
       assert.isTrue(ofAccount.some(({ id }) => id === grant.id))
+    }),
+  )
+})
+
+const reasonOf = (request: Parameters<Grants["Service"]["redeem"]>[0]) =>
+  Effect.flatMap(Grants, (grants) =>
+    Effect.map(Effect.flip(grants.redeem(request)), (error) =>
+      error._tag === "GrantRefused" ? error.reason : error._tag,
+    ),
+  )
+
+layer(Live)("a code", (it) => {
+  const VERIFIER = CodeVerifier.make("v".repeat(43))
+
+  const challenged = Effect.gen(function* () {
+    const grants = yield* Grants
+    const secrets = yield* Secrets
+    const challenge = CodeChallenge.make(yield* secrets.hash(VERIFIER))
+    const at = yield* DateTime.now
+    const grant = yield* grants.open({
+      client,
+      signIn: { account: ada.id, at },
+      scopes,
+      binding: { redirectUri: callback, challenge },
+    })
+
+    return yield* grants.issueCode(grant)
+  })
+
+  it.effect("is redeemed by the app it is for, where it was asked for, with its verifier", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const code = yield* challenged
+      const request = { ...redemption(code), verifier: Option.some(VERIFIER) }
+      const other = Option.some(CodeVerifier.make("w".repeat(43)))
+      const reasons = yield* Effect.all([
+        reasonOf({ ...request, client: ClientId.make("other") }),
+        reasonOf({ ...request, redirectUri: "https://app.example/other" }),
+        reasonOf({ ...request, verifier: Option.none() }),
+        reasonOf({ ...request, verifier: other }),
+      ])
+      const grant = yield* grants.redeem(request)
+      const again = yield* reasonOf(request)
+      const then = yield* reasonOf(request)
+
+      assert.deepStrictEqual(reasons, [
+        "WrongClient",
+        "WrongRedirectUri",
+        "WrongVerifier",
+        "WrongVerifier",
+      ])
+      assert.strictEqual(grant.code, "Redeemed")
+      assert.deepStrictEqual([again, then], ["Replayed", "Revoked"])
+    }),
+  )
+
+  it.effect("without a challenge takes no verifier", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const grant = yield* open()
+      const code = yield* grants.issueCode(grant)
+      const reason = yield* reasonOf({ ...redemption(code), verifier: Option.some(VERIFIER) })
+
+      assert.strictEqual(reason, "WrongVerifier")
+    }),
+  )
+
+  it.effect("lasts a minute, and is known as long as its grant may be", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const grant = yield* open()
+      const code = yield* grants.issueCode(grant)
+      const coded = yield* grants.coded(code)
+      yield* TestClock.adjust("60 seconds")
+      const late = yield* reasonOf(redemption(code))
+      const missing = yield* Effect.flip(grants.coded(AuthorizationCode.make("x".repeat(43))))
+
+      assert.deepStrictEqual(coded, grant)
+      assert.strictEqual(late, "Expired")
+      assert.deepInclude(missing, { reason: "Unknown" })
+    }),
+  )
+})
+
+layer(Live)("a token", (it) => {
+  it.effect("is of another client only when it was issued to it", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const grant = yield* open()
+      const holder = ClientId.make("holder")
+      const own = yield* grants.issueAccessToken(grant, scopes)
+      const others = yield* grants.issueAccessToken(grant, [], { holder })
+
+      assert.strictEqual((yield* grants.access(own)).holder, client)
+      assert.strictEqual((yield* grants.access(others)).holder, holder)
+    }),
+  )
+
+  it.effect("has the form, the claims and the life it is given, or an hour", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const grant = yield* open()
+      const token = AccessToken.make("a.formatted.token")
+      const claims: Readonly<Record<string, Schema.Json>> = { aud: "api" }
+      const made = yield* grants.issueAccessToken(grant, scopes, {
+        token: Option.some(token),
+        claims,
+        lifetime: Duration.seconds(5),
+      })
+      const { access } = yield* grants.access(made)
+      const usual = yield* grants.issueAccessToken(grant, scopes)
+      yield* TestClock.adjust("5 seconds")
+      const late = yield* Effect.flip(grants.access(made))
+      yield* TestClock.adjust("3594 seconds")
+      const almost = yield* Effect.isSuccess(grants.access(usual))
+      yield* TestClock.adjust("1 second")
+      const over = yield* Effect.isSuccess(grants.access(usual))
+
+      assert.strictEqual(made, token)
+      assert.deepStrictEqual(access.claims, claims)
+      assert.deepInclude(late, { reason: "Expired" })
+      assert.deepStrictEqual([almost, over], [true, false])
+    }),
+  )
+
+  it.effect("that refreshes keeps the key it is bound to, and its grant", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const grant = yield* open()
+      const bound = yield* grants.issueRefreshToken(grant, { bound: { jkt: "k" } })
+      const free = yield* grants.issueRefreshToken(grant)
+
+      assert.deepStrictEqual(yield* grants.boundTo(bound), { jkt: "k" })
+      assert.deepStrictEqual(yield* grants.boundTo(free), {})
+      assert.deepStrictEqual(yield* grants.granted(bound), grant)
+    }),
+  )
+
+  it.effect("that refreshes is only for its client, and using an old one ends the grant", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const grant = yield* open()
+      const first = yield* grants.issueRefreshToken(grant)
+      const stolen = yield* Effect.flip(
+        grants.rotate({ token: first, client: ClientId.make("thief") }),
+      )
+      const rotated = yield* grants.rotate({ token: first, client })
+      const reused = yield* Effect.flip(grants.rotate({ token: first, client }))
+      const after = yield* Effect.flip(grants.active(grant.id))
+
+      assert.strictEqual(rotated.generation, 1)
+      assert.deepInclude(stolen, { reason: "WrongClient" })
+      assert.deepInclude(reused, { reason: "Reused" })
+      assert.deepInclude(after, { reason: "Revoked" })
+    }),
+  )
+})
+
+layer(Live)("a grant", (it) => {
+  it.effect("is active until every token of it must have run out", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const grant = yield* open()
+      yield* TestClock.adjust(Duration.days(14))
+      const still = yield* grants.active(grant.id)
+      yield* TestClock.adjust("1 hour")
+      const over = yield* Effect.flip(grants.active(grant.id))
+
+      assert.deepStrictEqual(still, grant)
+      assert.deepInclude(over, { reason: "Expired" })
+    }),
+  )
+
+  it.effect("keeps everything it was opened with", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const details = {
+        client,
+        scopes,
+        nonce: "n",
+        claims: { userinfo: { name: null } },
+        extensions: { resource: ["api"] },
+      }
+      const grant = yield* grants.open(details)
+      const kept = yield* grants.active(grant.id)
+
+      assert.deepInclude(kept, details)
+      assert.deepInclude(kept, { status: "Active", code: "Unused", generation: 0 })
+    }),
+  )
+
+  it.effect("is unavailable while its records are down", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const grant = yield* open()
+      const code = yield* grants.issueCode(grant)
+      const token = yield* grants.issueAccessToken(grant, scopes)
+      const refreshToken = yield* grants.issueRefreshToken(grant)
+      const broken: ReadonlyArray<
+        readonly [string, Effect.Effect<unknown, GrantRefused | GrantsUnavailable>]
+      > = [
+        ["insert grants", grants.open({ client, scopes })],
+        ["insert codes", grants.issueCode(grant)],
+        ["find codes", grants.redeem(redemption(code))],
+        ["find grants", grants.redeem(redemption(code))],
+        ["conflict", grants.redeem(redemption(code))],
+        ["insert refresh-tokens", grants.issueRefreshToken(grant)],
+        ["find refresh-tokens", grants.rotate({ token: refreshToken, client })],
+        ["find refresh-tokens", grants.boundTo(refreshToken)],
+        ["find access-tokens", grants.access(token)],
+        ["remove access-tokens", grants.forgetAccessToken(token)],
+        ["conflict", grants.revoke(grant.id)],
+        ["tagged grants", grants.ofAccount(ada.id)],
+        ["tagged grants", grants.ofSession(SessionId.make("01a22baa-1952-74b8-b6da-b73d7bbfada2"))],
+      ]
+      const errors = yield* Effect.forEach(broken, ([fault, effect]) =>
+        Effect.flip(Effect.asVoid(Failing.during(fault, effect))),
+      )
+
+      errors.map(({ _tag }) => assert.strictEqual(_tag, "GrantsUnavailable"))
     }),
   )
 })

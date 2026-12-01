@@ -1,5 +1,5 @@
-import { Connector } from "@effect-oidc/provider/outgoing/Connector"
-import { Outgoing } from "@effect-oidc/provider/outgoing/Outgoing"
+import { Connector } from "../outgoing/Connector.ts"
+import { Outgoing } from "../outgoing/Outgoing.ts"
 import { Effect, Layer } from "effect"
 import { HttpClient } from "effect/http"
 import { Dns, NetAddress } from "effect/net"

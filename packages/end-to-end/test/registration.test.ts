@@ -14,7 +14,7 @@ import {
   tokensIn,
 } from "../support/Flow.ts"
 import { account, callback, issuer, secret, webClient } from "../support/Provider.ts"
-import { publish } from "../support/Receiver.ts"
+import { publish } from "@effect-oidc/provider/testing/Receiver"
 import { attempt, register, registrationIn, sendJson } from "../support/Registered.ts"
 
 const tokensOf = Effect.fnUntraced(function* (ada: Visitor, client: string) {

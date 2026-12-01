@@ -18,7 +18,7 @@ import {
   tokensIn,
 } from "../support/Flow.ts"
 import { issuer, otherSecret, signedOut } from "../support/Provider.ts"
-import { Receiver } from "../support/Receiver.ts"
+import { Receiver } from "@effect-oidc/provider/testing/Receiver"
 
 const endSession = (parameters: Readonly<Record<string, string>>): string =>
   `/end-session?${new URLSearchParams(parameters).toString()}`

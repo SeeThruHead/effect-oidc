@@ -66,7 +66,9 @@ and a `Reply` into its response, so it holds no protocol rule. Each endpoint als
 
 A feature is a value. It has entries, each a name and a value for one slot: a grant type, an endpoint, a token rule. Two
 features combine into one; the empty feature changes nothing; a name that is in a slot twice is a `DuplicateEntry`.
-Combining is associative, and what a slot holds does not depend on the order, because entries are read by name. These
+Combining is associative, and what a slot holds does not depend on the order of combining. An entry may have a place,
+where being first means being preferred (response modes, client authentication methods, grant and response types); the
+rest follow by name. These
 are property tests of `feature/Feature`. The slots are listed in [Features](features.md).
 
 A feature's layer makes the value and adds it, in one step, to the provider's one `Features`. Every read is of that
@@ -82,7 +84,8 @@ if (current.some(([taken]) => taken === name)) return yield * Effect.die(duplica
 yield * Ref.set(entries, [...current, [name, entry]])
 ```
 
-Two hundred features added at once by fibers that yield often left one. The test of that fails on the old code and passes
+So a feature could be lost without a word: its layer was there and succeeded, and its endpoint, rule or grant was not.
+Two hundred added at once by fibers that yield often left one. The test of that fails on the old code and passes
 on this:
 
 ```ts
@@ -123,7 +126,7 @@ and left, because the provider and its features need each other:
 With layers the cycle is closed by reading at the time of a request, features stay layers beside `Provider.layer`, and the
 cell is reached only through `add` and `view`. What the value design would have ruled out by type (a duplicate, a late or
 lost entry, an order that depends on who was built first) is ruled out by the one `modify`, the closing read and the
-order by name.
+order that is in the value.
 
 Provider-wide options are arguments of the layer. Per-client options are fields of the client's metadata, which the
 extension decodes with its own Schema, so the core's `Client` never grows a field per extension. A setting is off until

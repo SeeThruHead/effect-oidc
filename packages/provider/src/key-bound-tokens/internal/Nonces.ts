@@ -13,7 +13,7 @@ export class Nonces extends Context.Service<
       given: string | undefined,
     ) => Effect.Effect<void, DpopNonceRequired | RecordsError>
   }
->()("@effect-oidc/provider/internal/Nonces") {
+>()("@effect-oidc/provider/key-bound-tokens/Nonces") {
   static readonly layerOff = Layer.succeed(Nonces, Nonces.of({ check: () => Effect.void }))
 
   static readonly layer = Layer.effect(

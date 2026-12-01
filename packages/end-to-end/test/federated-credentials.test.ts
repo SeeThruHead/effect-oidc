@@ -14,7 +14,7 @@ import { Site, visitor } from "../support/Browser.ts"
 import { basic } from "../support/Flow.ts"
 import * as Provider from "../support/Provider.ts"
 import { asserted, keyPair, signed } from "../support/Registered.ts"
-import { fetches, layer as receiverLayer, publish } from "../support/Receiver.ts"
+import { fetches, layer as receiverLayer, publish } from "@effect-oidc/provider/testing/Receiver"
 
 const { issuer, secret, webClient } = Provider
 

@@ -17,7 +17,7 @@ import { Site, visitor, type Visitor } from "../support/Browser.ts"
 import * as Certificates from "@effect-oidc/x509/testing/Certificates"
 import { basic, bearer, codeIn, exchange, signIn, tokensIn } from "../support/Flow.ts"
 import * as Provider from "../support/Provider.ts"
-import { publish } from "../support/Receiver.ts"
+import { publish } from "@effect-oidc/provider/testing/Receiver"
 
 const { secret, webClient } = Provider
 

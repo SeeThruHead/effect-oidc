@@ -51,7 +51,7 @@ export class AuthorizationCodeGrant extends Context.Service<AuthorizationCodeGra
         orServerError,
       )
 
-      return [GrantTypes.entry("authorization_code", exchange)]
+      return [GrantTypes.entry("authorization_code", exchange, 0)]
     }),
   )
 }

@@ -40,7 +40,7 @@ const readBack = Effect.gen(function* () {
 type Store = Layer.Layer<Records | SqlClient.SqlClient>
 
 class Target extends Context.Service<Target, Context.Context<Records | SqlClient.SqlClient>>()(
-  "@effect-oidc/end-to-end/Target",
+  "@effect-oidc/provider/sql/test/Target",
 ) {}
 
 const started = (store: Store, target: Store) =>

@@ -93,6 +93,26 @@ describe("a feature", () => {
     })
   })
 
+  it("keeps the order of what has a place, before what has none", () => {
+    const all = [
+      Numbers.entry("last", 0),
+      Numbers.entry("second", 0, 1),
+      Numbers.entry("beside", 0, 1),
+      Numbers.entry("first", 0, 0),
+      Numbers.entry("after", 0),
+    ]
+    const orders = [all, all.toReversed()].map((features) =>
+      Feature.entriesIn(Result.getOrThrow(Feature.combineAll(features)), Numbers),
+    )
+
+    orders.map((entries) =>
+      assert.deepStrictEqual(
+        entries.map(([name]) => name),
+        ["first", "beside", "second", "after", "last"],
+      ),
+    )
+  })
+
   it("has nothing in a slot that nobody filled", () => {
     assert.deepStrictEqual(entriesOf(Feature.empty), { numbers: [], words: [] })
   })

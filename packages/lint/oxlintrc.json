@@ -208,6 +208,7 @@
         "patterns": [
           {
             "group": [
+              "**/end-to-end/**",
               "@effect-oidc/*/internal/**",
               "@effect-oidc/*/*/internal/**",
               "../[a-z]*/internal/**",
@@ -263,6 +264,7 @@
             "patterns": [
               {
                 "group": [
+                  "**/end-to-end/**",
                   "@effect-oidc/*/internal/**",
                   "@effect-oidc/*/*/internal/**",
                   "../[a-z]*/internal/**",
@@ -300,6 +302,7 @@
             "patterns": [
               {
                 "group": [
+                  "**/end-to-end/**",
                   "@effect-oidc/*/internal/**",
                   "@effect-oidc/*/*/internal/**",
                   "../[a-z]*/internal/**",
@@ -360,6 +363,7 @@
             "patterns": [
               {
                 "group": [
+                  "**/end-to-end/**",
                   "@effect-oidc/*/internal/**",
                   "@effect-oidc/*/*/internal/**",
                   "../[a-z]*/internal/**",
@@ -563,6 +567,7 @@
             "patterns": [
               {
                 "group": [
+                  "**/end-to-end/**",
                   "@effect-oidc/*/internal/**",
                   "@effect-oidc/*/*/internal/**",
                   "../[a-z]*/internal/**",
@@ -602,6 +607,7 @@
             "patterns": [
               {
                 "group": [
+                  "**/end-to-end/**",
                   "@effect-oidc/*/internal/**",
                   "@effect-oidc/*/*/internal/**",
                   "../[a-z]*/internal/**",

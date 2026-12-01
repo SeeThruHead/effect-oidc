@@ -22,7 +22,7 @@ import { TestClock } from "effect/testing"
 import { Site, layer as plainSite, visitor, type Reply, type Visitor } from "../support/Browser.ts"
 import { codeIn, interactionOf, tokensIn } from "../support/Flow.ts"
 import * as Provider from "../support/Provider.ts"
-import * as Receiver from "../support/Receiver.ts"
+import * as Receiver from "@effect-oidc/provider/testing/Receiver"
 import { asserted, signed } from "../support/Registered.ts"
 
 const { issuer, secret, webClient } = Provider

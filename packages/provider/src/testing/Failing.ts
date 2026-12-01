@@ -4,7 +4,7 @@ import { Records, RecordsError } from "../storage/Records.ts"
 import { Context, Effect, Layer, Option, Ref } from "effect"
 
 export class Faults extends Context.Service<Faults, Ref.Ref<ReadonlyArray<string>>>()(
-  "@effect-oidc/end-to-end/Faults",
+  "@effect-oidc/provider/testing/Faults",
 ) {
   static readonly layer = Layer.effect(Faults, Ref.make<ReadonlyArray<string>>([]))
 }

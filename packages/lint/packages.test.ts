@@ -23,8 +23,9 @@ const manifestOf = Effect.fnUntraced(function* (name: string) {
   return yield* Schema.decodeEffect(Manifest)(text)
 })
 
-const isPublic = (file: string): boolean =>
-  !file.endsWith(".test.ts") && !file.split("/").includes("internal")
+const HIDDEN = /\.test\.ts$|(?:^|\/)internal\/|^[^/]+\/testing\//
+
+const isPublic = (file: string): boolean => !HIDDEN.test(file)
 
 const filesIn = (name: string): ReadonlyArray<string> =>
   [...new Bun.Glob("**/*.ts").scanSync(`../${name}/src`)].filter(isPublic)

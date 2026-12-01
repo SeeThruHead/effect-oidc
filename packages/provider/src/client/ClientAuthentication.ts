@@ -131,10 +131,12 @@ export class ClientAuthentication extends Context.Service<
           secretMethod("client_secret_basic", ({ authorization }) =>
             Option.flatMap(authorization, basicCredentials),
           ),
+          0,
         ),
         AuthenticationMethods.entry(
           "client_secret_post",
           secretMethod("client_secret_post", ({ parameters }) => postedCredentials(parameters)),
+          1,
         ),
       ])
 

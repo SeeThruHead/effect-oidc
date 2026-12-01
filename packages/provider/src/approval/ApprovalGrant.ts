@@ -28,7 +28,7 @@ import { Jwt, type Jwk } from "effect/jose"
 import { Approvers, type Hint } from "./Approvers.ts"
 import { AuthReqId, Backchannel, GRANT_TYPE, type Notice } from "./Backchannel.ts"
 import { modeOf } from "./internal/Delivery.ts"
-import { Pings } from "./Pings.ts"
+import { Pings } from "./internal/Pings.ts"
 import { Pushes } from "./internal/Pushes.ts"
 import { Requests } from "./internal/Requests.ts"
 

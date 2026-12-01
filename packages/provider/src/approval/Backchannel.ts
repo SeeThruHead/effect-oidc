@@ -27,7 +27,7 @@ import type { Outcome } from "../polling/Polling.ts"
 import * as Waiting from "../polling/Waiting.ts"
 import { Context, DateTime, Effect, Layer, Option, Schema, type Duration } from "effect"
 import { Approvers } from "./Approvers.ts"
-import { Pings } from "./Pings.ts"
+import { Pings } from "./internal/Pings.ts"
 import { Pushes } from "./internal/Pushes.ts"
 import { Requests } from "./internal/Requests.ts"
 

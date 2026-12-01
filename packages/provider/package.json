@@ -16,7 +16,6 @@
     "./approval/ApprovalGrant": "./src/approval/ApprovalGrant.ts",
     "./approval/Approvers": "./src/approval/Approvers.ts",
     "./approval/Backchannel": "./src/approval/Backchannel.ts",
-    "./approval/Pings": "./src/approval/Pings.ts",
     "./authorization": "./src/authorization/index.ts",
     "./authorization-code": "./src/authorization-code/index.ts",
     "./authorization-code/AuthorizationCodeGrant": "./src/authorization-code/AuthorizationCodeGrant.ts",

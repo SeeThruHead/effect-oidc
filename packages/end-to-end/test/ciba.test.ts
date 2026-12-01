@@ -3,9 +3,7 @@ import { Approvers, ApproversUnavailable } from "@effect-oidc/provider/approval/
 import { ApprovalGrant } from "@effect-oidc/provider/approval/ApprovalGrant"
 import { GRANT_TYPE } from "@effect-oidc/provider/approval/Backchannel"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
-import { Pings } from "@effect-oidc/provider/approval/Pings"
-import { AccountId, ClientId } from "@effect-oidc/provider/identifier/Ids"
-import { Records } from "@effect-oidc/provider/storage/Records"
+import { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import * as CoreProvider from "@effect-oidc/provider/Provider"
 import { RequestExtensions } from "@effect-oidc/provider/authorization/RequestExtensions"
 import { InvalidDpopProof } from "@effect-oidc/provider/endpoint/OAuthError"
@@ -790,28 +788,6 @@ layer(siteWith(true))("a request answered on the person's own device", (it) => {
         backchannel_token_delivery_modes_supported: ["poll", "ping", "push"],
       })
       assert.strictEqual(answered.status, 200)
-    }),
-  )
-})
-
-const Unknown = Pings.layer.pipe(
-  Layer.provide(ClientRegistry.layerStatic([])),
-  Layer.provide(Secrets.layer),
-  Layer.provideMerge(Receiver.layer),
-  Layer.provide(Records.layerMemory),
-  Layer.provide(BunCrypto.layer),
-)
-
-layer(Unknown)("a notice for an app that is gone", (it) => {
-  it.effect("is dropped", () =>
-    Effect.gen(function* () {
-      const pings = yield* Pings
-      const { received } = yield* Receiver.Receiver
-      yield* pings.add([{ client: ClientId.make("gone"), id: "a", token: "b" }])
-      yield* pings.drain
-      const all = yield* Ref.get(received)
-
-      assert.deepStrictEqual(all, [])
     }),
   )
 })

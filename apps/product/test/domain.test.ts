@@ -3,9 +3,11 @@ import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
 import { Client } from "@effect-oidc/provider/client/Client"
 import { AccountId, ClientId } from "@effect-oidc/provider/identifier/Ids"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Duration, Effect, Option, Schema } from "effect"
+import { BunServices } from "@effect/platform-bun"
+import { ConfigProvider, Duration, Effect, Layer, Option, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { mayUse } from "../src/access/ClientAccess.ts"
+import { Settings } from "../src/app/Settings.ts"
 import { AuditLog, fromInside } from "../src/audit/AuditLog.ts"
 import { GroupName, Groups } from "../src/groups/Groups.ts"
 import { LinkToken, OneTimeLinks } from "../src/links/OneTimeLinks.ts"
@@ -17,6 +19,23 @@ const { profile, whileDown } = Domain
 
 const tagOf = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.map(Effect.flip(effect), (error) => error._tag)
+
+const settingsWith = (changes: Readonly<Record<string, string>>) =>
+  Effect.provide(
+    Settings,
+    Settings.layer.pipe(
+      Layer.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromUnknown({
+            OIDC_ISSUER: "https://id.example",
+            OIDC_WRAPPING_KEY_FILE: import.meta.filename,
+            ...changes,
+          }),
+        ),
+      ),
+      Layer.provide(BunServices.layer),
+    ),
+  )
 
 layer(Domain.layer)("the product's records", (test) => {
   describe("users", () => {
@@ -174,6 +193,31 @@ layer(Domain.layer)("the product's records", (test) => {
         const gone = yield* accounts.find(AccountId.make("nobody"))
 
         assert.isTrue(Option.isNone(disabled) && Option.isNone(gone))
+      }),
+    )
+  })
+
+  describe("the proxies in front", () => {
+    test.effect("are counted, and none unless told", () =>
+      Effect.gen(function* () {
+        const none = yield* settingsWith({})
+        const two = yield* settingsWith({ OIDC_TRUSTED_PROXIES: "2" })
+        const both = yield* settingsWith({ OIDC_TRUST_PROXY: "true", OIDC_TRUSTED_PROXIES: "1" })
+
+        assert.deepStrictEqual(
+          [none, two, both].map(({ trustedProxies }) => trustedProxies),
+          [0, 2, 1],
+        )
+      }),
+    )
+
+    test.effect("that are trusted but not counted stop it from starting", () =>
+      Effect.gen(function* () {
+        const uncounted = yield* Effect.flip(settingsWith({ OIDC_TRUST_PROXY: "true" }))
+        const negative = yield* Effect.flip(settingsWith({ OIDC_TRUSTED_PROXIES: "-1" }))
+
+        assert.include(uncounted.message, "OIDC_TRUSTED_PROXIES")
+        assert.include(negative.message, "OIDC_TRUSTED_PROXIES")
       }),
     )
   })

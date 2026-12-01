@@ -13,6 +13,7 @@ import { ClientCredentialsGrant } from "@effect-oidc/provider/client-credentials
 import { HeldSignIn } from "@effect-oidc/provider/held-sign-in/HeldSignIn"
 import { DeviceGrant } from "@effect-oidc/provider/device/DeviceGrant"
 import { RefreshTokenGrant } from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
+import { Tries } from "@effect-oidc/provider/tries/Tries"
 import * as NotFound from "@effect-oidc/provider/http/NotFound"
 import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
 import { IntrospectionEndpoint } from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
@@ -39,7 +40,6 @@ import { BunCrypto, BunDns, BunSocket } from "@effect/platform-bun"
 import { Duration, Effect, Layer, Option, Redacted } from "effect"
 import { Kdf, Password } from "effect/crypto"
 import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
-import { RateLimiter } from "effect/persistence"
 import * as ClientAccess from "../access/ClientAccess.ts"
 import { PasskeySignIn } from "../access/PasskeySignIn.ts"
 import { SignInLog } from "../access/SignInLog.ts"
@@ -196,15 +196,13 @@ const Mail = Layer.unwrap(
   ),
 )
 
-const Limits = RateLimiter.layer.pipe(Layer.provide(RateLimiter.layerStoreMemory))
-
 const PasswordSignIn = Passwords.layer.pipe(
   Layer.provide(Sealed.layer),
   Layer.provide(Password.layer({ algorithm: Kdf.argon2id() })),
-  Layer.provide(Limits),
+  Layer.provide(Tries.layer),
 )
 
-const SigningUp = SignUps.layer.pipe(Layer.provide(Limits))
+const SigningUp = SignUps.layer.pipe(Layer.provide(Tries.layer))
 
 const directoryLayer = (settings: DirectorySettings) =>
   DirectorySync.layer(settings).pipe(

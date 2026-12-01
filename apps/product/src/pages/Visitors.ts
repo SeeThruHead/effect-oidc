@@ -4,6 +4,7 @@ import {
   type Session,
   type SessionsUnavailable,
 } from "@effect-oidc/provider/session/Sessions"
+import { addressOf } from "@effect-oidc/provider/http/ClientAddress"
 import { browserOf } from "@effect-oidc/provider/http/HttpEndpoints"
 import type { Origin } from "@effect-oidc/webauthn/Ids"
 import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
@@ -43,6 +44,7 @@ export class Visitors extends Context.Service<
   Visitors,
   {
     readonly seen: (request: HttpServerRequest.HttpServerRequest) => Seen
+    readonly placeOf: (request: HttpServerRequest.HttpServerRequest) => Option.Option<string>
     readonly checkOrigin: (headers: Headers.Headers) => Effect.Effect<void, NotAllowed>
     readonly fromOurPages: Effect.Effect<void, NotAllowed, HttpServerRequest.HttpServerRequest>
     readonly holding: (
@@ -59,19 +61,15 @@ export class Visitors extends Context.Service<
   static readonly layer = Layer.effect(
     Visitors,
     Effect.gen(function* () {
-      const { origin, trustProxy } = yield* Settings
+      const { origin, trustedProxies } = yield* Settings
       const sessions = yield* Sessions
       const users = yield* Users
 
-      const addressOf = (request: HttpServerRequest.HttpServerRequest): string => {
-        const forwarded = request.headers["x-forwarded-for"]?.split(",").at(-1)?.trim()
-        if (trustProxy && forwarded !== undefined) return forwarded
-
-        return Option.getOrElse(request.remoteAddress, () => "")
-      }
+      const placeOf = (request: HttpServerRequest.HttpServerRequest) =>
+        addressOf(request, trustedProxies)
 
       const seen = (request: HttpServerRequest.HttpServerRequest): Seen => ({
-        address: addressOf(request),
+        address: Option.getOrElse(placeOf(request), () => ""),
         agent: (request.headers["user-agent"] ?? "").slice(0, LONGEST_AGENT),
       })
 
@@ -117,6 +115,7 @@ export class Visitors extends Context.Service<
 
       return Visitors.of({
         seen,
+        placeOf,
         checkOrigin,
         fromOurPages,
         holding,

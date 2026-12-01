@@ -35,6 +35,7 @@ const File = Schema.Struct({
   users: Schema.optionalKey(Schema.Array(User)),
   clients: Schema.optionalKey(Schema.Array(ConfiguredClient)),
   features: Schema.optionalKey(Features),
+  trusted_proxies: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
   allowed_networks: Schema.optionalKey(Schema.Array(Schema.IpNetworkFromString)),
 })
 
@@ -63,6 +64,7 @@ export class Settings extends Context.Service<
     readonly clients: ReadonlyArray<ConfiguredClient>
     readonly features: typeof Features.Type
     readonly allowedNetworks: Networks
+    readonly trustedProxies: number
     readonly wrappingKey: Redacted.Redacted
     readonly registrationToken: Option.Option<Redacted.Redacted>
     readonly otlp: Option.Option<string>
@@ -105,6 +107,7 @@ export class Settings extends Context.Service<
         clients: file.clients ?? [],
         features: file.features ?? {},
         allowedNetworks: file.allowed_networks ?? [],
+        trustedProxies: file.trusted_proxies ?? 0,
         wrappingKey: Redacted.make(wrappingKey),
         registrationToken: Option.map(registrationToken, (token) => Redacted.make(token)),
         otlp,

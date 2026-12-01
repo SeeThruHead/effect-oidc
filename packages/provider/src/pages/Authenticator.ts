@@ -18,6 +18,7 @@ export class Authenticator extends Context.Service<
     readonly check: (credentials: {
       readonly username: string
       readonly password: Redacted.Redacted
+      readonly address: Option.Option<string>
     }) => Effect.Effect<Option.Option<Verified>, AuthenticatorError>
   }
 >()("@effect-oidc/provider/pages/Authenticator") {}

@@ -82,6 +82,7 @@
     "./http-api": "./src/http-api/index.ts",
     "./http-api/OidcApi": "./src/http-api/OidcApi.ts",
     "./http/BrowserCookies": "./src/http/BrowserCookies.ts",
+    "./http/ClientAddress": "./src/http/ClientAddress.ts",
     "./http/Html": "./src/http/Html.ts",
     "./http/HttpEndpoints": "./src/http/HttpEndpoints.ts",
     "./http/HttpOptions": "./src/http/HttpOptions.ts",
@@ -189,7 +190,9 @@
     "./token/TokenEndpoint": "./src/token/TokenEndpoint.ts",
     "./token/TokenIssuer": "./src/token/TokenIssuer.ts",
     "./token/TokenRules": "./src/token/TokenRules.ts",
-    "./token/TokenSigner": "./src/token/TokenSigner.ts"
+    "./token/TokenSigner": "./src/token/TokenSigner.ts",
+    "./tries": "./src/tries/index.ts",
+    "./tries/Tries": "./src/tries/Tries.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs -p tsconfig.json",

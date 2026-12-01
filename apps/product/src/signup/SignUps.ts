@@ -1,8 +1,9 @@
 import type { AccountId } from "@effect-oidc/provider/identifier/Ids"
+import { groupOf } from "@effect-oidc/provider/http/ClientAddress"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import * as Table from "@effect-oidc/provider/storage/Table"
+import { Tries } from "@effect-oidc/provider/tries/Tries"
 import { Context, DateTime, Duration, Effect, Layer, Option, Order, Schema } from "effect"
-import { RateLimiter } from "effect/persistence"
 import { Refused } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
 import { AuditLog, fromInside, type Seen } from "../audit/AuditLog.ts"
@@ -12,7 +13,7 @@ import { Users } from "../users/Users.ts"
 
 const ALL = "all"
 
-const OPEN_LIMIT = { window: "1 hour", limit: 5 } as const
+const OPEN_LIMIT = { most: 5, within: Duration.hours(1) }
 
 export const SignUpLinkId = Schema.String.pipe(Schema.brand("SignUpLinkId"))
 export type SignUpLinkId = typeof SignUpLinkId.Type
@@ -92,7 +93,7 @@ export class SignUps extends Context.Service<
     Effect.gen(function* () {
       const { openSignUp } = yield* Settings
       const audit = yield* AuditLog
-      const limiter = yield* RateLimiter.RateLimiter
+      const tries = yield* Tries
       const secrets = yield* Secrets
       const users = yield* Users
       const table = yield* Table.make("sign-up-links", SignUpLink)
@@ -155,9 +156,9 @@ export class SignUps extends Context.Service<
 
       const openly = Effect.fn("SignUps.openly")(function* (newcomer: Newcomer, seen: Seen) {
         if (!openSignUp) return yield* closed
-        yield* limiter
-          .consume({ ...OPEN_LIMIT, key: `sign-up ${seen.address}` })
-          .pipe(Effect.mapError(() => tooMany))
+        const name = `sign-up ${groupOf(seen.address)}`
+        const mayTry = yield* tries.allows([{ ...OPEN_LIMIT, name }])
+        if (!mayTry) return yield* tooMany
 
         return yield* add(newcomer, [], seen)
       }, settle)

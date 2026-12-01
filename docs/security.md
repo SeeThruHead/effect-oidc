@@ -54,14 +54,18 @@ must know should ask. An ID token says who signed in and when, and cannot be tak
 
 - **Serve it over HTTPS**, behind a proxy that does not cache and passes the host on. Cookies are `__Host-` cookies and
   are not sent otherwise.
-- **Keep its own port private.** With `OIDC_TRUST_PROXY` or `certificateHeader`, whoever reaches the port can claim any
+- **Keep its own port private.** With `OIDC_TRUSTED_PROXIES` or `certificateHeader`, whoever reaches the port can claim any
   address or certificate. The proxy must replace those headers on every request.
 - **Keep addresses out of the proxy's log.** An address can hold a one-time link, the id of a sign-in page, a code, a
   state, a hint or a `request_uri`. The images write the path alone to their log, without what is secret in it, and
   nothing that comes after it; a proxy in front writes the whole address unless told not to. Have it leave out the query,
   and what follows `/link/`, `/sign-up/`, `/interaction/` and `/logout/`. The same goes for traces it makes.
-- **Limit tries.** The images limit password and sign-up attempts in memory, for each server. If you write your own
-  `Authenticator`, limit it yourself.
+- **Say how many proxies are in front.** `OIDC_TRUSTED_PROXIES` or `trusted_proxies`. Without it, behind a proxy, nobody's
+  address is known, and tries are limited for each account alone.
+- **Limit tries.** The images keep count in the records, so that servers share it: 10 in five minutes from one address (an
+  IPv6 /64) for one account, 60 from one address, 200 for one account. So one address cannot lock someone out. A count
+  starts again every five minutes by the clock, so twice as many fit around that moment. If you write your own
+  `Authenticator`, use `tries/Tries` or limit it yourself.
 - **Keep the wrapping key** apart from the database, and back it up.
 - **Keep clocks right.** Proofs and assertions are refused when they are a minute or so off.
 - **Protect what you add.** The RPC groups carry no authentication; put your own in front.

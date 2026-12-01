@@ -1,19 +1,16 @@
 import * as Features from "../feature/Features.ts"
 import type { Feature } from "../feature/Feature.ts"
-import type { Client } from "../client/Client.ts"
 import type { Presented } from "../client/ClientAuthentication.ts"
-import { tokenLifetimes } from "../internal/ClientLifetimes.ts"
 import { Grants } from "../grant/Grants.ts"
 import { IdTokens } from "../token/IdTokens.ts"
 import type { AccessToken } from "../identifier/Ids.ts"
 import { UnauthorizedClient } from "../endpoint/OAuthError.ts"
 import { Parameters } from "../endpoint/Parameters.ts"
-import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import type { Fields } from "../authorization/ResponseMode.ts"
 import { ResponseTypes, type Granted, type ResponseType } from "../authorization/ResponseType.ts"
 import { GrantTypes } from "../token/TokenEndpoint.ts"
 import { TokenIssuer, type TokenPlan } from "../token/TokenIssuer.ts"
-import { Context, Duration, Effect, Option } from "effect"
+import { Context, Effect, Option } from "effect"
 
 type Part = "code" | "id_token" | "token"
 
@@ -39,6 +36,13 @@ const fieldsFrom = <A, B extends object>(onSome: (value: A) => B) => ({
 const when = <A, E>(wanted: boolean, effect: Effect.Effect<A, E>) =>
   wanted ? Effect.asSome(effect) : Effect.succeedNone
 
+const tokenFields = (accessToken: AccessToken, expiresIn: number, plan: TokenPlan): Fields => ({
+  access_token: accessToken,
+  token_type: plan.scheme,
+  expires_in: String(expiresIn),
+  scope: plan.access.scopes.join(" "),
+})
+
 export class Implicit extends Context.Service<Implicit, Feature>()(
   "@effect-oidc/provider/implicit/Implicit",
 ) {
@@ -46,21 +50,9 @@ export class Implicit extends Context.Service<Implicit, Feature>()(
     Features.layer(
       Implicit,
       Effect.gen(function* () {
-        const { lifetimes } = yield* ProviderConfig
         const grants = yield* Grants
         const idTokens = yield* IdTokens
         const tokens = yield* TokenIssuer
-
-        const tokenFields = (
-          accessToken: AccessToken,
-          client: Client,
-          plan: TokenPlan,
-        ): Fields => ({
-          access_token: accessToken,
-          token_type: plan.scheme,
-          expires_in: String(Duration.toSeconds(tokenLifetimes(client, lifetimes).accessToken)),
-          scope: plan.access.scopes.join(" "),
-        })
 
         const respondWith = (parts: ReadonlyArray<Part>) =>
           Effect.fn("Implicit.respond")(function* (granted: Granted) {
@@ -71,6 +63,7 @@ export class Implicit extends Context.Service<Implicit, Feature>()(
               scopes: grant.scopes,
               presented: nothing,
             })
+            const expiresIn = yield* tokens.expiresIn({ client, grant })
             const code = yield* when(parts.includes("code"), grants.issueCode(grant))
             const accessToken = yield* when(
               parts.includes("token"),
@@ -97,7 +90,7 @@ export class Implicit extends Context.Service<Implicit, Feature>()(
               ),
               ...Option.match(
                 accessToken,
-                fieldsFrom((each) => tokenFields(each, client, plan)),
+                fieldsFrom((each) => tokenFields(each, expiresIn, plan)),
               ),
               ...Option.match(
                 idToken,

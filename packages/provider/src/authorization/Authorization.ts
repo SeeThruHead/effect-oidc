@@ -4,7 +4,7 @@ import type { Client } from "../client/Client.ts"
 import { Consents } from "../interaction/Consents.ts"
 import { Continuations } from "./Continuations.ts"
 import { answer, type Answer } from "../endpoint/Endpoint.ts"
-import type { CodeBinding, Grant } from "../grant/Grant.ts"
+import { worksOffline, type CodeBinding, type Grant } from "../grant/Grant.ts"
 import { Grants } from "../grant/Grants.ts"
 import { BrowserToken, InteractionId } from "../identifier/Ids.ts"
 import { Interaction, type Performed, type Question } from "../interaction/Interaction.ts"
@@ -196,6 +196,7 @@ export class Authorization extends Context.Service<
           client: client.id,
           signIn: session.signIn,
           session: session.id,
+          ...(worksOffline(request.scopes) ? {} : { until: session.expiresAt }),
           scopes: request.scopes,
           binding,
           ...(nonce === undefined ? {} : { nonce }),

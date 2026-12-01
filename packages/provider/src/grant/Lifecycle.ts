@@ -93,6 +93,8 @@ export const revoke: Decision<"WrongClient" | "Revoked"> = {
 
 export type StandFacts = {
   readonly hasAccount: boolean
+  readonly now: number
+  readonly until: number
   readonly asOf: number
   readonly ended: number
   readonly sessionEnded: boolean
@@ -105,6 +107,7 @@ export const stand: Decision<"AccountGone" | "Ended" | "Stands"> = {
   clauses: [
     { when: not(standOn.flag("hasAccount")), outcome: "AccountGone", set: {} },
     { when: standOn.less("asOf", "ended"), outcome: "Ended", set: {} },
+    { when: not(standOn.less("now", "until")), outcome: "Ended", set: {} },
     {
       when: all(standOn.flag("sessionEnded"), not(standOn.flag("keepsWorking"))),
       outcome: "Ended",

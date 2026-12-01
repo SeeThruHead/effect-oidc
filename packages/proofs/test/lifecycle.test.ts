@@ -142,6 +142,10 @@ layer(Solver.layer)("grant lifecycle, for every state and input", (it) => {
       ),
     )
 
+    it.effect("never stands after the session it came from, where that binds it", () =>
+      proved([now], implies(atLeast(now.fact("now"), now.fact("until")), negate(now.is("Stands")))),
+    )
+
     it.effect("stands otherwise", () =>
       proved(
         [now],
@@ -150,6 +154,7 @@ layer(Solver.layer)("grant lifecycle, for every state and input", (it) => {
             now.fact("hasAccount"),
             atLeast(now.fact("asOf"), now.fact("ended")),
             negate(now.fact("sessionEnded")),
+            negate(atLeast(now.fact("now"), now.fact("until"))),
           ),
           now.is("Stands"),
         ),

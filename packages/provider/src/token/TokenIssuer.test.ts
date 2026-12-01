@@ -72,8 +72,9 @@ const requested = Effect.fnUntraced(function* (
   scopes: string,
   presented = presentedWith(),
   client = clientWith(),
+  changes: Partial<NewGrant> = {},
 ) {
-  const grant = yield* opened(scopes)
+  const grant = yield* opened(scopes, changes)
   const request: TokenRequest = { client, grant, scopes: grant.scopes, presented }
 
   return request
@@ -240,6 +241,22 @@ layer(Live)("what is issued", (it) => {
 
       assert.strictEqual(response.expires_in, 60)
       assert.deepStrictEqual(ends, [60_000, 5000, 60_000])
+    }),
+  )
+
+  it.effect("outlives neither its grant's end nor the session that is, ID token included", () =>
+    Effect.gen(function* () {
+      const grants = yield* Grants
+      const now = yield* DateTime.now
+      const until = DateTime.addDuration(now, Duration.millis(30_500))
+      const request = yield* requested("openid", undefined, undefined, { until })
+      const { access_token, expires_in, id_token = "" } = yield* issued(request)
+      const { access } = yield* grants.access(access_token)
+      const { claims } = yield* Jwt.decodeUnverified(id_token)
+
+      assert.strictEqual(expires_in, 30)
+      assert.deepStrictEqual(access.expiresAt, until)
+      assert.strictEqual(claims["exp"], Math.floor(DateTime.toEpochMillis(until) / 1000))
     }),
   )
 

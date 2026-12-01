@@ -7,7 +7,7 @@ import { isBoundAsAsked } from "../internal/ClientDemands.ts"
 import { tokenLifetimes } from "../internal/ClientLifetimes.ts"
 import { Confirmations } from "./Confirmations.ts"
 import { Scheme } from "../endpoint/Endpoint.ts"
-import type { Grant } from "../grant/Grant.ts"
+import { endsBy, type Grant } from "../grant/Grant.ts"
 import { Grants, type GrantsUnavailable } from "../grant/Grants.ts"
 import { IdTokens, type AccountGone, type IdTokenUnavailable } from "./IdTokens.ts"
 import { AccessToken, RefreshToken, Scope } from "../identifier/Ids.ts"
@@ -43,12 +43,15 @@ export type TokenPlan = {
   readonly access: AccessContent
 }
 
-type Issue = {
+type Expiring = {
   readonly client: Client
   readonly grant: Grant
+  readonly until?: DateTime.Utc
+}
+
+type Issue = Expiring & {
   readonly plan: TokenPlan
   readonly refreshToken?: "Kept" | "New"
-  readonly until?: DateTime.Utc
   readonly pushedWith?: ClaimSet
 }
 
@@ -71,6 +74,7 @@ export class TokenIssuer extends Context.Service<
   TokenIssuer,
   {
     readonly plan: (request: TokenRequest) => Effect.Effect<TokenPlan, TokenRuleError>
+    readonly expiresIn: (options: Expiring) => Effect.Effect<number>
     readonly issueAccess: (
       options: Issue,
     ) => Effect.Effect<AccessToken, GrantsUnavailable | ServerError>
@@ -104,11 +108,19 @@ export class TokenIssuer extends Context.Service<
         return { scopes, scheme: yield* confirmations.schemeOf(access.bound), access }
       })
 
-      const latestFor = ({ client, until }: Issue, from: DateTime.Utc): DateTime.Utc => {
+      const latestFor = ({ client, grant, until }: Expiring, from: DateTime.Utc): DateTime.Utc => {
         const own = DateTime.addDuration(from, tokenLifetimes(client, lifetimes).accessToken)
+        const within = endsBy(grant, own)
 
-        return until === undefined ? own : DateTime.min(own, until)
+        return until === undefined ? within : DateTime.min(within, until)
       }
+
+      const expiresIn = Effect.fnUntraced(function* (options: Expiring) {
+        const now = yield* DateTime.now
+        const left = DateTime.distance(now, latestFor(options, now))
+
+        return Math.floor(Duration.toSeconds(left))
+      })
 
       const formatted = Effect.fnUntraced(function* (
         { client, grant, plan: { access } }: Issue,
@@ -152,13 +164,13 @@ export class TokenIssuer extends Context.Service<
 
       const issue = Effect.fn("TokenIssuer.issue")(function* (options: Issue) {
         const { client, grant, plan: planned } = options
-        const own = tokenLifetimes(client, lifetimes)
+        const expires_in = yield* expiresIn(options)
         const accessToken = yield* issueAccess(options)
         const response: TokenResponse = {
           ...planned.access.response,
           access_token: accessToken,
           token_type: planned.scheme,
-          expires_in: Duration.toSeconds(own.accessToken),
+          expires_in,
           scope: planned.access.scopes,
         }
         const refreshed = yield* refreshFor(options)
@@ -174,7 +186,7 @@ export class TokenIssuer extends Context.Service<
         return { ...response, ...refreshed, id_token: idToken }
       })
 
-      return TokenIssuer.of({ plan, issueAccess, issue })
+      return TokenIssuer.of({ plan, expiresIn, issueAccess, issue })
     }),
   )
 }

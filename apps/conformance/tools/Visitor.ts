@@ -72,7 +72,7 @@ export class Visitor extends Context.Service<
       const browser = yield* Effect.acquireRelease(
         attempt(() =>
           chromium.launch({
-            executablePath: "/usr/bin/chromium",
+            executablePath: Bun.env["CHROMIUM"] ?? "/usr/bin/chromium",
             args: [`--host-resolver-rules=${RULES}`, "--ignore-certificate-errors"],
           }),
         ),

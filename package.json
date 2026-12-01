@@ -1,6 +1,7 @@
 {
   "name": "effect-oidc-workspace",
   "private": true,
+  "license": "MIT",
   "workspaces": [
     "apps/*",
     "packages/*"

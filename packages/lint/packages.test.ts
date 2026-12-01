@@ -5,6 +5,7 @@ const unshipped = new Set(["end-to-end", "lint", "proofs"])
 
 const Manifest = Schema.fromJsonString(
   Schema.Struct({
+    license: Schema.String,
     dependencies: Schema.Record(Schema.String, Schema.String),
     exports: Schema.Record(Schema.String, Schema.String),
   }),
@@ -49,6 +50,15 @@ it.effect.each(shipped)(
     const foreign = Object.keys(dependencies).filter((each) => !isOurs(each))
 
     assert.deepStrictEqual(foreign, [])
+  }),
+)
+
+it.effect.each(shipped)(
+  "%s says its licence",
+  Effect.fn(function* (name) {
+    const { license } = yield* manifestOf(name)
+
+    assert.strictEqual(license, "MIT")
   }),
 )
 

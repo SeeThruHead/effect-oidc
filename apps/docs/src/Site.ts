@@ -19,6 +19,7 @@ export const sources: ReadonlyArray<Source> = [
   { title: "Protecting an API", file: "docs/apis.md", address: "apis.html" },
   { title: "Storing", file: "docs/storing.md", address: "storing.html" },
   { title: "Security", file: "docs/security.md", address: "security.html" },
+  { title: "Reporting a problem", file: "SECURITY.md", address: "reporting.html" },
   { title: "The product", file: "docs/product.md", address: "product.html" },
   { title: "Moving from Pocket ID", file: "docs/moving-from-pocket-id.md", address: "moving.html" },
   { title: "Design", file: "docs/design.md", address: "design.html" },
@@ -148,6 +149,10 @@ const withLinks = Effect.fnUntraced(function* (
   )
 })
 
+const BADGES = /<p>(?:\s*<a [^>]*><img [^>]*><\/a>)+\s*<\/p>/g
+
+const withoutBadges = (html: string): string => html.replaceAll(BADGES, "")
+
 const withTables = (html: string): string =>
   html.replaceAll("<table>", '<div class="wide"><table>').replaceAll("</table>", "</table></div>")
 
@@ -232,7 +237,7 @@ const pageFrom = Effect.fnUntraced(function* (
   const files = yield* FileSystem.FileSystem
   const text = yield* files.readFileString(`${root}/${file}`)
   const html = Bun.markdown.html(text, { headings: { ids: true } })
-  const linked = yield* withLinks(file, html, examples)
+  const linked = yield* withLinks(file, withoutBadges(html), examples)
   const body = yield* withCode(file, linked)
 
   return framed(address, title, withTables(body))

@@ -1,6 +1,7 @@
 {
   "name": "@effect-oidc/conformance",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "typecheck": "effect-tsgo tsrs -p tsconfig.json",
@@ -10,6 +11,7 @@
     "serve": "bun src/main.ts",
     "suite:keys": "bun tools/keys.ts",
     "suite": "suite/plan.sh",
+    "suite:all": "suite/all.sh",
     "suite:up": "suite/up.sh",
     "suite:down": "suite/down.sh",
     "suite:summary": "bun tools/summary.ts",

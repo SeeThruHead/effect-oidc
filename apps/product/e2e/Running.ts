@@ -48,7 +48,7 @@ export const act = <A>(run: () => Promise<A>) =>
   Effect.tryPromise({ try: run, catch: (cause) => new BrowserFailed({ cause }) })
 
 const launchBrowser = Effect.acquireRelease(
-  act(() => chromium.launch({ executablePath: "/usr/bin/chromium" })),
+  act(() => chromium.launch({ executablePath: Bun.env["CHROMIUM"] ?? "/usr/bin/chromium" })),
   (browser) => Effect.ignore(act(() => browser.close())),
 )
 

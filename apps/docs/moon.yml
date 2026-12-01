@@ -7,6 +7,7 @@ fileGroups:
     - /packages/lint/house-rules.ts
   pages:
     - /README.md
+    - /SECURITY.md
     - /docs/**/*
     - /conformance-results/README.md
     - /apps/examples/src/**/*

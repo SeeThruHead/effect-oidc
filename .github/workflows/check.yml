@@ -1,0 +1,54 @@
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Types, lint, format, tests, coverage, proofs and replayed races
+        run: bun run check
+  apps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Client certificates behind Caddy and Traefik
+        run: cd apps/interop && bun run proxies
+      - name: The product in a real browser with a virtual authenticator
+        if: ${{ !cancelled() }}
+        run: cd apps/product && bun run test:e2e
+      - name: The plain image builds and runs
+        if: ${{ !cancelled() }}
+        run: |
+          docker build -q -f apps/server/Dockerfile -t effect-oidc:ci .
+          docker run --rm effect-oidc:ci wrapping-key > /dev/null
+      - name: The product's image builds, starts, answers, backs up and restores
+        if: ${{ !cancelled() }}
+        run: |
+          docker build -q -f apps/product/Dockerfile -t effect-oidc-product:ci .
+          bash apps/product/smoke.sh effect-oidc-product:ci
+      - name: The documentation's image builds and answers
+        if: ${{ !cancelled() }}
+        run: |
+          docker build -q -f apps/docs/Dockerfile -t effect-oidc-docs:ci .
+          bash apps/docs/smoke.sh effect-oidc-docs:ci

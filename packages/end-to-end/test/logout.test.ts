@@ -1,5 +1,5 @@
 import { assert, describe, layer } from "@effect/vitest"
-import { Effect, Ref } from "effect"
+import { Effect, Ref, Schedule } from "effect"
 import { TestClock } from "effect/testing"
 import { layer as siteLayer, visitor, type Reply, type Visitor } from "../support/Browser.ts"
 import {
@@ -57,6 +57,23 @@ const received = Effect.fnUntraced(function* (host: string) {
 })
 
 const logoutClaims = (body: string) => claimsOf(new URLSearchParams(body).get("logout_token") ?? "")
+
+const told = Effect.fnUntraced(function* (hint: string) {
+  const { sid } = yield* claimsOf(hint)
+  const sent = yield* received("web.example")
+  const claims = yield* Effect.forEach(sent, ({ body }) => logoutClaims(body))
+
+  return claims.filter((each) => each["sid"] === sid).length
+})
+
+const toldTimes = (hint: string, times: number) =>
+  told(hint).pipe(
+    Effect.repeat({ until: (count) => count >= times, schedule: Schedule.spaced("2 millis") }),
+    Effect.timeout("5 seconds"),
+    TestClock.withLive,
+  )
+
+const moment = TestClock.withLive(Effect.sleep("20 millis"))
 
 layer(siteLayer())("logout", (it) => {
   describe("started by an app", () => {
@@ -308,22 +325,19 @@ layer(siteLayer())("logout", (it) => {
       Effect.gen(function* () {
         const ada = yield* visitor
         const { statuses } = yield* Receiver
-        yield* passTime(1)
-        const before = yield* received("web.example")
         yield* Ref.set(statuses, 503)
         const hint = yield* hintFor(ada)
         yield* ada.get(endSession({ id_token_hint: hint }))
-        yield* TestClock.withLive(Effect.sleep("20 millis"))
-        const failed = yield* received("web.example")
+        const failed = yield* toldTimes(hint, 1)
+        yield* moment
         yield* Ref.set(statuses, 200)
         yield* passTime(2)
-        const delivered = yield* received("web.example")
+        const delivered = yield* toldTimes(hint, 2)
+        yield* moment
         yield* passTime(5)
-        const later = yield* received("web.example")
+        const later = yield* told(hint)
 
-        assert.strictEqual(failed.length, before.length + 1)
-        assert.strictEqual(delivered.length, before.length + 2)
-        assert.strictEqual(later.length, delivered.length)
+        assert.deepStrictEqual([failed, delivered, later], [1, 2, 2])
       }),
     )
 
@@ -331,19 +345,18 @@ layer(siteLayer())("logout", (it) => {
       Effect.gen(function* () {
         const ada = yield* visitor
         const { statuses } = yield* Receiver
-        yield* passTime(1)
-        const before = yield* received("web.example")
         yield* Ref.set(statuses, 503)
         const hint = yield* hintFor(ada)
         yield* ada.get(endSession({ id_token_hint: hint }))
-        yield* passTime(70)
-        const tried = yield* received("web.example")
+        yield* toldTimes(hint, 1)
+        yield* moment
+        yield* passTime(90)
+        const tried = yield* told(hint)
         yield* Ref.set(statuses, 200)
         yield* passTime(70)
-        const after = yield* received("web.example")
+        const after = yield* told(hint)
 
-        assert.strictEqual(tried.length, before.length + 8)
-        assert.strictEqual(after.length, tried.length)
+        assert.deepStrictEqual([tried, after], [8, 8])
       }),
     )
   })

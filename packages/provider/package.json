@@ -87,6 +87,7 @@
     "./http/HttpEndpoints": "./src/http/HttpEndpoints.ts",
     "./http/HttpOptions": "./src/http/HttpOptions.ts",
     "./http/NotFound": "./src/http/NotFound.ts",
+    "./http/ProxyWatch": "./src/http/ProxyWatch.ts",
     "./http/QuietTracer": "./src/http/QuietTracer.ts",
     "./http/Replies": "./src/http/Replies.ts",
     "./identifier": "./src/identifier/index.ts",

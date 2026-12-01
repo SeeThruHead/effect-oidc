@@ -61,7 +61,8 @@ must know should ask. An ID token says who signed in and when, and cannot be tak
   nothing that comes after it; a proxy in front writes the whole address unless told not to. Have it leave out the query,
   and what follows `/link/`, `/sign-up/`, `/interaction/` and `/logout/`. The same goes for traces it makes.
 - **Say how many proxies are in front.** `OIDC_TRUSTED_PROXIES` or `trusted_proxies`. Without it, behind a proxy, nobody's
-  address is known, and tries are limited for each account alone.
+  address is known, and tries are limited for each account alone, so one person can lock another out. The images warn of it
+  in the log, at the start and when a forwarded request first arrives, and on `/healthz` from then on.
 - **Limit tries.** The images keep count in the records, so that servers share it: 10 in five minutes from one address (an
   IPv6 /64) for one account, 60 from one address, 200 for one account. So one address cannot lock someone out. A count
   starts again every five minutes by the clock, so twice as many fit around that moment. If you write your own

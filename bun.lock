@@ -16,6 +16,7 @@
       "name": "@effect-oidc/conformance",
       "dependencies": {
         "@effect-oidc/provider": "workspace:*",
+        "@effect-oidc/x509": "workspace:*",
         "@effect/platform-bun": "4.1.7",
         "effect": "4.1.7",
       },
@@ -70,6 +71,7 @@
       "name": "@effect-oidc/interop",
       "dependencies": {
         "@effect-oidc/provider": "workspace:*",
+        "@effect-oidc/x509": "workspace:*",
         "@effect/platform-bun": "4.1.7",
         "effect": "4.1.7",
       },
@@ -91,6 +93,7 @@
       "dependencies": {
         "@effect-oidc/ip-location": "workspace:*",
         "@effect-oidc/ldap": "workspace:*",
+        "@effect-oidc/passkeys": "workspace:*",
         "@effect-oidc/provider": "workspace:*",
         "@effect-oidc/scim": "workspace:*",
         "@effect-oidc/smtp": "workspace:*",
@@ -143,23 +146,20 @@
       "devDependencies": {
         "@effect-oidc/lint": "workspace:*",
         "@effect/tsgo": "0.74.1",
+        "@effect/vitest": "4.1.7",
         "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.1.2",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
         "typescript": "7.0.2",
+        "vitest": "5.1.2",
       },
     },
     "packages/end-to-end": {
       "name": "@effect-oidc/end-to-end",
       "dependencies": {
-        "@effect-oidc/ber": "workspace:*",
-        "@effect-oidc/ip-location": "workspace:*",
-        "@effect-oidc/ldap": "workspace:*",
         "@effect-oidc/provider": "workspace:*",
-        "@effect-oidc/scim": "workspace:*",
-        "@effect-oidc/smtp": "workspace:*",
-        "@effect-oidc/totp": "workspace:*",
-        "@effect-oidc/webauthn": "workspace:*",
+        "@effect-oidc/x509": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
@@ -186,10 +186,13 @@
       "devDependencies": {
         "@effect-oidc/lint": "workspace:*",
         "@effect/tsgo": "0.74.1",
+        "@effect/vitest": "4.1.7",
         "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.1.2",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
         "typescript": "7.0.2",
+        "vitest": "5.1.2",
       },
     },
     "packages/ldap": {
@@ -202,10 +205,13 @@
       "devDependencies": {
         "@effect-oidc/lint": "workspace:*",
         "@effect/tsgo": "0.74.1",
+        "@effect/vitest": "4.1.7",
         "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.1.2",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
         "typescript": "7.0.2",
+        "vitest": "5.1.2",
       },
     },
     "packages/lint": {
@@ -217,6 +223,27 @@
         "@types/bun": "1.4.3",
         "@vitest/coverage-istanbul": "5.1.2",
         "effect": "4.1.7",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+        "vitest": "5.1.2",
+      },
+    },
+    "packages/passkeys": {
+      "name": "@effect-oidc/passkeys",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/provider": "workspace:*",
+        "@effect-oidc/webauthn": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/platform-bun": "4.1.7",
+        "@effect/tsgo": "0.74.1",
+        "@effect/vitest": "4.1.7",
+        "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.1.2",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
         "typescript": "7.0.2",
@@ -248,32 +275,38 @@
       "name": "@effect-oidc/provider",
       "version": "0.0.0",
       "dependencies": {
-        "@effect-oidc/ber": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
         "@effect-oidc/lint": "workspace:*",
+        "@effect/platform-bun": "4.1.7",
         "@effect/tsgo": "0.74.1",
+        "@effect/vitest": "4.1.7",
         "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.1.2",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
         "typescript": "7.0.2",
+        "vitest": "5.1.2",
       },
     },
     "packages/scim": {
       "name": "@effect-oidc/scim",
       "version": "0.0.0",
       "dependencies": {
-        "@effect-oidc/provider": "workspace:*",
         "effect": "4.1.7",
       },
       "devDependencies": {
         "@effect-oidc/lint": "workspace:*",
+        "@effect/platform-bun": "4.1.7",
         "@effect/tsgo": "0.74.1",
+        "@effect/vitest": "4.1.7",
         "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.1.2",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
         "typescript": "7.0.2",
+        "vitest": "5.1.2",
       },
     },
     "packages/smtp": {
@@ -284,11 +317,15 @@
       },
       "devDependencies": {
         "@effect-oidc/lint": "workspace:*",
+        "@effect/platform-bun": "4.1.7",
         "@effect/tsgo": "0.74.1",
+        "@effect/vitest": "4.1.7",
         "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.1.2",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
         "typescript": "7.0.2",
+        "vitest": "5.1.2",
       },
     },
     "packages/totp": {
@@ -300,11 +337,15 @@
       },
       "devDependencies": {
         "@effect-oidc/lint": "workspace:*",
+        "@effect/platform-bun": "4.1.7",
         "@effect/tsgo": "0.74.1",
+        "@effect/vitest": "4.1.7",
         "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.1.2",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
         "typescript": "7.0.2",
+        "vitest": "5.1.2",
       },
     },
     "packages/webauthn": {
@@ -316,11 +357,35 @@
       },
       "devDependencies": {
         "@effect-oidc/lint": "workspace:*",
+        "@effect/platform-bun": "4.1.7",
         "@effect/tsgo": "0.74.1",
+        "@effect/vitest": "4.1.7",
         "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.1.2",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
         "typescript": "7.0.2",
+        "vitest": "5.1.2",
+      },
+    },
+    "packages/x509": {
+      "name": "@effect-oidc/x509",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect-oidc/ber": "workspace:*",
+        "effect": "4.1.7",
+      },
+      "devDependencies": {
+        "@effect-oidc/lint": "workspace:*",
+        "@effect/platform-bun": "4.1.7",
+        "@effect/tsgo": "0.74.1",
+        "@effect/vitest": "4.1.7",
+        "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.1.2",
+        "oxfmt": "0.80.0",
+        "oxlint": "1.95.0",
+        "typescript": "7.0.2",
+        "vitest": "5.1.2",
       },
     },
   },
@@ -359,6 +424,8 @@
 
     "@effect-oidc/lint": ["@effect-oidc/lint@workspace:packages/lint"],
 
+    "@effect-oidc/passkeys": ["@effect-oidc/passkeys@workspace:packages/passkeys"],
+
     "@effect-oidc/product": ["@effect-oidc/product@workspace:apps/product"],
 
     "@effect-oidc/proofs": ["@effect-oidc/proofs@workspace:packages/proofs"],
@@ -374,6 +441,8 @@
     "@effect-oidc/totp": ["@effect-oidc/totp@workspace:packages/totp"],
 
     "@effect-oidc/webauthn": ["@effect-oidc/webauthn@workspace:packages/webauthn"],
+
+    "@effect-oidc/x509": ["@effect-oidc/x509@workspace:packages/x509"],
 
     "@effect/platform-bun": ["@effect/platform-bun@4.1.7", "", { "dependencies": { "@effect/platform-node-shared": "4.1.7" }, "peerDependencies": { "effect": "^4.1.7" } }, "sha512-UWWFcWhpjtV/A1EUBaIGqCghCIAZmKaJndjV2pHdv4M7Rz/mP+jGwaX5zApX6QYc1dz0CXLO0bkhovQGJI5Zhg=="],
 

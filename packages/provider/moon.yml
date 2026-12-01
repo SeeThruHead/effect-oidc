@@ -12,8 +12,11 @@ tasks:
   lint:
     command: bun run lint
     inputs: ["**/*", "@group(upstream)"]
+  test:
+    command: bun run test
+    inputs: ["**/*", "@group(upstream)"]
   format:
     command: bun run format:check
     inputs: ["**/*", /.oxfmtrc.json]
   check:
-    deps: [typecheck, lint, format]
+    deps: [typecheck, lint, format, test]

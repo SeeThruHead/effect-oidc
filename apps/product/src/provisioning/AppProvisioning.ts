@@ -180,7 +180,7 @@ export class AppProvisioning extends Context.Service<
         function* (target: Target, desired: Desired) {
           const opened = yield* sealed.open(target.token)
           const token = Redacted.make(new TextDecoder().decode(Redacted.value(opened)))
-          const session = scim.open({ endpoint: target.endpoint, token })
+          const session = scim.open({ endpoint: new URL(target.endpoint), token })
 
           return yield* provision({ session, desired, owned: target.owned })
         },

@@ -9,7 +9,7 @@ import { assert, describe, layer } from "@effect/vitest"
 import { Duration, Effect, Layer, Option, Redacted } from "effect"
 import { RpcTest } from "effect/rpc"
 import { layer as siteLayer, visitor } from "../support/Browser.ts"
-import * as Failing from "../support/Failing.ts"
+import * as Failing from "@effect-oidc/provider/testing/Failing"
 import { authorizeUrl, bearer, codeIn, consented, signIn, tokens } from "../support/Flow.ts"
 import { account, callback, issuer } from "../support/Provider.ts"
 

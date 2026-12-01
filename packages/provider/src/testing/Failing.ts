@@ -1,9 +1,6 @@
-import {
-  AccountProvider,
-  AccountProviderError,
-} from "@effect-oidc/provider/account/AccountProvider"
-import { ClientRegistry, ClientRegistryError } from "@effect-oidc/provider/client/ClientRegistry"
-import { Records, RecordsError } from "@effect-oidc/provider/storage/Records"
+import { AccountProvider, AccountProviderError } from "../account/AccountProvider.ts"
+import { ClientRegistry, ClientRegistryError } from "../client/ClientRegistry.ts"
+import { Records, RecordsError } from "../storage/Records.ts"
 import { Context, Effect, Layer, Option, Ref } from "effect"
 
 export class Faults extends Context.Service<Faults, Ref.Ref<ReadonlyArray<string>>>()(

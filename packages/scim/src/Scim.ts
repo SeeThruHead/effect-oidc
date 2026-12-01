@@ -1,5 +1,3 @@
-import type { WebUrl } from "@effect-oidc/provider/identifier/Uris"
-import { Outgoing } from "@effect-oidc/provider/outgoing/Outgoing"
 import { Context, Duration, Effect, Layer, Schema, type Redacted } from "effect"
 import {
   HttpClient,
@@ -66,7 +64,7 @@ export type Team = {
   readonly members: ReadonlyArray<RemoteId>
 }
 
-export type Target = { readonly endpoint: WebUrl; readonly token: Redacted.Redacted }
+export type Target = { readonly endpoint: URL; readonly token: Redacted.Redacted }
 
 export class ScimFailed extends Schema.TaggedError<ScimFailed, { readonly brand: unique symbol }>()(
   "ScimFailed",
@@ -145,12 +143,13 @@ export class Scim extends Context.Service<Scim, { readonly open: (target: Target
 ) {
   static readonly layer = Layer.effect(
     Scim,
-    Effect.map(Outgoing, ({ client }) => {
+    Effect.map(HttpClient.HttpClient, (client) => {
       const open = ({ endpoint, token }: Target): Session => {
         const http = client.pipe(
+          HttpClient.filterStatusOk,
           HttpClient.mapRequest((request) =>
             request.pipe(
-              HttpClientRequest.prependUrl(endpoint.replace(/\/+$/, "")),
+              HttpClientRequest.prependUrl(endpoint.href.replace(/\/+$/, "")),
               HttpClientRequest.bearerToken(token),
               HttpClientRequest.accept(MEDIA_TYPE),
             ),

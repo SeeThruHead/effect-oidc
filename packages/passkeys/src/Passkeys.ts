@@ -4,9 +4,14 @@ import * as Table from "@effect-oidc/provider/storage/Table"
 import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { Digest, Signature } from "effect/crypto"
 import { Jwk } from "effect/jose"
-import { CeremonyRefused, verifyAssertion, verifyRegistration, type Expected } from "./Ceremony.ts"
-import { Algorithm, coseIds } from "./CoseKey.ts"
-import { Challenge, CredentialId, type Origin, type RpId } from "./Ids.ts"
+import {
+  CeremonyRefused,
+  verifyAssertion,
+  verifyRegistration,
+  type Expected,
+} from "@effect-oidc/webauthn/Ceremony"
+import { Algorithm, coseIds } from "@effect-oidc/webauthn/CoseKey"
+import { Challenge, CredentialId, type Origin, type RpId } from "@effect-oidc/webauthn/Ids"
 
 const CEREMONY = Duration.minutes(5)
 

@@ -1,4 +1,4 @@
-import { isMap, type Cbor } from "@effect-oidc/webauthn/Cbor"
+import { isMap, type Cbor } from "../Cbor.ts"
 import { Effect, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"

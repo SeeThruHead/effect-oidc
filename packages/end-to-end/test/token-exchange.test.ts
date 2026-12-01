@@ -6,6 +6,8 @@ import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import * as ClientCredentialsGrant from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
 import * as TokenExchangeGrant from "@effect-oidc/provider/token-exchange/TokenExchangeGrant"
 import * as JwtAccessToken from "@effect-oidc/provider/jwt-access-token/JwtAccessToken"
+import { Certificates as Reader } from "@effect-oidc/provider/client-certificates/Certificates"
+import { read } from "@effect-oidc/x509/Certificate"
 import * as Mtls from "@effect-oidc/provider/client-certificates/Mtls"
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import * as ResourceIndicators from "@effect-oidc/provider/resource-indicators/ResourceIndicators"
@@ -19,7 +21,7 @@ import { assert, layer } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { Site, visitor, type Visitor } from "../support/Browser.ts"
-import * as Certificates from "../support/Certificates.ts"
+import * as Certificates from "@effect-oidc/x509/testing/Certificates"
 import { basic, bearer, claimsOf, codeIn, exchange, signIn, tokensIn } from "../support/Flow.ts"
 import * as Provider from "../support/Provider.ts"
 
@@ -89,7 +91,9 @@ const site = Site.layerWith({ stateCookie: false, certificateHeader: HEADER }).p
       ClientCredentialsGrant.layer,
       JwtAccessToken.layer(),
       ResourceIndicators.layer.pipe(Layer.provide(Resources.layerStatic([mail, files]))),
-      Mtls.layer({ trust: "VerifiedByProxy" }).pipe(Layer.provide(ClientDocuments.layer)),
+      Mtls.layer({ trust: "VerifiedByProxy" }).pipe(
+        Layer.provide([ClientDocuments.layer, Reader.layer(read)]),
+      ),
     ).pipe(Layer.provideMerge(Provider.layer({ registry: Clients }))),
   ),
 )

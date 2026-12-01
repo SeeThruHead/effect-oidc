@@ -13,7 +13,10 @@ import { TokenRules, type TokenRule } from "../token/TokenRules.ts"
 import { WebUrl } from "../identifier/Uris.ts"
 import { Effect, Layer, Option, Record, Schema } from "effect"
 import { Digest } from "effect/crypto"
-import * as Certificate from "./Certificate.ts"
+import { Base64, Base64Url } from "effect/encoding"
+import { Certificates, type AlternativeName, type Certificate } from "./Certificates.ts"
+import { bytesIn } from "./internal/Header.ts"
+import { sameAddress, sameName } from "./internal/Sameness.ts"
 
 const PROOF = "certificate"
 
@@ -59,13 +62,12 @@ const decodeDemand = Schema.decodeUnknownOption(
   Schema.Struct({ tls_client_certificate_bound_access_tokens: Schema.Literal(true) }),
 )
 
-type Check = (certificate: Certificate.Certificate, wanted: string) => boolean
+type Shown = Certificate & { readonly der: string; readonly thumbprint: string }
+
+type Check = (certificate: Certificate, wanted: string) => boolean
 
 const has =
-  (
-    kind: Certificate.AlternativeName["kind"],
-    same: (one: string, other: string) => boolean,
-  ): Check =>
+  (kind: AlternativeName["kind"], same: (one: string, other: string) => boolean): Check =>
   ({ alternativeNames }, wanted) =>
     alternativeNames.some((name) => name.kind === kind && same(name.value, wanted))
 
@@ -74,15 +76,14 @@ const exactly = (one: string, other: string): boolean => one === other
 const anyCase = (one: string, other: string): boolean => one.toLowerCase() === other.toLowerCase()
 
 const checks: { readonly [Name in keyof Expected]-?: Check } = {
-  tls_client_auth_subject_dn: ({ subject }, wanted) =>
-    Certificate.spaceless(subject) === Certificate.spaceless(wanted),
+  tls_client_auth_subject_dn: ({ subject }, wanted) => sameName(subject, wanted),
   tls_client_auth_san_dns: has("dns", anyCase),
   tls_client_auth_san_uri: has("uri", exactly),
-  tls_client_auth_san_ip: has("ip", Certificate.sameAddress),
+  tls_client_auth_san_ip: has("ip", sameAddress),
   tls_client_auth_san_email: has("email", exactly),
 }
 
-const fits = (client: Client, certificate: Certificate.Certificate): boolean => {
+const fits = (client: Client, certificate: Certificate): boolean => {
   const wanted = Option.getOrElse(decodeExpected(client.metadata), (): Expected => ({}))
   const results = Record.toEntries(checks).flatMap(([name, check]) => {
     const value = wanted[name]
@@ -93,7 +94,7 @@ const fits = (client: Client, certificate: Certificate.Certificate): boolean => 
   return results.length === 1 && results.every((isFitting) => isFitting)
 }
 
-const isAmong = ({ keys }: KeySet, certificate: Certificate.Certificate): boolean =>
+const isAmong = ({ keys }: KeySet, certificate: Shown): boolean =>
   keys.some(
     (key) => key[CONFIRMATION] === certificate.thumbprint || key.x5c?.[0] === certificate.der,
   )
@@ -116,6 +117,7 @@ export const layer = ({ aliases, trust }: Options) =>
     Effect.gen(function* () {
       const authentication = yield* ClientAuthentication
       const tokenChecks = yield* TokenChecks
+      const certificates = yield* Certificates
       const confirmations = yield* Confirmations
       const digest = yield* Digest.Digest
       const documents = yield* ClientDocuments
@@ -123,14 +125,18 @@ export const layer = ({ aliases, trust }: Options) =>
       const rules = yield* TokenRules
       const name = trust === "VerifiedByProxy" ? VERIFIED : SELF_SIGNED
 
-      const certificateIn = Effect.fnUntraced(
-        function* (header: string) {
-          const bytes = yield* Effect.fromOption(Certificate.bytesIn(header))
+      const certificateIn = Effect.fnUntraced(function* (header: string) {
+        const bytes = yield* Effect.fromOption(bytesIn(header))
+        const certificate = yield* certificates.read(bytes)
+        const hash = yield* digest.digest(Digest.sha256, bytes)
+        const shown: Shown = {
+          ...certificate,
+          der: Base64.encode(bytes),
+          thumbprint: Base64Url.encode(hash),
+        }
 
-          return yield* Certificate.read(bytes)
-        },
-        Effect.provideService(Digest.Digest, digest),
-      )
+        return shown
+      })
 
       const thumbprintIn = Effect.fnUntraced(function* (proofs: Endpoint.Call["proofs"]) {
         const certificate = yield* Effect.option(certificateIn(proofs[PROOF] ?? ""))
@@ -150,10 +156,7 @@ export const layer = ({ aliases, trust }: Options) =>
         return yield* decodeKeySet(text)
       })
 
-      const isItsOwn = Effect.fnUntraced(function* (
-        client: Client,
-        certificate: Certificate.Certificate,
-      ) {
+      const isItsOwn = Effect.fnUntraced(function* (client: Client, certificate: Shown) {
         if (trust === "VerifiedByProxy") return fits(client, certificate)
 
         const keys = yield* keysOf(client)

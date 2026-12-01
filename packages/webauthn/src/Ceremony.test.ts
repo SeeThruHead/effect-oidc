@@ -1,14 +1,14 @@
-import * as AuthenticatorData from "@effect-oidc/webauthn/AuthenticatorData"
-import * as Cbor from "@effect-oidc/webauthn/Cbor"
-import { verifyAssertion, verifyRegistration, type Expected } from "@effect-oidc/webauthn/Ceremony"
-import * as CoseKey from "@effect-oidc/webauthn/CoseKey"
-import * as EcdsaSignature from "@effect-oidc/webauthn/EcdsaSignature"
-import { Challenge, Origin, RpId } from "@effect-oidc/webauthn/Ids"
+import * as AuthenticatorData from "./AuthenticatorData.ts"
+import * as Cbor from "./Cbor.ts"
+import { verifyAssertion, verifyRegistration, type Expected } from "./Ceremony.ts"
+import * as CoseKey from "./CoseKey.ts"
+import * as EcdsaSignature from "./EcdsaSignature.ts"
+import { Challenge, Origin, RpId } from "./Ids.ts"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, it, layer } from "@effect/vitest"
 import { Effect, Option, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
-import * as SoftAuthenticator from "../support/SoftAuthenticator.ts"
+import * as SoftAuthenticator from "./testing/SoftAuthenticator.ts"
 
 const expected: Expected = {
   challenge: Challenge.make("Y2hhbGxlbmdl"),

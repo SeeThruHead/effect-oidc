@@ -89,6 +89,18 @@ const tried = Effect.fnUntraced(function* (url: string) {
   return { isAnswered, addresses }
 })
 
+layer(Outgoing.layerClient.pipe(Layer.provideMerge(notingWith())))("an HTTP client", (it) => {
+  it.effect("made of it is guarded too", () =>
+    Effect.gen(function* () {
+      const client = yield* HttpClient.HttpClient
+      const outside = yield* Effect.isSuccess(client.get("https://public.example/a"))
+      const inside = yield* Effect.isSuccess(client.get("https://inside.example/a"))
+
+      assert.deepStrictEqual([outside, inside], [true, false])
+    }),
+  )
+})
+
 layer(notingWith())("an address an app names", (it) => {
   it.effect.each([
     ["https://public.example/a", "8.8.8.8"],

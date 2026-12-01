@@ -25,7 +25,7 @@ import {
   tokensIn,
   web,
 } from "../support/Flow.ts"
-import * as Failing from "../support/Failing.ts"
+import * as Failing from "@effect-oidc/provider/testing/Failing"
 import * as Provider from "../support/Provider.ts"
 
 const { during } = Failing

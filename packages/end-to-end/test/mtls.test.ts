@@ -1,17 +1,17 @@
-import * as Ber from "@effect-oidc/ber/Ber"
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Scope } from "@effect-oidc/provider/identifier/Ids"
 import { standardScopes } from "@effect-oidc/provider/configuration/ProviderConfig"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import * as ClientCredentialsGrant from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
-import * as Certificate from "@effect-oidc/provider/client-certificates/Certificate"
+import { Certificates as Reader } from "@effect-oidc/provider/client-certificates/Certificates"
+import { read } from "@effect-oidc/x509/Certificate"
 import * as Mtls from "@effect-oidc/provider/client-certificates/Mtls"
 import { BunCrypto } from "@effect/platform-bun"
-import { assert, describe, it as plain, layer } from "@effect/vitest"
-import { Effect, Layer, Option, Schema } from "effect"
+import { assert, describe, layer } from "@effect/vitest"
+import { Effect, Layer, Schema } from "effect"
 import { Site, visitor, type Visitor } from "../support/Browser.ts"
-import * as Certificates from "../support/Certificates.ts"
+import * as Certificates from "@effect-oidc/x509/testing/Certificates"
 import { basic, bearer, codeIn, exchange, signIn, tokensIn } from "../support/Flow.ts"
 import * as Provider from "../support/Provider.ts"
 import { publish } from "../support/Receiver.ts"
@@ -40,6 +40,7 @@ const strangers = {
   "other-dn": { tls_client_auth_subject_dn: "CN=worker two,O=Example\\, Inc,C=CA" },
   "other-dns": { tls_client_auth_san_dns: "other.example" },
   "other-ip": { tls_client_auth_san_ip: "192.0.2.2" },
+  "no-ip": { tls_client_auth_san_ip: "x y" },
   nothing: {},
   two: { ...named.dn, ...named.dns },
   muddled: { tls_client_auth_san_dns: 1 },
@@ -94,7 +95,7 @@ const siteWith = (options: Mtls.Options, certificateHeader?: string) =>
   }).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        Mtls.layer(options).pipe(Layer.provide(ClientDocuments.layer)),
+        Mtls.layer(options).pipe(Layer.provide([ClientDocuments.layer, Reader.layer(read)])),
         ClientCredentialsGrant.layer,
       ).pipe(
         Layer.provideMerge(
@@ -336,84 +337,4 @@ layer(siteWith(verifying))("a certificate header nobody named", (it) => {
       assert.include(reply.json, refused)
     }),
   )
-})
-
-const readFrom = Effect.fnUntraced(function* (text: string) {
-  const bytes = yield* Effect.fromOption(Certificate.bytesIn(text))
-
-  return yield* Certificate.read(bytes)
-})
-
-const attribute = (oid: ReadonlyArray<number>, value: string): Uint8Array =>
-  Ber.sequence(Ber.octets(Uint8Array.from(oid), 0x06), Ber.text(value, 0x0c))
-
-const set = (...parts: ReadonlyArray<Uint8Array>): Uint8Array => Ber.element(Ber.tags.set, ...parts)
-
-const signedBy = (subject: Uint8Array): Uint8Array =>
-  Ber.sequence(
-    Ber.sequence(
-      Ber.integer(1),
-      Ber.sequence(),
-      Ber.sequence(),
-      Ber.sequence(),
-      subject,
-      Ber.element(
-        0xa3,
-        Ber.sequence(
-          Ber.sequence(Ber.octets(Uint8Array.from([0x55]), 0x06)),
-          Ber.sequence(
-            Ber.octets(Uint8Array.from([0x55, 0x1d, 0x11]), 0x06),
-            Ber.octets(Ber.sequence(Ber.text("other", 0x88), Ber.text("a.example", 0x82))),
-          ),
-        ),
-      ),
-    ),
-  )
-
-describe("a certificate", () => {
-  plain.effect("is read as OpenSSL reads it", () =>
-    Effect.gen(function* () {
-      const worker = yield* readFrom(Certificates.worker)
-      const odd = yield* readFrom(Certificates.odd)
-
-      assert.deepStrictEqual(worker, {
-        der: Certificates.worker,
-        thumbprint: Certificates.workerThumbprint,
-        subject: "CN=worker one,O=Example\\, Inc,C=CA",
-        alternativeNames: [
-          { kind: "dns", value: "Worker.example" },
-          { kind: "uri", value: "spiffe://example/worker" },
-          { kind: "email", value: "worker@example.com" },
-          { kind: "ip", value: "192.0.2.1" },
-          { kind: "ip", value: "[2001:db8::1]" },
-        ],
-      })
-      assert.strictEqual(odd.subject, "CN=\\ #odd")
-      assert.deepStrictEqual(odd.alternativeNames, [])
-    }).pipe(Effect.provide(BunCrypto.layer)),
-  )
-
-  plain.effect("of an old version, with odd names, is read too", () =>
-    Effect.gen(function* () {
-      const der = signedBy(
-        Ber.sequence(
-          set(attribute([0x55, 0x04, 0x03], "a+b "), attribute([0x2a], "x")),
-          set(attribute([0x55, 0x04, 0x06], "CA")),
-        ),
-      )
-      const read = yield* Certificate.read(der)
-
-      assert.strictEqual(read.subject, "C=CA,CN=a\\+b\\ +2a=x")
-      assert.deepStrictEqual(read.alternativeNames, [{ kind: "dns", value: "a.example" }])
-    }).pipe(Effect.provide(BunCrypto.layer)),
-  )
-
-  plain("keeps escaped marks apart from the ones that divide", () => {
-    assert.strictEqual(Certificate.spaceless("CN = a\\, b , O=c"), "CN=a\\, b,O=c")
-  })
-
-  plain("with an address nobody can read has only itself", () => {
-    assert.isFalse(Certificate.sameAddress("x y", "192.0.2.1"))
-    assert.isTrue(Option.isNone(Certificate.bytesIn("")))
-  })
 })

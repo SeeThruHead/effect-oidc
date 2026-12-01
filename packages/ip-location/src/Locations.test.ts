@@ -1,9 +1,9 @@
-import { Locations } from "@effect-oidc/ip-location/Locations"
-import { open } from "@effect-oidc/ip-location/Mmdb"
+import { Locations } from "./Locations.ts"
+import { open } from "./Mmdb.ts"
 import { assert, describe, it } from "@effect/vitest"
 import { Array, Effect, Option, Result, Schema } from "effect"
 import { NetAddress } from "effect/net"
-import * as MmdbFile from "../support/MmdbFile.ts"
+import * as MmdbFile from "./testing/MmdbFile.ts"
 
 const { encode, file, head, pointer, text } = MmdbFile
 

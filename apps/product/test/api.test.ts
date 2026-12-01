@@ -11,7 +11,7 @@ import {
 import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import { RedirectUri, WebUrl } from "@effect-oidc/provider/identifier/Uris"
 import { CredentialId } from "@effect-oidc/webauthn/Ids"
-import { Passkeys, type Passkey } from "@effect-oidc/webauthn/Passkeys"
+import { Passkeys, type Passkey } from "@effect-oidc/passkeys/Passkeys"
 import { assert, describe, layer } from "@effect/vitest"
 import { DateTime, Effect, Option, Redacted } from "effect"
 import { Headers } from "effect/http"

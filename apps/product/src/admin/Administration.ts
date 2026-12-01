@@ -1,5 +1,5 @@
 import type { AccountId, ClientId } from "@effect-oidc/provider/identifier/Ids"
-import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
+import { Passkeys } from "@effect-oidc/passkeys/Passkeys"
 import { Context, Duration, Effect, Layer, Option, Redacted, type Schema } from "effect"
 import { SignOut } from "../access/SignOut.ts"
 import { ApiKeys } from "../account/ApiKeys.ts"

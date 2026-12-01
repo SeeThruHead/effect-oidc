@@ -1,10 +1,10 @@
 import * as Ber from "@effect-oidc/ber/Ber"
-import { BindPassword, Directory, type Security } from "@effect-oidc/ldap/Directory"
-import * as Filter from "@effect-oidc/ldap/Filter"
+import { BindPassword, Directory, type Security } from "./Directory.ts"
+import * as Filter from "./Filter.ts"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Fiber, Layer, Option, Redacted, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
-import * as Server from "../support/DirectoryServer.ts"
+import * as Server from "./testing/DirectoryServer.ts"
 
 const { entry, message, paged, result, usual } = Server
 

@@ -1,4 +1,4 @@
-import * as Totp from "@effect-oidc/totp/Totp"
+import * as Totp from "./Totp.ts"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Option, Redacted } from "effect"

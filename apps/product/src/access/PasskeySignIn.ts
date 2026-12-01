@@ -1,4 +1,4 @@
-import { Passkeys, SignInAnswer } from "@effect-oidc/webauthn/Passkeys"
+import { Passkeys, SignInAnswer } from "@effect-oidc/passkeys/Passkeys"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { AuditLog, type Seen } from "../audit/AuditLog.ts"
 import type { User } from "../users/User.ts"

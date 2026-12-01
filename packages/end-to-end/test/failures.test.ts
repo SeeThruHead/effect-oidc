@@ -5,7 +5,7 @@ import { assert, describe, layer } from "@effect/vitest"
 import { DateTime, Duration, Effect, Layer, Option, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { layer as siteLayer, visitor } from "../support/Browser.ts"
-import * as Failing from "../support/Failing.ts"
+import * as Failing from "@effect-oidc/provider/testing/Failing"
 import {
   authorizeUrl,
   bearer,

@@ -1,11 +1,11 @@
-import { HeaderText, Mail, MailAddress, render } from "@effect-oidc/smtp/Mail"
-import { Mailer, mailDate, type Security } from "@effect-oidc/smtp/Mailer"
+import { HeaderText, Mail, MailAddress, render } from "./Mail.ts"
+import { Mailer, mailDate, type Security } from "./Mailer.ts"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, it } from "@effect/vitest"
 import { DateTime, Effect, Fiber, Layer, Redacted, Ref, Schema } from "effect"
 import { Base64 } from "effect/encoding"
 import { TestClock } from "effect/testing"
-import { MailServer, type Answers } from "../support/MailServer.ts"
+import { MailServer, type Answers } from "./testing/MailServer.ts"
 
 const mail = Mail.make({
   from: { name: HeaderText.make("Zoë's ID"), address: MailAddress.make("id@example.com") },

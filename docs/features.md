@@ -21,7 +21,7 @@ discovery document, no rule. Some are also off for each client until its metadat
 | Signed authorization responses             | `signed-responses/Jarm`                                                                             | `authorization_signed_response_alg`                                                     |
 | A different subject for each site          | `pairwise-subjects/Pairwise`                                                                        | `subject_type`, `sector_identifier_uri`                                                 |
 | Sign in again when the sign-in is old      | in core                                                                                             | `default_max_age`; the stricter of it and the request's counts                          |
-| Passkeys                                   | `webauthn/Passkeys`                                                                                 |                                                                                         |
+| Passkeys                                   | `passkeys/Passkeys`                                                                                 |                                                                                         |
 | One-time codes                             | `totp/Totp`, plain functions                                                                        |                                                                                         |
 | Sign-in and consent pages                  | `pages`, with a `Theme`, or your own                                                                | `logo_uri`, `logo_dark_uri`, `policy_uri`, `tos_uri`                                    |
 
@@ -89,15 +89,17 @@ discovery document, no rule. Some are also off for each client until its metadat
 
 Packages that know nothing of OpenID Connect.
 
-| What                                   | Package       |
-| -------------------------------------- | ------------- |
-| Mail                                   | `smtp`        |
-| A directory                            | `ldap`        |
-| Sending people and groups to an app    | `scim`        |
-| Where an address is, from an MMDB file | `ip-location` |
-| Reading and writing BER                | `ber`         |
-| Passkeys                               | `webauthn`    |
-| One-time codes                         | `totp`        |
+| What                                     | Package       |
+| ---------------------------------------- | ------------- |
+| Mail                                     | `smtp`        |
+| A directory                              | `ldap`        |
+| Sending people and groups to an app      | `scim`        |
+| Where an address is, from an MMDB file   | `ip-location` |
+| Reading and writing BER                  | `ber`         |
+| Passkeys, the ceremonies                 | `webauthn`    |
+| Passkeys, kept in the provider's records | `passkeys`    |
+| Reading certificates                     | `x509`        |
+| One-time codes                           | `totp`        |
 
 For FAPI 2.0, put `security-profile/Fapi` over the client registry and set a client's `security_profile` to `fapi2`, or
 `fapi2-message-signing`. Such a client must push its requests, use PKCE, bind its tokens and prove itself with a key or a
@@ -106,12 +108,12 @@ assertion and request object layers, `audience: "IssuerOnly"` to client assertio
 request objects. A client that demands something whose layer is missing is refused.
 
 Whatever calls an address an app names (key documents, sector identifiers, request objects, back-channel logout, CIBA,
-SCIM) takes `outgoing/Outgoing`. It looks the name up, refuses the call if any address found is not public, connects to
+and SCIM through `Outgoing.layerClient`) takes `outgoing/Outgoing`. It looks the name up, refuses the call if any address found is not public, connects to
 the address it checked, and follows no redirect. Plain HTTP and private networks need `allowed`, a list of networks.
 `Connector.layerBun` makes the connection with Bun's `fetch`, over TLS for the name that was asked for. On another
 runtime provide a `Connector` of your own; with `layerBun` there, calls over TLS fail.
 
-For client certificates the proxy in front must set its own header on every request, replacing whatever the caller sent,
+Client certificates are read by what you give `client-certificates/Certificates`; `x509` reads them. The proxy in front must set its own header on every request, replacing whatever the caller sent,
 and `certificateHeader` in the HTTP options must name it. With `trust: "VerifiedByProxy"` the proxy checks certificates
 against your authority and an app is known by a name in its certificate. With `"AnyCertificate"` the proxy only passes
 them on and an app is known by the certificate itself. One provider offers one of the two. `apps/interop/proxies` has

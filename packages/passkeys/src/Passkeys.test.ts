@@ -1,13 +1,13 @@
 import { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { Challenge, CredentialId, Origin, RpId } from "@effect-oidc/webauthn/Ids"
-import { Passkeys, type SignInAnswer } from "@effect-oidc/webauthn/Passkeys"
+import { Passkeys, type SignInAnswer } from "./Passkeys.ts"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
 import { TestClock } from "effect/testing"
-import * as Failing from "../support/Failing.ts"
-import * as SoftAuthenticator from "../support/SoftAuthenticator.ts"
+import * as Failing from "@effect-oidc/provider/testing/Failing"
+import * as SoftAuthenticator from "@effect-oidc/webauthn/testing/SoftAuthenticator"
 
 const { during } = Failing
 

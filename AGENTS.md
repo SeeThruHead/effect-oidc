@@ -11,7 +11,9 @@ An OpenID Connect provider for Effect. Read `docs/design.md` first.
 | `packages/scim`        | sending people and groups to an app over SCIM                                                           |
 | `packages/smtp`        | a mail client on Effect's sockets                                                                       |
 | `packages/totp`        | one-time codes                                                                                          |
-| `packages/webauthn`    | passkeys                                                                                                |
+| `packages/webauthn`    | passkey ceremonies                                                                                      |
+| `packages/passkeys`    | passkeys kept in the provider's records                                                                 |
+| `packages/x509`        | reading certificates                                                                                    |
 | `packages/end-to-end`  | the tests that need a whole provider, and their setup                                                   |
 | `packages/proofs`      | the Z3 proofs of the lifecycle rules                                                                    |
 | `apps/server`          | the plain Docker image: a YAML file, SQL storage, the default pages                                     |

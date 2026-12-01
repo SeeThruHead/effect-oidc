@@ -81,4 +81,9 @@ export class Outgoing extends Context.Service<
         })
       }),
     )
+
+  static readonly layerClient = Layer.effect(
+    HttpClient.HttpClient,
+    Effect.map(Outgoing, ({ client }) => client),
+  )
 }

@@ -1,7 +1,7 @@
 import * as Ber from "@effect-oidc/ber/Ber"
-import { Effect, Option, Result, Schema } from "effect"
-import { Digest } from "effect/crypto"
-import { Base64, Base64Url, Hex } from "effect/encoding"
+import { Effect, Result, Schema } from "effect"
+import { Hex } from "effect/encoding"
+import { NetAddress } from "effect/net"
 
 const VERSION = 0xa0
 
@@ -10,8 +10,6 @@ const EXTENSIONS = 0xa3
 const ALTERNATIVE_NAMES = "551d11"
 
 const SUBJECT = 4
-
-const MARKERS = /-----(?:BEGIN|END) CERTIFICATE-----/g
 
 const attributes: Readonly<Record<string, string>> = {
   "550403": "CN",
@@ -43,26 +41,9 @@ export type AlternativeName = {
 }
 
 export type Certificate = {
-  readonly der: string
-  readonly thumbprint: string
   readonly subject: string
   readonly alternativeNames: ReadonlyArray<AlternativeName>
 }
-
-const unescaped = (text: string): Option.Option<string> =>
-  text.includes("%") ? Option.liftThrowable(decodeURIComponent)(text) : Option.some(text)
-
-const firstIn = (text: string): string => text.replace(/,.*$/s, "")
-
-const bareBase64 = (text: string): string =>
-  text.replaceAll(MARKERS, "").replaceAll(/\s+/g, "").replaceAll(/^:|:$/g, "")
-
-export const bytesIn = (header: string): Option.Option<Uint8Array> =>
-  unescaped(firstIn(header)).pipe(
-    Option.map(bareBase64),
-    Option.filter((text) => text !== ""),
-    Option.flatMap((text) => Result.getSuccess(Base64.decode(text))),
-  )
 
 const special = /[,+"\\<>;=]/g
 
@@ -72,22 +53,11 @@ const quoted = (value: string): string =>
     .replace(/^[ #]/, (character) => `\\${character}`)
     .replace(/ $/, "\\ ")
 
-export const spaceless = (name: string): string => name.replaceAll(/(?<!\\)\s*([,+=])\s*/g, "$1")
-
-const canonicalAddress = (address: string): string => {
-  const url = `http://[${address}]`
-
-  return URL.canParse(url) ? new URL(url).hostname : address
-}
-
-const groupsOf = (content: Uint8Array): string =>
-  Hex.encode(content).replaceAll(/.{4}(?=.)/g, "$&:")
-
 const addressIn = (content: Uint8Array): string =>
-  content.length === 4 ? content.join(".") : canonicalAddress(groupsOf(content))
-
-export const sameAddress = (one: string, other: string): boolean =>
-  canonicalAddress(one) === canonicalAddress(other)
+  NetAddress.ipFromInput(content).pipe(
+    Result.map(NetAddress.formatIp),
+    Result.getOrElse(() => Hex.encode(content)),
+  )
 
 const attributeIn = Effect.fnUntraced(function* (content: Uint8Array) {
   const [type, value] = yield* Ber.readAll(content)
@@ -152,14 +122,10 @@ const fieldsOf = Effect.fnUntraced(function* (der: Uint8Array) {
 
 export const read = Effect.fn("Certificate.read")(
   function* (der: Uint8Array) {
-    const digest = yield* Digest.Digest
     const fields = yield* fieldsOf(der)
     const subject = yield* Ber.expect(fields[SUBJECT], Ber.tags.sequence)
     const extensions = fields.find(({ tag }) => tag === EXTENSIONS)
-    const hash = yield* digest.digest(Digest.sha256, der)
     const certificate: Certificate = {
-      der: Base64.encode(der),
-      thumbprint: Base64Url.encode(hash),
       subject: yield* nameIn(subject),
       alternativeNames: yield* extensionsIn(Ber.contentOf(extensions)),
     }

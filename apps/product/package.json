@@ -16,6 +16,7 @@
   "dependencies": {
     "@effect-oidc/ip-location": "workspace:*",
     "@effect-oidc/ldap": "workspace:*",
+    "@effect-oidc/passkeys": "workspace:*",
     "@effect-oidc/provider": "workspace:*",
     "@effect-oidc/scim": "workspace:*",
     "@effect-oidc/smtp": "workspace:*",

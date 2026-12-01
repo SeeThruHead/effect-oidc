@@ -13,7 +13,7 @@ import { assert, describe, it, layer } from "@effect/vitest"
 import { DateTime, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Jwks, Jwt } from "effect/jose"
 import { TestClock } from "effect/testing"
-import * as Failing from "../support/Failing.ts"
+import * as Failing from "@effect-oidc/provider/testing/Failing"
 import { passTime } from "../support/Flow.ts"
 
 const periods: Periods = {

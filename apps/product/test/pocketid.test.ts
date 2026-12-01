@@ -3,7 +3,7 @@ import { ClientAuthentication } from "@effect-oidc/provider/client/ClientAuthent
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { AccountId, ClientId } from "@effect-oidc/provider/identifier/Ids"
 import { Parameters } from "@effect-oidc/provider/endpoint/Parameters"
-import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
+import { Passkeys } from "@effect-oidc/passkeys/Passkeys"
 import { BunCrypto, BunServices } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"

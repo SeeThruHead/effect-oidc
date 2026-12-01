@@ -4,7 +4,7 @@ import { Grants } from "@effect-oidc/provider/grant/Grants"
 import type { GrantId, SessionId } from "@effect-oidc/provider/identifier/Ids"
 import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import type { CredentialId } from "@effect-oidc/webauthn/Ids"
-import { Passkeys, type Passkey } from "@effect-oidc/webauthn/Passkeys"
+import { Passkeys, type Passkey } from "@effect-oidc/passkeys/Passkeys"
 import { Context, Duration, Effect, Layer, Option, type Redacted } from "effect"
 import { answering } from "../api/Answering.ts"
 import {

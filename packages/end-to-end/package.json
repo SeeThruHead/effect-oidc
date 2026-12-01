@@ -13,14 +13,8 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
-    "@effect-oidc/ber": "workspace:*",
-    "@effect-oidc/ip-location": "workspace:*",
-    "@effect-oidc/ldap": "workspace:*",
     "@effect-oidc/provider": "workspace:*",
-    "@effect-oidc/scim": "workspace:*",
-    "@effect-oidc/smtp": "workspace:*",
-    "@effect-oidc/totp": "workspace:*",
-    "@effect-oidc/webauthn": "workspace:*",
+    "@effect-oidc/x509": "workspace:*",
     "effect": "4.1.7"
   },
   "devDependencies": {

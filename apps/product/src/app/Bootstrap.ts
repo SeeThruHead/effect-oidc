@@ -1,4 +1,4 @@
-import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
+import { Passkeys } from "@effect-oidc/passkeys/Passkeys"
 import { Duration, Effect, FileSystem, Layer, Option, Redacted } from "effect"
 import { ApiKeyName, ApiKeys } from "../account/ApiKeys.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"

@@ -1,6 +1,5 @@
 import { Context, Effect, Layer, Option, Ref, Schema } from "effect"
 import { HttpClient, HttpClientResponse, type HttpClientRequest } from "effect/http"
-import * as Reached from "./Reached.ts"
 
 type Resource = Readonly<Record<string, Schema.Json>>
 
@@ -32,7 +31,7 @@ export class ScimServer extends Context.Service<
   }
 >()("@effect-oidc/end-to-end/ScimServer") {}
 
-const Web = Layer.effectContext(
+export const layer = Layer.effectContext(
   Effect.gen(function* () {
     const held = yield* Ref.make<Held>({ Users: [], Groups: [] })
     const heard = yield* Ref.make<ReadonlyArray<Heard>>([])
@@ -108,5 +107,3 @@ const Web = Layer.effectContext(
     )
   }),
 )
-
-export const layer = Reached.layer.pipe(Layer.provideMerge(Web))

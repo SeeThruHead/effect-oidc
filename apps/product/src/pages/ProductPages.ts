@@ -1,7 +1,7 @@
 import { escape } from "@effect-oidc/provider/http/Html"
 import * as Default from "@effect-oidc/provider/pages/Pages"
 import { button, render, sheet, type Sheet } from "@effect-oidc/provider/pages/Shell"
-import type { Passkey } from "@effect-oidc/webauthn/Passkeys"
+import type { Passkey } from "@effect-oidc/passkeys/Passkeys"
 import { DateTime, Effect, Layer, Option, Redacted, flow } from "effect"
 import { auditRows } from "../admin/AdminPages.ts"
 import type { Fields } from "../admin/Forms.ts"

@@ -37,7 +37,7 @@ import { Digest } from "effect/crypto"
 import { Jwk } from "effect/jose"
 import { TestClock } from "effect/testing"
 import { Site, visitor, type Visitor } from "../support/Browser.ts"
-import * as Failing from "../support/Failing.ts"
+import * as Failing from "@effect-oidc/provider/testing/Failing"
 import {
   basic,
   bearer,

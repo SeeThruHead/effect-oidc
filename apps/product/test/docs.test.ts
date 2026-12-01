@@ -8,7 +8,7 @@ const ROW = /^\| `((?:OIDC|OTEL)_[A-Z_]+|PORT)`/gm
 
 const MODULE = /`([a-z-]+\/[A-Z]\w+)`/g
 
-const unlisted = ["end-to-end", "lint", "proofs", "provider"]
+const unlisted = ["end-to-end", "lint", "proofs", "provider", "testing"]
 
 const root = new URL("../../../", import.meta.url).pathname
 

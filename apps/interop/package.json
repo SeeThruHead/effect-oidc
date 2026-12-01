@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@effect-oidc/provider": "workspace:*",
+    "@effect-oidc/x509": "workspace:*",
     "@effect/platform-bun": "4.1.7",
     "effect": "4.1.7"
   },

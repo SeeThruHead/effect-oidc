@@ -1,4 +1,6 @@
 import * as CibaGrant from "@effect-oidc/provider/approval/CibaGrant"
+import { Certificates } from "@effect-oidc/provider/client-certificates/Certificates"
+import { read } from "@effect-oidc/x509/Certificate"
 import * as Mtls from "@effect-oidc/provider/client-certificates/Mtls"
 import * as ApprovalRoutes from "@effect-oidc/provider/pages/ApprovalRoutes"
 import * as ClientAssertion from "@effect-oidc/provider/client-assertion/ClientAssertion"
@@ -217,7 +219,7 @@ const server = Effect.gen(function* () {
 
   const CibaFeatures = Layer.mergeAll(
     CibaGrant.layer({ requestAlgorithms: Fapi.algorithms }),
-    Mtls.layer({ trust: "AnyCertificate" }),
+    Mtls.layer({ trust: "AnyCertificate" }).pipe(Layer.provide(Certificates.layer(read))),
     ClientAssertion.layer({ algorithms: Fapi.algorithms }),
     RequestObject.layer({
       algorithms: Fapi.algorithms,

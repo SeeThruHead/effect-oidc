@@ -32,7 +32,7 @@ import { Authenticator } from "@effect-oidc/provider/pages/Authenticator"
 import * as DeviceRoutes from "@effect-oidc/provider/pages/DeviceRoutes"
 import * as InteractionRoutes from "@effect-oidc/provider/pages/InteractionRoutes"
 import * as LogoutRoutes from "@effect-oidc/provider/pages/LogoutRoutes"
-import { Passkeys } from "@effect-oidc/webauthn/Passkeys"
+import { Passkeys } from "@effect-oidc/passkeys/Passkeys"
 import { BunCrypto, BunDns, BunSocket } from "@effect/platform-bun"
 import { Duration, Effect, Layer, Option, Redacted } from "effect"
 import { Kdf, Password } from "effect/crypto"
@@ -222,7 +222,7 @@ const Synced = Layer.unwrap(
 
 const Provisioned = AppProvisioning.layer.pipe(
   Layer.provide(Sealed.layer),
-  Layer.provide(Scim.layer),
+  Layer.provide(Scim.layer.pipe(Layer.provide(Outgoing.layerClient))),
   Layer.provide(Reaching),
 )
 

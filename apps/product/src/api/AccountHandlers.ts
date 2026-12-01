@@ -1,4 +1,4 @@
-import type { Passkey } from "@effect-oidc/webauthn/Passkeys"
+import type { Passkey } from "@effect-oidc/passkeys/Passkeys"
 import { Effect, Option } from "effect"
 import { SelfService } from "../account/SelfService.ts"
 import { fromInside } from "../audit/AuditLog.ts"

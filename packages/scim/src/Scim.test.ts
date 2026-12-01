@@ -1,15 +1,13 @@
-import { WebUrl } from "@effect-oidc/provider/identifier/Uris"
-import { ownedAfter, provision, type Desired, type Owned } from "@effect-oidc/scim/Provisioning"
-import { ExternalId, Scim } from "@effect-oidc/scim/Scim"
+import { ownedAfter, provision, type Desired, type Owned } from "./Provisioning.ts"
+import { ExternalId, Scim } from "./Scim.ts"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Fiber, Layer, Redacted, Ref } from "effect"
 import { HttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
-import * as Reached from "../support/Reached.ts"
-import * as Server from "../support/ScimServer.ts"
+import * as Server from "./testing/ScimServer.ts"
 
 const target = {
-  endpoint: WebUrl.make("https://app.example/scim/"),
+  endpoint: new URL("https://app.example/scim/"),
   token: Redacted.make("t0ken"),
 }
 
@@ -211,7 +209,6 @@ layer(Scim.layer.pipe(Layer.provideMerge(Server.layer)))("provisioning", (it) =>
 })
 
 const Silent = Scim.layer.pipe(
-  Layer.provide(Reached.layer),
   Layer.provide(
     Layer.succeed(
       HttpClient.HttpClient,

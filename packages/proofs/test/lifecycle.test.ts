@@ -201,6 +201,7 @@ layer(Solver.layer)("grant lifecycle, for every state and input", (it) => {
         [first],
         both(
           implies(first.fact("ended"), negate(first.is("Taken"))),
+          implies(first.fact("dropped"), negate(first.is("Taken"))),
           implies(first.fact("otherHint"), negate(first.is("Taken"))),
         ),
       ),

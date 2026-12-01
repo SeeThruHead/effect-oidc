@@ -60,57 +60,61 @@ export class Running extends Context.Service<
     readonly newPerson: Effect.Effect<BrowserContext, BrowserFailed>
   }
 >()("@effect-oidc/product/e2e/Running") {
-  static readonly layer = Layer.effect(
-    Running,
-    Effect.gen(function* () {
-      const files = yield* FileSystem.FileSystem
-      const directory = yield* files.makeTempDirectoryScoped()
-      yield* files.writeFileString(
-        `${directory}/wrapping-key`,
-        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
-      )
-      yield* files.writeFileString(
-        `${directory}/logo.svg`,
-        `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="#8a1c5b"/></svg>`,
-      )
-      const Configured = Settings.layer.pipe(
-        Layer.provide(
-          ConfigProvider.layer(
-            ConfigProvider.fromUnknown({
-              OIDC_ISSUER: origin,
-              OIDC_APP_NAME: "Test ID",
-              OIDC_DATA_DIR: directory,
-              OIDC_WRAPPING_KEY_FILE: `${directory}/wrapping-key`,
-              OIDC_PASSWORDS: "true",
-              OIDC_ALLOWED_NETWORKS: "127.0.0.0/8,::1/128",
-              OIDC_ACCENT: "#8a1c5b",
-              OIDC_LOGO_FILE: `${directory}/logo.svg`,
-            }),
-          ),
-        ),
-        Layer.provide(BunServices.layer),
-      )
-      yield* Layer.build(
-        HttpRouter.serve(App.pipe(Layer.provideMerge(Server.layer))).pipe(
-          Layer.provide(BunHttpServer.layer({ port: PORT })),
-          Layer.provide(Configured),
-          Layer.provide(BunServices.layer),
-        ),
-      )
-      const browser = yield* launchBrowser
-
-      const kept = (name: string) =>
-        Effect.map(Effect.orDie(files.readFileString(`${directory}/${name}`)), (text) =>
-          text.trim(),
+  static readonly layerWith = (changes: Readonly<Record<string, string>>) =>
+    Layer.effect(
+      Running,
+      Effect.gen(function* () {
+        const files = yield* FileSystem.FileSystem
+        const directory = yield* files.makeTempDirectoryScoped()
+        yield* files.writeFileString(
+          `${directory}/wrapping-key`,
+          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
         )
+        yield* files.writeFileString(
+          `${directory}/logo.svg`,
+          `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="#8a1c5b"/></svg>`,
+        )
+        const Configured = Settings.layer.pipe(
+          Layer.provide(
+            ConfigProvider.layer(
+              ConfigProvider.fromUnknown({
+                OIDC_ISSUER: origin,
+                OIDC_APP_NAME: "Test ID",
+                OIDC_DATA_DIR: directory,
+                OIDC_WRAPPING_KEY_FILE: `${directory}/wrapping-key`,
+                OIDC_PASSWORDS: "true",
+                ...changes,
+                OIDC_ALLOWED_NETWORKS: "127.0.0.0/8,::1/128",
+                OIDC_ACCENT: "#8a1c5b",
+                OIDC_LOGO_FILE: `${directory}/logo.svg`,
+              }),
+            ),
+          ),
+          Layer.provide(BunServices.layer),
+        )
+        yield* Layer.build(
+          HttpRouter.serve(App.pipe(Layer.provideMerge(Server.layer))).pipe(
+            Layer.provide(BunHttpServer.layer({ port: PORT })),
+            Layer.provide(Configured),
+            Layer.provide(BunServices.layer),
+          ),
+        )
+        const browser = yield* launchBrowser
 
-      return Running.of({
-        setupLink: kept("setup-link"),
-        adminToken: kept("admin-token"),
-        newPerson: act(() => browser.newContext()),
-      })
-    }),
-  ).pipe(Layer.provide(BunServices.layer))
+        const kept = (name: string) =>
+          Effect.map(Effect.orDie(files.readFileString(`${directory}/${name}`)), (text) =>
+            text.trim(),
+          )
+
+        return Running.of({
+          setupLink: kept("setup-link"),
+          adminToken: kept("admin-token"),
+          newPerson: act(() => browser.newContext()),
+        })
+      }),
+    ).pipe(Layer.provide(BunServices.layer))
+
+  static readonly layer = Running.layerWith({})
 }
 
 export const withAuthenticator = Effect.fnUntraced(function* (page: Page) {

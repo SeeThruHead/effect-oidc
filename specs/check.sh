@@ -27,3 +27,4 @@ check() (
 
 check races Races
 check endings Endings
+check held Held

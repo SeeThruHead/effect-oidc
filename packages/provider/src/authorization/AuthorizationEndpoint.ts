@@ -203,11 +203,13 @@ export class AuthorizationEndpoint extends Context.Service<
         return Option.flatten(found)
       })
 
-      const startedFrom = Effect.fnUntraced(function* ({ isItsOwn, signIn }: Taken) {
-        const { token } = yield* sessions.start(signIn)
-        const session = yield* sessions.find(token)
+      const startedFrom = Effect.fnUntraced(function* ({ confirm, isItsOwn, signIn }: Taken) {
+        const { session, token } = yield* sessions.start(signIn)
+        const isConfirmed = yield* confirm(session)
+        if (!isConfirmed) yield* sessions.end(session)
+        const found = yield* sessions.find(token)
 
-        return Option.map(session, (found) => ({ isItsOwn, session: found, token }))
+        return Option.map(found, (live) => ({ isItsOwn, session: live, token }))
       })
 
       const heldFor = Effect.fnUntraced(function* (wanted: Wanted) {

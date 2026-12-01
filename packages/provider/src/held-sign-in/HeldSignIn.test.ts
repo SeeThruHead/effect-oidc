@@ -7,14 +7,15 @@ import * as Features from "../feature/Features.ts"
 import { Endings } from "../account/Endings.ts"
 import { Subjects } from "../account/Subjects.ts"
 import { AccountId, BrowserToken, SecretHash, Subject } from "../identifier/Ids.ts"
-import { SignInHolders, type Found } from "../interaction/SignInHolders.ts"
+import { SignInHolders, type Found, type Taken } from "../interaction/SignInHolders.ts"
 import { decide } from "../rule/Rule.ts"
-import type { Session } from "../session/Sessions.ts"
+import { ProviderConfig } from "../configuration/ProviderConfig.ts"
+import { Sessions, type Session } from "../session/Sessions.ts"
 import { Records } from "../storage/Records.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Installed from "../testing/Installed.ts"
-import { ada, aSession, callback, clientWith, scopesNamed } from "../testing/Samples.ts"
+import { ada, aSession, callback, clientWith, issuer, scopesNamed } from "../testing/Samples.ts"
 import * as HeldPolicy from "./HeldPolicy.ts"
 import { HeldSignIn } from "./HeldSignIn.ts"
 
@@ -41,6 +42,8 @@ const Slow = Layer.effect(
 const Live = Layer.mergeAll(HeldSignIn.layer, Endings.layer).pipe(
   Layer.provide(Slow),
   Layer.provideMerge(Meanwhile.layer),
+  Layer.provideMerge(Sessions.layer),
+  Layer.provide(ProviderConfig.layer({ issuer })),
   Layer.provideMerge(Features.Features.layer),
   Layer.provideMerge(Secrets.layer),
   Layer.provideMerge(Failing.records),
@@ -85,15 +88,25 @@ const taken = Effect.fnUntraced(function* (
   session: Option.Option<Session> = Option.none(),
 ) {
   const { take } = yield* holder
+  const found = yield* take({ client: clientWith(), browser, request, session })
 
-  return yield* take({ client: clientWith(), browser, request, session })
+  return shown(found)
 })
 
-const itsOwn: Found = { _tag: "Taken", signIn, isItsOwn: true }
+const itsOwn = { _tag: "Taken", signIn, isItsOwn: true } as const
 
-const anothers: Found = { _tag: "Taken", signIn, isItsOwn: false }
+const anothers = { _tag: "Taken", signIn, isItsOwn: false } as const
 
-const nothing: Found = { _tag: "Nothing" }
+const nothing = { _tag: "Nothing" } as const
+
+type Shown = Exclude<Found, Taken> | Omit<Taken, "confirm">
+
+const shown = (found: Found): Shown => {
+  if (found._tag !== "Taken") return found
+  const { confirm: _, ...rest } = found
+
+  return rest
+}
 
 layer(Live)("a held sign-in", (it) => {
   it.effect("is taken once, however many ask at once", () =>
@@ -115,8 +128,12 @@ layer(Live)("a held sign-in", (it) => {
     Effect.gen(function* () {
       const { drop } = yield* holder
       const browser = yield* held("mine")
-      const other = yield* taken(BrowserToken.make("b".repeat(43)))
+      const unknown = BrowserToken.make("b".repeat(43))
+      const other = yield* taken(unknown)
+      const left = yield* drop(unknown)
       yield* drop(browser)
+
+      assert.deepStrictEqual(left, Option.none())
 
       assert.deepStrictEqual([other, yield* taken(browser)], [nothing, nothing])
     }),
@@ -221,6 +238,52 @@ layer(Live)("a held sign-in", (it) => {
     }),
   )
 
+  const takenFor = Effect.fnUntraced(function* (browser: BrowserToken) {
+    const { take } = yield* holder
+    const found = yield* take({
+      client: clientWith(),
+      browser,
+      request: requestWith(),
+      session: Option.none(),
+    })
+
+    return yield* Effect.fromOption(found._tag === "Taken" ? Option.some(found) : Option.none())
+  })
+
+  it.effect("that started a session gives it up when it is dropped", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Sessions
+      const { drop } = yield* holder
+      const browser = yield* held("started")
+      const { confirm, signIn: own } = yield* takenFor(browser)
+      const { session } = yield* sessions.start(own)
+      yield* sessions.start(own)
+      const isConfirmed = yield* confirm(session)
+
+      assert.isTrue(isConfirmed)
+      assert.deepStrictEqual(yield* drop(browser), Option.some(session))
+    }),
+  )
+
+  it.effect("starts none once it was dropped, or replaced by a newer one", () =>
+    Effect.gen(function* () {
+      const sessions = yield* Sessions
+      const { drop } = yield* holder
+      const browser = yield* held("late")
+      const first = yield* takenFor(browser)
+      const nobody = yield* drop(browser)
+      const { session } = yield* sessions.start(first.signIn)
+      const afterDrop = yield* first.confirm(session)
+      yield* held("late")
+      const second = yield* takenFor(browser)
+      yield* held("late")
+      const afterNewer = yield* second.confirm(session)
+
+      assert.deepStrictEqual([afterDrop, afterNewer], [false, false])
+      assert.deepStrictEqual([nobody, yield* drop(browser)], [Option.none(), Option.none()])
+    }),
+  )
+
   it.effect("is unavailable while its records are down", () =>
     Effect.gen(function* () {
       const { drop } = yield* holder
@@ -228,7 +291,7 @@ layer(Live)("a held sign-in", (it) => {
       const errors = yield* Effect.all([
         Effect.flip(Failing.during("insert held-sign-ins", held("down"))),
         Effect.flip(Failing.during("find held-sign-ins", taken(browser))),
-        Effect.flip(Failing.during("remove held-sign-ins", drop(browser))),
+        Effect.flip(Failing.during("find held-sign-ins", drop(browser))),
       ])
 
       errors.map(({ _tag }) => assert.strictEqual(_tag, "HolderUnavailable"))
@@ -258,10 +321,15 @@ layer(Live)("a held sign-in", (it) => {
       const late = yield* taken(browser)
       const now = yield* taken(browser)
       const other = yield* held("dropped")
-      yield* Ref.set(meanwhile, Effect.orDie(drop(other)))
-      const gone = yield* taken(other)
+      yield* Ref.set(meanwhile, Effect.asVoid(Effect.orDie(drop(other))))
+      const dropped = yield* taken(other)
+      const third = yield* held("purged")
+      const records = yield* Records
+      const purging = records.purge(DateTime.makeUnsafe(8_640_000_000_000))
+      yield* Ref.set(meanwhile, Effect.asVoid(Effect.orDie(purging)))
+      const purged = yield* taken(third)
 
-      assert.deepStrictEqual([late, gone], [nothing, nothing])
+      assert.deepStrictEqual([late, dropped, purged], [nothing, nothing, nothing])
       assert.deepStrictEqual(now, { _tag: "Taken", signIn: fresh, isItsOwn: true })
     }),
   )
@@ -270,6 +338,7 @@ layer(Live)("a held sign-in", (it) => {
 unit("what becomes of one is said for each case", () => {
   const facts = {
     taken: false,
+    dropped: false,
     ended: false,
     otherHint: false,
     now: 1,
@@ -283,6 +352,7 @@ unit("what becomes of one is said for each case", () => {
   const outcomes = [
     facts,
     { ...facts, taken: true },
+    { ...facts, dropped: true },
     { ...facts, now: 2 },
     { ...facts, signedIn: true, otherAccount: true, isItsOwn: true },
     { ...facts, signedIn: true },
@@ -297,6 +367,7 @@ unit("what becomes of one is said for each case", () => {
 
   assert.deepStrictEqual(outcomes, [
     "Taken",
+    "Gone",
     "Gone",
     "Gone",
     "Superseded",

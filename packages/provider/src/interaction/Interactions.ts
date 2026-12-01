@@ -208,7 +208,8 @@ export class Interactions extends Context.Service<
 
       const dropHeld = Effect.fnUntraced(function* (browser: BrowserToken) {
         const all = yield* holders.all
-        yield* Effect.forEach(all, (holder) => holder.drop(browser), { discard: true })
+        const started = yield* Effect.forEach(all, (holder) => holder.drop(browser))
+        yield* Effect.forEach(Array.getSomes(started), sessions.end, { discard: true })
       })
 
       const show = Effect.fn("Interactions.show")(function* (visit: Visit) {

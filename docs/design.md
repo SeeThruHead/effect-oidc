@@ -168,6 +168,7 @@ only by the winner. A loser reads again and is judged again, which makes it a re
 - `specs/endings` is a Lean model of endings that overlap with sign-ins. An account has a number that each ending raises,
   in one write; a sign-in carries the number from before it checked anything, and so do its sessions and grants; what
   carries an older number is refused wherever it is used. Its interleavings are replayed against each store too.
+- `specs/held` is a Lean model of a held sign-in that overlaps with a sign-out, an ending or a newer one, replayed too.
 - `specs/races` is a Lean model of read, decide, compare-and-swap with any number of requests. Its interleavings are
   exported as JSON and replayed against each store.
 - Every Schema constructor has property tests.

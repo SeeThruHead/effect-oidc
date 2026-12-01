@@ -1,11 +1,12 @@
-import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Array, Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { Endings } from "../account/Endings.ts"
 import { Subjects } from "../account/Subjects.ts"
 import { AuthorizationRequest } from "../authorization/AuthorizationRequest.ts"
 import type { Feature } from "../feature/Feature.ts"
 import * as Features from "../feature/Features.ts"
 import { SignIn, beganAsOf } from "../grant/Grant.ts"
-import { SecretHash, type BrowserToken, type Subject } from "../identifier/Ids.ts"
+import { Sessions } from "../session/Sessions.ts"
+import { SecretHash, SessionId, type BrowserToken, type Subject } from "../identifier/Ids.ts"
 import {
   HolderUnavailable,
   SignInHolders,
@@ -26,6 +27,8 @@ const Held = Schema.Struct({
   loginHint: Schema.optionalKey(Schema.String),
   signIn: SignIn,
   taken: Schema.Boolean,
+  dropped: Schema.Boolean,
+  started: Schema.optionalKey(SessionId),
   expiresAt: Schema.DateTimeUtc,
 })
 type Held = typeof Held.Type
@@ -52,6 +55,7 @@ const isOtherHint = (held: Held, { request }: Asked): boolean =>
 
 const factsOf = (held: Held, asked: Asked): HeldPolicy.HeldFacts => ({
   taken: held.taken,
+  dropped: held.dropped,
   ended: beganAsOf(held.signIn) < asked.times,
   now: DateTime.toEpochMillis(asked.now),
   expiresAt: DateTime.toEpochMillis(held.expiresAt),
@@ -66,20 +70,41 @@ const factsOf = (held: Held, asked: Asked): HeldPolicy.HeldFacts => ({
   ),
 })
 
+type Outcome = {
+  readonly outcome: ReturnType<typeof decided>["outcome"]
+  readonly held: Held
+  readonly isItsOwn: boolean
+}
+
 const nothing: Found = { _tag: "Nothing" }
 
-const foundAs =
+const decided = (held: Held, asked: Asked) => Rule.decide(HeldPolicy.take, factsOf(held, asked))
+
+const judgedAs =
   (asked: Asked) =>
-  (held: Held): Table.Change<Held, Found> => {
-    if (held.id !== asked.id) return { value: held, result: nothing }
+  (held: Held): Table.Change<Held, Option.Option<Outcome>> => {
+    if (held.id !== asked.id) return { value: held, result: Option.none() }
 
-    const { facts, outcome } = Rule.decide(HeldPolicy.take, factsOf(held, asked))
-    const value = { ...held, taken: facts.taken }
-    if (outcome === "Contested") return { value, result: { _tag: "Contested" } }
-    if (outcome !== "Taken") return { value, result: nothing }
+    const { facts, outcome } = decided(held, asked)
 
-    return { value, result: { _tag: "Taken", signIn: held.signIn, isItsOwn: facts.isItsOwn } }
+    return {
+      value: { ...held, taken: facts.taken },
+      result: Option.some({ outcome, held, isItsOwn: facts.isItsOwn }),
+    }
   }
+
+const startedAs =
+  (id: string, session: SessionId) =>
+  (held: Held): Table.Change<Held, boolean> => {
+    if (held.id !== id || held.dropped) return { value: held, result: false }
+
+    return { value: { ...held, started: session }, result: true }
+  }
+
+const droppedNow = (held: Held): Table.Change<Held, Held> => ({
+  value: { ...held, dropped: true },
+  result: held,
+})
 
 export class HeldSignIn extends Context.Service<HeldSignIn, Feature>()(
   "@effect-oidc/provider/held-sign-in/HeldSignIn",
@@ -89,6 +114,7 @@ export class HeldSignIn extends Context.Service<HeldSignIn, Feature>()(
     Effect.gen(function* () {
       const endings = yield* Endings
       const secrets = yield* Secrets
+      const sessions = yield* Sessions
       const subjects = yield* Subjects
       const table = yield* Table.make("held-sign-ins", Held)
 
@@ -113,6 +139,7 @@ export class HeldSignIn extends Context.Service<HeldSignIn, Feature>()(
           ...(loginHint === undefined ? {} : { loginHint }),
           signIn,
           taken: false,
+          dropped: false,
           expiresAt,
         }
 
@@ -132,20 +159,45 @@ export class HeldSignIn extends Context.Service<HeldSignIn, Feature>()(
         return asked
       })
 
+      const foundFrom = (key: string, { held, isItsOwn, outcome }: Outcome): Found => {
+        if (outcome === "Contested") return { _tag: "Contested" }
+        if (outcome !== "Taken") return nothing
+
+        return {
+          _tag: "Taken",
+          signIn: held.signIn,
+          isItsOwn,
+          confirm: Effect.fn("HeldSignIn.confirm")(function* ({ id }) {
+            const confirmed = yield* table.change(key, startedAs(held.id, id))
+
+            return Option.contains(confirmed, true)
+          }, unavailable),
+        }
+      }
+
       const take: SignInHolder["take"] = Effect.fn("HeldSignIn.take")(function* (wanted) {
         const key = yield* keyOf(wanted.browser)
         const held = yield* table.find(key)
         if (Option.isNone(held)) return nothing
 
         const asked = yield* askedOf(wanted, held.value)
-        const found = yield* table.change(key, foundAs(asked))
+        const judged = yield* table.change(key, judgedAs(asked))
 
-        return Option.getOrElse(found, () => nothing)
+        return Option.match(Option.flatten(judged), {
+          onNone: () => nothing,
+          onSome: (outcome) => foundFrom(key, outcome),
+        })
       }, unavailable)
 
       const drop: SignInHolder["drop"] = Effect.fn("HeldSignIn.drop")(function* (browser) {
         const key = yield* keyOf(browser)
-        yield* table.remove(key)
+        const dropped = yield* table.change(key, droppedNow)
+        if (Option.isNone(dropped)) return Option.none()
+
+        const { signIn, started } = dropped.value
+        const open = yield* sessions.ofAccount(signIn.account)
+
+        return Array.findFirst(open, ({ id }) => id === started)
       }, unavailable)
 
       return [SignInHolders.entry("held", { hold, take, drop })]

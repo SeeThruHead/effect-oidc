@@ -74,7 +74,7 @@ are property tests of `feature/Feature`. The slots are listed in [Features](feat
 A feature's layer makes the value and adds it, in one step, to the provider's one `Features`. Every read is of that
 combined value. The first read of a slot closes it: an entry that comes later fails its layer with `AddedTooLate`, so a
 list that was read half filled is a failure at start and not a feature that is missing. A layer gives a service named
-after the feature, so a feature that relies on another asks for it and its type says so.
+after the feature, so a feature that relies on another asks for it and its type says so (the type test is beside `pairwise-subjects`).
 
 Before, each feature appended to 18 registries, and an append was a read and then a write:
 

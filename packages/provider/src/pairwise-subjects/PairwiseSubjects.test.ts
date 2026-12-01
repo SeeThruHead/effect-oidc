@@ -1,5 +1,5 @@
 import { BunCrypto } from "@effect/platform-bun"
-import { assert, layer } from "@effect/vitest"
+import { assert, expectTypeOf, it as unit, layer } from "@effect/vitest"
 import { Effect, Layer, Redacted, type Schema } from "effect"
 import { Subjects } from "../account/Subjects.ts"
 import { ClientDocuments } from "../client-documents/ClientDocuments.ts"
@@ -122,4 +122,14 @@ layer(Checking)("an app that registers itself", (it) => {
       assert.deepStrictEqual([missing, listed, unlisted, nonsense], [false, true, false, false])
     }),
   )
+})
+
+unit("its registration cannot be turned on without registration", () => {
+  type Needed = Layer.Services<typeof PairwiseSubjects.PairwiseRegistration.layer>
+
+  expectTypeOf<Extract<Needed, Registrations>>().toEqualTypeOf<Registrations>()
+  expectTypeOf<Exclude<Needed, Registrations>>().not.toEqualTypeOf<Needed>()
+  expectTypeOf<
+    Layer.Success<typeof PairwiseSubjects.PairwiseRegistration.layer>
+  >().toEqualTypeOf<PairwiseSubjects.PairwiseRegistration>()
 })

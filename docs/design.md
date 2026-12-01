@@ -449,8 +449,8 @@ nothing under `packages/` imports from `apps/` or from any UI framework (lint an
 
 ## The product (milestone 7)
 
-A complete self-hosted provider in a Docker image, to replace Pocket ID in Shane's homelab. That move is the end test:
-every client there signs in through it. It is one app, `apps/product`, and its admin and account pages are server-rendered
+A complete self-hosted provider in a Docker image, to replace Pocket ID in a homelab. That move is the end test: every client
+there signs in through it. It is one app, `apps/product`, and its admin and account pages are server-rendered
 forms like the sign-in pages. Spar was the first choice, but it is not published, so it would have to be vendored; a form
 needs no client script beyond the passkey one, keeps the strict content security policy, and is a pure function of the
 request. The same actions are RPCs at `/api/rpc`, so a richer client can be added beside the pages: the rules live in two
@@ -484,7 +484,6 @@ existing session carries whose session it is, so a page can say so.
 
 ## Certification
 
-The suite (`openid/conformance-suite`, pinned) runs in Docker on the STHDEV runner against `apps/conformance`. Targets,
-in order: Basic, RP-Initiated Logout, Back-Channel, Front-Channel, Session Management, Config, Dynamic, FAPI 2.0.
+The suite (`openid/conformance-suite`, pinned) runs in Docker, in CI too, against `apps/conformance`. Targets, in order: Basic, RP-Initiated Logout, Back-Channel, Front-Channel, Session Management, Config, Dynamic, FAPI 2.0.
 Results are committed under `conformance-results/`. A formal submission is a paid, signed declaration to the OpenID
-Foundation; passing the suite comes first, and submitting is Shane's decision.
+Foundation; passing the suite comes first, and submitting is the owner's decision.

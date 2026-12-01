@@ -11,7 +11,7 @@ fi
 
 "$lean" Races.lean
 echo "Races: every theorem holds"
-staged=$(mktemp "$HOME/tmp/races.XXXXXX")
+staged=$(mktemp)
 "$lean" --run Races.lean > "$staged"
 count=$(grep -c '"name"' "$staged" || true)
 if [ "$count" -eq 0 ]; then

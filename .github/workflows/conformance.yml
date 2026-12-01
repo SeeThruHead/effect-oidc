@@ -1,0 +1,58 @@
+name: conformance
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/provider/**"
+      - "packages/ber/**"
+      - "packages/x509/**"
+      - "apps/conformance/**"
+      - "bun.lock"
+      - ".github/workflows/conformance.yml"
+      - ".github/actions/**"
+      - "!**/*.test.ts"
+      - "!**/*.md"
+  pull_request:
+    paths:
+      - "apps/conformance/**"
+      - ".github/workflows/conformance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: conformance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: apps/conformance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: The OpenID Foundation's suite, every plan on main and two on a pull request
+        run: bun run suite:all ${{ github.event_name == 'pull_request' && 'basic config' || '' }}
+      - name: Results
+        if: github.event_name != 'pull_request'
+        run: |
+          bun run suite:summary
+          cat ../../conformance-results/README.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Stop
+        if: always()
+        run: bun run suite:down
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: conformance
+          path: |
+            conformance-results/*.json
+            apps/conformance/.data/op.log
+          include-hidden-files: true
+          retention-days: 14

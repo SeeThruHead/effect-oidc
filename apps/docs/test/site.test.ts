@@ -87,6 +87,17 @@ layer(BunServices.layer)("the documentation site", (it) => {
     }),
   )
 
+  it.effect("leaves out badges, which would be loaded from elsewhere", () =>
+    Effect.gen(function* () {
+      const badge = "[![check](https://example.com/a.svg)](https://example.com/a)"
+      const [page] = yield* siteWith(`# Title\n\n${badge}\n${badge}\n\nText\n`)
+      const html = page?.html ?? ""
+
+      assert.notInclude(html, "example.com")
+      assert.include(html, "<p>Text</p>")
+    }),
+  )
+
   it.effect("shows code as it was written", () =>
     Effect.gen(function* () {
       const [page] = yield* siteWith("```ts\nconst a = '<b>$&' && \"c\"\n```\n")

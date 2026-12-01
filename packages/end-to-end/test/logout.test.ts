@@ -1,5 +1,5 @@
 import { assert, describe, layer } from "@effect/vitest"
-import { Effect, Ref, Schedule } from "effect"
+import { Effect, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { layer as siteLayer, visitor, type Reply, type Visitor } from "../support/Browser.ts"
 import {
@@ -9,6 +9,7 @@ import {
   claimsOf,
   codeIn,
   consented,
+  eventually,
   exchange,
   interactionOf,
   passTime,
@@ -66,12 +67,7 @@ const told = Effect.fnUntraced(function* (hint: string) {
   return claims.filter((each) => each["sid"] === sid).length
 })
 
-const toldTimes = (hint: string, times: number) =>
-  told(hint).pipe(
-    Effect.repeat({ until: (count) => count >= times, schedule: Schedule.spaced("2 millis") }),
-    Effect.timeout("5 seconds"),
-    TestClock.withLive,
-  )
+const toldTimes = (hint: string, times: number) => eventually(told(hint), (count) => count >= times)
 
 const moment = TestClock.withLive(Effect.sleep("20 millis"))
 

@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect"
+import { Effect, Schedule, Schema } from "effect"
 import { Digest } from "effect/crypto"
 import { Base64 } from "effect/encoding"
 import { TestClock } from "effect/testing"
@@ -115,10 +115,19 @@ export const sourceOf = Effect.fnUntraced(function* (script: string) {
   return `'sha256-${Base64.encode(bytes)}'`
 })
 
+const tick = Effect.andThen(
+  TestClock.adjust("30 seconds"),
+  TestClock.withLive(Effect.sleep("2 millis")),
+)
+
+const settled = TestClock.withLive(Effect.sleep("50 millis"))
+
 export const passTime = (minutes: number) =>
-  Effect.forEach(
-    Array.from({ length: minutes * 2 }),
-    () =>
-      Effect.andThen(TestClock.adjust("30 seconds"), TestClock.withLive(Effect.sleep("2 millis"))),
-    { discard: true },
+  Effect.andThen(Effect.replicateEffect(tick, minutes * 2, { discard: true }), settled)
+
+export const eventually = <A, E, R>(look: Effect.Effect<A, E, R>, isThere: (found: A) => boolean) =>
+  look.pipe(
+    Effect.repeat({ until: isThere, schedule: Schedule.spaced("2 millis") }),
+    Effect.timeout("5 seconds"),
+    TestClock.withLive,
   )

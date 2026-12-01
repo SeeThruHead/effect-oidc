@@ -41,6 +41,7 @@ import {
   basic,
   bearer,
   claimsOf,
+  eventually,
   interactionOf,
   passTime,
   signIn,
@@ -649,7 +650,7 @@ layer(siteWith(true))("a request answered on the person's own device", (it) => {
         const { auth_req_id } = yield* started(shop, token, "pushed")
         yield* allowed(ada)
         yield* passTime(1)
-        const [pushed = {}] = yield* toldOf(auth_req_id)
+        const [pushed = {}] = yield* eventually(toldOf(auth_req_id), (all) => all.length > 0)
         const tokens = yield* tokensIn(pushed)
         const claims = yield* claimsOf(tokens.id_token)
 

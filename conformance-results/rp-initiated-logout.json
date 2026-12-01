@@ -1,6 +1,9 @@
 {
   "plan": "oidcc-rp-initiated-logout-certification-test-plan",
   "suite": "release-v5.3.5",
+  "commit": "81cd99fcf6366c0f72991708c69dffc828b9e385",
+  "date": "2026-12-01T22:25:34.470Z",
+  "run": "https://github.com/SeeThruHead/effect-oidc/actions/runs/46759432694",
   "modules": [
     {
       "module": "oidcc-rp-initiated-logout-discovery-endpoint-verification",

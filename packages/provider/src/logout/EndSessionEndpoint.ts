@@ -12,7 +12,7 @@ import { Sessions, type Session } from "../session/Sessions.ts"
 import * as Table from "../storage/Table.ts"
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Logout, type Frames } from "./Logout.ts"
-import { postLogoutRedirectUris } from "./LogoutClient.ts"
+import { postLogoutRedirectUris } from "./internal/LogoutClient.ts"
 
 const PATH = "/end-session"
 

@@ -1,6 +1,6 @@
 import { Client, type Authentication } from "../client/Client.ts"
 import type { ClientId, Scope, SecretHash } from "../identifier/Ids.ts"
-import { words } from "../endpoint/SpaceDelimited.ts"
+import { words } from "../internal/SpaceDelimited.ts"
 import type { RedirectUri } from "../identifier/Uris.ts"
 import type { ClientMetadata, Registration } from "./ClientMetadata.ts"
 

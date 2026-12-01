@@ -1,1 +1,1 @@
-export * as Fapi from "./Fapi.ts"
+export * as SecurityProfile from "./SecurityProfile.ts"

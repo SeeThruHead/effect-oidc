@@ -14,7 +14,7 @@ import {
   orServerError,
 } from "../endpoint/OAuthError.ts"
 import * as Parameters from "../endpoint/Parameters.ts"
-import { words } from "../endpoint/SpaceDelimited.ts"
+import { words } from "../internal/SpaceDelimited.ts"
 import { GrantTypes, type GrantType } from "../token/TokenEndpoint.ts"
 import { TokenIssuer, type TokenPlan } from "../token/TokenIssuer.ts"
 import { Context, DateTime, Effect, Option, Schema } from "effect"

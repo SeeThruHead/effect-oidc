@@ -1,7 +1,5 @@
 export * as BrowserCookies from "./BrowserCookies.ts"
-export * as CrossOrigin from "./CrossOrigin.ts"
 export * as Html from "./Html.ts"
 export * as HttpEndpoints from "./HttpEndpoints.ts"
 export * as HttpOptions from "./HttpOptions.ts"
 export * as Replies from "./Replies.ts"
-export * as Scripts from "./Scripts.ts"

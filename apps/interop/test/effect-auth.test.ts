@@ -1,5 +1,5 @@
 import { Issuer } from "@effect-oidc/provider/identifier/Uris"
-import { Authority } from "@effect-oidc/end-to-end/support/Authority"
+import { Authority } from "@effect-oidc/x509/testing/Authority"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Redacted } from "effect"

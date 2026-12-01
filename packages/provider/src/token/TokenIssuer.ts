@@ -3,8 +3,8 @@ import * as Features from "../feature/Features.ts"
 import { AccessTokenFormats } from "./AccessTokenFormats.ts"
 import type { ClaimSet } from "../account/Claims.ts"
 import type { Client } from "../client/Client.ts"
-import { isBoundAsAsked } from "../client/ClientDemands.ts"
-import { tokenLifetimes } from "../client/ClientLifetimes.ts"
+import { isBoundAsAsked } from "../internal/ClientDemands.ts"
+import { tokenLifetimes } from "../internal/ClientLifetimes.ts"
 import { Confirmations } from "./Confirmations.ts"
 import { Scheme } from "../endpoint/Endpoint.ts"
 import type { Grant } from "../grant/Grant.ts"
@@ -13,7 +13,7 @@ import { IdTokens, type AccountGone, type IdTokenUnavailable } from "./IdTokens.
 import { AccessToken, RefreshToken, Scope } from "../identifier/Ids.ts"
 import { InvalidGrant, ServerError } from "../endpoint/OAuthError.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
-import { spaceDelimited } from "../endpoint/SpaceDelimited.ts"
+import { spaceDelimited } from "../internal/SpaceDelimited.ts"
 import {
   TokenRules,
   claimsOf,

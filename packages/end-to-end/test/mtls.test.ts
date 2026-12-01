@@ -6,7 +6,10 @@ import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { ClientCredentialsGrant } from "@effect-oidc/provider/client-credentials/ClientCredentialsGrant"
 import { Certificates as Reader } from "@effect-oidc/provider/client-certificates/Certificates"
 import { read } from "@effect-oidc/x509/Certificate"
-import { Mtls, type Options } from "@effect-oidc/provider/client-certificates/Mtls"
+import {
+  ClientCertificates,
+  type Options,
+} from "@effect-oidc/provider/client-certificates/ClientCertificates"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
@@ -95,7 +98,9 @@ const siteWith = (options: Options, certificateHeader?: string) =>
   }).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
-        Mtls.layer(options).pipe(Layer.provide([ClientDocuments.layer, Reader.layer(read)])),
+        ClientCertificates.layer(options).pipe(
+          Layer.provide([ClientDocuments.layer, Reader.layer(read)]),
+        ),
         ClientCredentialsGrant.layer,
       ).pipe(
         Layer.provideMerge(

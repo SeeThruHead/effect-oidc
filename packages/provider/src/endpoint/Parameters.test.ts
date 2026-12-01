@@ -1,0 +1,39 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect, Exit, Schema } from "effect"
+import * as Parameters from "./Parameters.ts"
+
+const urlSafe = (length: number) =>
+  Schema.String.check(Schema.isPattern(new RegExp(`^[A-Za-z0-9_-]{${length}}$`)))
+
+describe("parameters", () => {
+  const pairs = Schema.Array(Schema.Tuple([urlSafe(1), Schema.String]))
+
+  it.effect.prop(
+    "a set is refused exactly when a name repeats, and empty values are dropped",
+    [pairs],
+    Effect.fnUntraced(function* ([given]) {
+      const exit = yield* Effect.exit(Parameters.fromPairs(given))
+      const repeats = new Set(given.map(([key]) => key)).size < given.length
+
+      assert.strictEqual(Exit.isFailure(exit), repeats)
+      if (Exit.isSuccess(exit))
+        assert.sameMembers(
+          Object.keys(exit.value),
+          given.filter(([, value]) => value !== "").map(([key]) => key),
+        )
+    }),
+  )
+
+  it.effect.prop(
+    "a description never carries a character OAuth forbids",
+    [Schema.String],
+    Effect.fnUntraced(function* ([text]) {
+      const parameters = yield* Parameters.fromPairs([["n", `x${text}`]])
+      const error = yield* Effect.flip(
+        Parameters.decode(Schema.Struct({ n: Schema.Literal("never") }))(parameters),
+      )
+
+      assert.match(error.description, /^[\x20-\x21\x23-\x5b\x5d-\x7e]*$/)
+    }),
+  )
+})

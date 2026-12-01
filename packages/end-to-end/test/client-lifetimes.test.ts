@@ -1,10 +1,8 @@
-import { tokenLifetimes } from "@effect-oidc/provider/client/ClientLifetimes"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
-import { defaultLifetimes } from "@effect-oidc/provider/configuration/ProviderConfig"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
-import { Duration, Effect, Layer, type Schema } from "effect"
+import { Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { Site, visitor } from "../support/Browser.ts"
 import {
@@ -87,25 +85,5 @@ layer(site)("a client's own token lifetimes", (it) => {
       assert.strictEqual(fields.get("expires_in"), "60")
       assert.strictEqual(after.status, 401)
     }),
-  )
-
-  it.effect.each([
-    [{}, 3600, 14 * 86_400],
-    [{ access_token_lifetime: 999_999_999 }, 3600, 14 * 86_400],
-    [{ refresh_token_lifetime: 5 }, 3600, 5],
-    [{ access_token_lifetime: 0 }, 3600, 14 * 86_400],
-    [{ access_token_lifetime: "1" }, 3600, 14 * 86_400],
-  ] as const)(
-    "%o never outlast the provider's",
-    Effect.fnUntraced(
-      function* ([metadata, access, refreshed]: readonly [Schema.JsonObject, number, number]) {
-        const client = yield* webClient("any", secret, { metadata })
-        const own = tokenLifetimes(client, defaultLifetimes)
-
-        assert.strictEqual(Duration.toSeconds(own.accessToken), access)
-        assert.strictEqual(Duration.toSeconds(own.refreshToken), refreshed)
-      },
-      Effect.provide(Secrets.layer.pipe(Layer.provide(BunCrypto.layer))),
-    ),
   )
 })

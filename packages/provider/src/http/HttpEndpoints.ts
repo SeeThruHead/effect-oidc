@@ -11,7 +11,7 @@ import { Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, type HttpServerResponse } from "effect/http"
 import * as BrowserCookies from "./BrowserCookies.ts"
 import { HttpOptions, type CertificateHeader } from "./HttpOptions.ts"
-import * as CrossOrigin from "./CrossOrigin.ts"
+import * as CrossOrigin from "./internal/CrossOrigin.ts"
 import * as Replies from "./Replies.ts"
 
 const FORM = "application/x-www-form-urlencoded"

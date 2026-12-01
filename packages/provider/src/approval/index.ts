@@ -1,7 +1,4 @@
+export * as ApprovalGrant from "./ApprovalGrant.ts"
 export * as Approvers from "./Approvers.ts"
 export * as Backchannel from "./Backchannel.ts"
-export * as CibaGrant from "./CibaGrant.ts"
-export * as Delivery from "./Delivery.ts"
 export * as Pings from "./Pings.ts"
-export * as Pushes from "./Pushes.ts"
-export * as Requests from "./Requests.ts"

@@ -3,7 +3,7 @@ import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Confirmations } from "@effect-oidc/provider/token/Confirmations"
 import { AccessToken } from "@effect-oidc/provider/identifier/Ids"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
-import { Dpop, type Options } from "@effect-oidc/provider/key-bound-tokens/Dpop"
+import { KeyBoundTokens, type Options } from "@effect-oidc/provider/key-bound-tokens/KeyBoundTokens"
 import { JwtAccessToken } from "@effect-oidc/provider/jwt-access-token/JwtAccessToken"
 import { PushedRequests } from "@effect-oidc/provider/pushed-requests/PushedRequests"
 import { BunCrypto } from "@effect/platform-bun"
@@ -63,7 +63,11 @@ const siteWith = (options?: Options) =>
     Effect.map(Failing.Faults, (faults) =>
       Site.layer.pipe(
         Layer.provideMerge(
-          Layer.mergeAll(Dpop.layer(options), PushedRequests.layer(), JwtAccessToken.layer()).pipe(
+          Layer.mergeAll(
+            KeyBoundTokens.layer(options),
+            PushedRequests.layer(),
+            JwtAccessToken.layer(),
+          ).pipe(
             Layer.provideMerge(
               Provider.layer({
                 registry: Clients,

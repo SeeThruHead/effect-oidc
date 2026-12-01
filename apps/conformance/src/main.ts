@@ -1,17 +1,17 @@
-import { CibaGrant } from "@effect-oidc/provider/approval/CibaGrant"
+import { ApprovalGrant } from "@effect-oidc/provider/approval/ApprovalGrant"
 import { Certificates } from "@effect-oidc/provider/client-certificates/Certificates"
 import { read } from "@effect-oidc/x509/Certificate"
-import { Mtls } from "@effect-oidc/provider/client-certificates/Mtls"
+import { ClientCertificates } from "@effect-oidc/provider/client-certificates/ClientCertificates"
 import * as ApprovalRoutes from "@effect-oidc/provider/pages/ApprovalRoutes"
 import { ClientAssertion } from "@effect-oidc/provider/client-assertion/ClientAssertion"
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import { ClientKeys } from "@effect-oidc/provider/client-documents/ClientKeys"
 import { Implicit, hybrid, implicit } from "@effect-oidc/provider/implicit/Implicit"
 import { RotatingKeys } from "@effect-oidc/provider/rotating-keys/RotatingKeys"
-import * as Pairwise from "@effect-oidc/provider/pairwise-subjects/Pairwise"
+import * as PairwiseSubjects from "@effect-oidc/provider/pairwise-subjects/PairwiseSubjects"
 import { RegistrationEndpoint } from "@effect-oidc/provider/client-registration/RegistrationEndpoint"
 import { Registrations } from "@effect-oidc/provider/client-registration/Registrations"
-import { RequestObject } from "@effect-oidc/provider/signed-requests/RequestObject"
+import { SignedRequests } from "@effect-oidc/provider/signed-requests/SignedRequests"
 import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import * as Provider from "@effect-oidc/provider/Provider"
@@ -20,9 +20,9 @@ import { Records } from "@effect-oidc/provider/storage/Records"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { Subjects } from "@effect-oidc/provider/account/Subjects"
 import { Issuer } from "@effect-oidc/provider/identifier/Uris"
-import { Dpop } from "@effect-oidc/provider/key-bound-tokens/Dpop"
-import * as Fapi from "@effect-oidc/provider/security-profile/Fapi"
-import { Jarm } from "@effect-oidc/provider/signed-responses/Jarm"
+import { KeyBoundTokens } from "@effect-oidc/provider/key-bound-tokens/KeyBoundTokens"
+import * as SecurityProfile from "@effect-oidc/provider/security-profile/SecurityProfile"
+import { SignedResponses } from "@effect-oidc/provider/signed-responses/SignedResponses"
 import { PushedRequests } from "@effect-oidc/provider/pushed-requests/PushedRequests"
 import { AuthorizationCodeGrant } from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
 import { RefreshTokenGrant } from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
@@ -135,7 +135,7 @@ const server = Effect.gen(function* () {
     Effect.map(clientsFor(suite, alias), ClientRegistry.layerStaticAndRecords),
   )
 
-  const Profiled = Fapi.layer.pipe(
+  const Profiled = SecurityProfile.layer.pipe(
     Layer.provide(
       Layer.unwrap(
         Effect.gen(function* () {
@@ -173,7 +173,7 @@ const server = Effect.gen(function* () {
     ProviderConfig.layer({ issuer, acrValues: ["1"] }),
     AccountProvider.layerStatic([account]),
     Keys,
-    dynamic ? Pairwise.layer({ salt: Redacted.make(issuer) }) : Subjects.layerPublic,
+    dynamic ? PairwiseSubjects.layer({ salt: Redacted.make(issuer) }) : Subjects.layerPublic,
   ).pipe(
     Layer.provide(Secrets.layer),
     Layer.provideMerge(Records.layerMemory),
@@ -192,9 +192,9 @@ const server = Effect.gen(function* () {
 
   const Dynamic = Layer.mergeAll(
     ClientAssertion.layer(),
-    RequestObject.layer(),
+    SignedRequests.layer(),
     Implicit.layer([...implicit, ...hybrid]),
-    Pairwise.PairwiseRegistration.layer,
+    PairwiseSubjects.PairwiseRegistration.layer,
     RegistrationEndpoint.layer({ access: { _tag: "Open" } }),
   ).pipe(
     Layer.provide(Registrations.layer({ pkce: "Optional" })),
@@ -204,26 +204,28 @@ const server = Effect.gen(function* () {
 
   const FapiFeatures = Layer.mergeAll(
     PushedRequests.layer({ required: true }),
-    Dpop.layer({ algorithms: Fapi.algorithms, nonces: true, required: true }),
-    Jarm.layer,
-    ClientAssertion.layer({ algorithms: Fapi.algorithms, audience: "IssuerOnly" }),
+    KeyBoundTokens.layer({ algorithms: SecurityProfile.algorithms, nonces: true, required: true }),
+    SignedResponses.layer,
+    ClientAssertion.layer({ algorithms: SecurityProfile.algorithms, audience: "IssuerOnly" }),
     signing
-      ? RequestObject.layer({
+      ? SignedRequests.layer({
           outside: "Ignored",
-          algorithms: Fapi.algorithms,
-          longest: Fapi.longestRequest,
+          algorithms: SecurityProfile.algorithms,
+          longest: SecurityProfile.longestRequest,
           required: true,
         })
       : Layer.empty,
   ).pipe(Layer.provide(ClientKeys.layer), Layer.provide(ClientDocuments.layer))
 
   const CibaFeatures = Layer.mergeAll(
-    CibaGrant.layer({ requestAlgorithms: Fapi.algorithms }),
-    Mtls.layer({ trust: "AnyCertificate" }).pipe(Layer.provide(Certificates.layer(read))),
-    ClientAssertion.layer({ algorithms: Fapi.algorithms }),
-    RequestObject.layer({
-      algorithms: Fapi.algorithms,
-      longest: Fapi.longestRequest,
+    ApprovalGrant.layer({ requestAlgorithms: SecurityProfile.algorithms }),
+    ClientCertificates.layer({ trust: "AnyCertificate" }).pipe(
+      Layer.provide(Certificates.layer(read)),
+    ),
+    ClientAssertion.layer({ algorithms: SecurityProfile.algorithms }),
+    SignedRequests.layer({
+      algorithms: SecurityProfile.algorithms,
+      longest: SecurityProfile.longestRequest,
       required: true,
     }),
   ).pipe(Layer.provide(ClientKeys.layer), Layer.provide(ClientDocuments.layer))

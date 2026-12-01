@@ -1,6 +1,6 @@
 import type { ClaimSet } from "@effect-oidc/provider/account/Claims"
 import { PushedRequests } from "@effect-oidc/provider/pushed-requests/PushedRequests"
-import type * as RequestObject from "@effect-oidc/provider/signed-requests/RequestObject"
+import type * as SignedRequests from "@effect-oidc/provider/signed-requests/SignedRequests"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
 import { Site, layer as plainSite, visitor, type Reply, type Visitor } from "../support/Browser.ts"
@@ -10,7 +10,7 @@ import { asserted, assertionFor, keyPair, register, signed } from "../support/Re
 
 const TYPE = "oauth-authz-req+jwt"
 
-const siteWith = (requests: RequestObject.Options) =>
+const siteWith = (requests: SignedRequests.Options) =>
   Site.layer.pipe(
     Layer.provideMerge(
       PushedRequests.layer().pipe(Layer.provideMerge(Provider.layer({ requests }))),

@@ -1,1 +1,1 @@
-export * as Pairwise from "./Pairwise.ts"
+export * as PairwiseSubjects from "./PairwiseSubjects.ts"

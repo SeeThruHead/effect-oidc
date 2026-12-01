@@ -209,7 +209,10 @@
           {
             "group": [
               "@effect-oidc/*/internal/**",
-              "../**/internal/**"
+              "@effect-oidc/*/*/internal/**",
+              "../[a-z]*/internal/**",
+              "../../[a-z]*/internal/**",
+              "../../../[a-z]*/internal/**"
             ],
             "message": "what is internal belongs to the folder it is in"
           }
@@ -251,6 +254,43 @@
     },
     {
       "files": [
+        "**/packages/*/src/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@effect-oidc/*/internal/**",
+                  "@effect-oidc/*/*/internal/**",
+                  "../[a-z]*/internal/**",
+                  "../../[a-z]*/internal/**",
+                  "../../../[a-z]*/internal/**"
+                ],
+                "message": "what is internal belongs to the folder it is in"
+              },
+              {
+                "group": [
+                  "./testing/**",
+                  "./[a-z]*/testing/**",
+                  "../testing/**",
+                  "../[a-z]*/testing/**",
+                  "../../testing/**",
+                  "../../[a-z]*/testing/**",
+                  "../../../testing/**",
+                  "../../../[a-z]*/testing/**"
+                ],
+                "message": "only tests import what is for testing"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
         "**/provider/src/**"
       ],
       "rules": {
@@ -261,9 +301,25 @@
               {
                 "group": [
                   "@effect-oidc/*/internal/**",
-                  "../**/internal/**"
+                  "@effect-oidc/*/*/internal/**",
+                  "../[a-z]*/internal/**",
+                  "../../[a-z]*/internal/**",
+                  "../../../[a-z]*/internal/**"
                 ],
                 "message": "what is internal belongs to the folder it is in"
+              },
+              {
+                "group": [
+                  "./testing/**",
+                  "./[a-z]*/testing/**",
+                  "../testing/**",
+                  "../[a-z]*/testing/**",
+                  "../../testing/**",
+                  "../../[a-z]*/testing/**",
+                  "../../../testing/**",
+                  "../../../[a-z]*/testing/**"
+                ],
+                "message": "only tests import what is for testing"
               },
               {
                 "group": [
@@ -285,15 +341,17 @@
         "**/provider/src/configuration/**",
         "**/provider/src/discovery/**",
         "**/provider/src/endpoint/**",
+        "**/provider/src/feature/**",
         "**/provider/src/grant/**",
         "**/provider/src/identifier/**",
         "**/provider/src/interaction/**",
+        "**/provider/src/internal/**",
         "**/provider/src/keys/**",
-        "**/provider/src/registry/**",
         "**/provider/src/rule/**",
         "**/provider/src/session/**",
         "**/provider/src/storage/**",
-        "**/provider/src/token/**"
+        "**/provider/src/token/**",
+        "**/provider/src/*.ts"
       ],
       "rules": {
         "no-restricted-imports": [
@@ -303,49 +361,177 @@
               {
                 "group": [
                   "@effect-oidc/*/internal/**",
-                  "../**/internal/**"
+                  "@effect-oidc/*/*/internal/**",
+                  "../[a-z]*/internal/**",
+                  "../../[a-z]*/internal/**",
+                  "../../../[a-z]*/internal/**"
                 ],
                 "message": "what is internal belongs to the folder it is in"
               },
               {
                 "group": [
-                  "../approval/**",
-                  "../authorization-code/**",
-                  "../back-channel-logout/**",
-                  "../client-assertion/**",
-                  "../client-certificates/**",
-                  "../client-credentials/**",
-                  "../client-documents/**",
-                  "../client-registration/**",
-                  "../device/**",
-                  "../federated-credentials/**",
-                  "../front-channel-logout/**",
-                  "../http/**",
-                  "../http-api/**",
-                  "../implicit/**",
-                  "../introspection/**",
-                  "../jwt-access-token/**",
-                  "../key-bound-tokens/**",
-                  "../logout/**",
-                  "../outgoing/**",
-                  "../pages/**",
-                  "../pairwise-subjects/**",
-                  "../polling/**",
-                  "../pushed-requests/**",
-                  "../refresh-token/**",
-                  "../resource-indicators/**",
-                  "../revocation/**",
-                  "../rich-requests/**",
-                  "../rotating-keys/**",
-                  "../rpc/**",
-                  "../security-profile/**",
-                  "../session-management/**",
-                  "../signed-requests/**",
-                  "../signed-responses/**",
-                  "../sql/**",
-                  "../token-exchange/**"
+                  "./testing/**",
+                  "./[a-z]*/testing/**",
+                  "../testing/**",
+                  "../[a-z]*/testing/**",
+                  "../../testing/**",
+                  "../../[a-z]*/testing/**",
+                  "../../../testing/**",
+                  "../../../[a-z]*/testing/**"
                 ],
-                "message": "a core folder imports no feature"
+                "message": "only tests import what is for testing"
+              },
+              {
+                "group": [
+                  "@effect-oidc/**",
+                  "@effect/**"
+                ],
+                "message": "the provider depends on effect alone"
+              },
+              {
+                "group": [
+                  "./approval/**",
+                  "../approval/**",
+                  "../../approval/**",
+                  "../../../approval/**",
+                  "./authorization-code/**",
+                  "../authorization-code/**",
+                  "../../authorization-code/**",
+                  "../../../authorization-code/**",
+                  "./back-channel-logout/**",
+                  "../back-channel-logout/**",
+                  "../../back-channel-logout/**",
+                  "../../../back-channel-logout/**",
+                  "./client-assertion/**",
+                  "../client-assertion/**",
+                  "../../client-assertion/**",
+                  "../../../client-assertion/**",
+                  "./client-certificates/**",
+                  "../client-certificates/**",
+                  "../../client-certificates/**",
+                  "../../../client-certificates/**",
+                  "./client-credentials/**",
+                  "../client-credentials/**",
+                  "../../client-credentials/**",
+                  "../../../client-credentials/**",
+                  "./client-documents/**",
+                  "../client-documents/**",
+                  "../../client-documents/**",
+                  "../../../client-documents/**",
+                  "./client-registration/**",
+                  "../client-registration/**",
+                  "../../client-registration/**",
+                  "../../../client-registration/**",
+                  "./device/**",
+                  "../device/**",
+                  "../../device/**",
+                  "../../../device/**",
+                  "./federated-credentials/**",
+                  "../federated-credentials/**",
+                  "../../federated-credentials/**",
+                  "../../../federated-credentials/**",
+                  "./front-channel-logout/**",
+                  "../front-channel-logout/**",
+                  "../../front-channel-logout/**",
+                  "../../../front-channel-logout/**",
+                  "./http/**",
+                  "../http/**",
+                  "../../http/**",
+                  "../../../http/**",
+                  "./http-api/**",
+                  "../http-api/**",
+                  "../../http-api/**",
+                  "../../../http-api/**",
+                  "./implicit/**",
+                  "../implicit/**",
+                  "../../implicit/**",
+                  "../../../implicit/**",
+                  "./introspection/**",
+                  "../introspection/**",
+                  "../../introspection/**",
+                  "../../../introspection/**",
+                  "./jwt-access-token/**",
+                  "../jwt-access-token/**",
+                  "../../jwt-access-token/**",
+                  "../../../jwt-access-token/**",
+                  "./key-bound-tokens/**",
+                  "../key-bound-tokens/**",
+                  "../../key-bound-tokens/**",
+                  "../../../key-bound-tokens/**",
+                  "./logout/**",
+                  "../logout/**",
+                  "../../logout/**",
+                  "../../../logout/**",
+                  "./outgoing/**",
+                  "../outgoing/**",
+                  "../../outgoing/**",
+                  "../../../outgoing/**",
+                  "./pages/**",
+                  "../pages/**",
+                  "../../pages/**",
+                  "../../../pages/**",
+                  "./pairwise-subjects/**",
+                  "../pairwise-subjects/**",
+                  "../../pairwise-subjects/**",
+                  "../../../pairwise-subjects/**",
+                  "./polling/**",
+                  "../polling/**",
+                  "../../polling/**",
+                  "../../../polling/**",
+                  "./pushed-requests/**",
+                  "../pushed-requests/**",
+                  "../../pushed-requests/**",
+                  "../../../pushed-requests/**",
+                  "./refresh-token/**",
+                  "../refresh-token/**",
+                  "../../refresh-token/**",
+                  "../../../refresh-token/**",
+                  "./resource-indicators/**",
+                  "../resource-indicators/**",
+                  "../../resource-indicators/**",
+                  "../../../resource-indicators/**",
+                  "./revocation/**",
+                  "../revocation/**",
+                  "../../revocation/**",
+                  "../../../revocation/**",
+                  "./rich-requests/**",
+                  "../rich-requests/**",
+                  "../../rich-requests/**",
+                  "../../../rich-requests/**",
+                  "./rotating-keys/**",
+                  "../rotating-keys/**",
+                  "../../rotating-keys/**",
+                  "../../../rotating-keys/**",
+                  "./rpc/**",
+                  "../rpc/**",
+                  "../../rpc/**",
+                  "../../../rpc/**",
+                  "./security-profile/**",
+                  "../security-profile/**",
+                  "../../security-profile/**",
+                  "../../../security-profile/**",
+                  "./session-management/**",
+                  "../session-management/**",
+                  "../../session-management/**",
+                  "../../../session-management/**",
+                  "./signed-requests/**",
+                  "../signed-requests/**",
+                  "../../signed-requests/**",
+                  "../../../signed-requests/**",
+                  "./signed-responses/**",
+                  "../signed-responses/**",
+                  "../../signed-responses/**",
+                  "../../../signed-responses/**",
+                  "./sql/**",
+                  "../sql/**",
+                  "../../sql/**",
+                  "../../../sql/**",
+                  "./token-exchange/**",
+                  "../token-exchange/**",
+                  "../../token-exchange/**",
+                  "../../../token-exchange/**"
+                ],
+                "message": "the core imports no feature"
               },
               {
                 "group": [
@@ -356,17 +542,9 @@
                   "effect/rpc",
                   "effect/rpc/*",
                   "effect/sql",
-                  "effect/sql/*",
-                  "@effect/*"
+                  "effect/sql/*"
                 ],
                 "message": "the core is free of transport and storage"
-              },
-              {
-                "group": [
-                  "@effect-oidc/**",
-                  "@effect/**"
-                ],
-                "message": "the provider depends on effect alone"
               }
             ]
           }
@@ -375,7 +553,8 @@
     },
     {
       "files": [
-        "**/provider/src/**/*.test.ts"
+        "**/packages/*/src/**/*.test.ts",
+        "**/packages/*/src/**/testing/**"
       ],
       "rules": {
         "no-restricted-imports": [
@@ -385,7 +564,10 @@
               {
                 "group": [
                   "@effect-oidc/*/internal/**",
-                  "../**/internal/**"
+                  "@effect-oidc/*/*/internal/**",
+                  "../[a-z]*/internal/**",
+                  "../../[a-z]*/internal/**",
+                  "../../../[a-z]*/internal/**"
                 ],
                 "message": "what is internal belongs to the folder it is in"
               }
@@ -402,11 +584,12 @@
         "**/provider/src/configuration/**/*.test.ts",
         "**/provider/src/discovery/**/*.test.ts",
         "**/provider/src/endpoint/**/*.test.ts",
+        "**/provider/src/feature/**/*.test.ts",
         "**/provider/src/grant/**/*.test.ts",
         "**/provider/src/identifier/**/*.test.ts",
         "**/provider/src/interaction/**/*.test.ts",
+        "**/provider/src/internal/**/*.test.ts",
         "**/provider/src/keys/**/*.test.ts",
-        "**/provider/src/registry/**/*.test.ts",
         "**/provider/src/rule/**/*.test.ts",
         "**/provider/src/session/**/*.test.ts",
         "**/provider/src/storage/**/*.test.ts",
@@ -420,49 +603,157 @@
               {
                 "group": [
                   "@effect-oidc/*/internal/**",
-                  "../**/internal/**"
+                  "@effect-oidc/*/*/internal/**",
+                  "../[a-z]*/internal/**",
+                  "../../[a-z]*/internal/**",
+                  "../../../[a-z]*/internal/**"
                 ],
                 "message": "what is internal belongs to the folder it is in"
               },
               {
                 "group": [
+                  "./approval/**",
                   "../approval/**",
+                  "../../approval/**",
+                  "../../../approval/**",
+                  "./authorization-code/**",
                   "../authorization-code/**",
+                  "../../authorization-code/**",
+                  "../../../authorization-code/**",
+                  "./back-channel-logout/**",
                   "../back-channel-logout/**",
+                  "../../back-channel-logout/**",
+                  "../../../back-channel-logout/**",
+                  "./client-assertion/**",
                   "../client-assertion/**",
+                  "../../client-assertion/**",
+                  "../../../client-assertion/**",
+                  "./client-certificates/**",
                   "../client-certificates/**",
+                  "../../client-certificates/**",
+                  "../../../client-certificates/**",
+                  "./client-credentials/**",
                   "../client-credentials/**",
+                  "../../client-credentials/**",
+                  "../../../client-credentials/**",
+                  "./client-documents/**",
                   "../client-documents/**",
+                  "../../client-documents/**",
+                  "../../../client-documents/**",
+                  "./client-registration/**",
                   "../client-registration/**",
+                  "../../client-registration/**",
+                  "../../../client-registration/**",
+                  "./device/**",
                   "../device/**",
+                  "../../device/**",
+                  "../../../device/**",
+                  "./federated-credentials/**",
                   "../federated-credentials/**",
+                  "../../federated-credentials/**",
+                  "../../../federated-credentials/**",
+                  "./front-channel-logout/**",
                   "../front-channel-logout/**",
+                  "../../front-channel-logout/**",
+                  "../../../front-channel-logout/**",
+                  "./http/**",
                   "../http/**",
+                  "../../http/**",
+                  "../../../http/**",
+                  "./http-api/**",
                   "../http-api/**",
+                  "../../http-api/**",
+                  "../../../http-api/**",
+                  "./implicit/**",
                   "../implicit/**",
+                  "../../implicit/**",
+                  "../../../implicit/**",
+                  "./introspection/**",
                   "../introspection/**",
+                  "../../introspection/**",
+                  "../../../introspection/**",
+                  "./jwt-access-token/**",
                   "../jwt-access-token/**",
+                  "../../jwt-access-token/**",
+                  "../../../jwt-access-token/**",
+                  "./key-bound-tokens/**",
                   "../key-bound-tokens/**",
+                  "../../key-bound-tokens/**",
+                  "../../../key-bound-tokens/**",
+                  "./logout/**",
                   "../logout/**",
+                  "../../logout/**",
+                  "../../../logout/**",
+                  "./outgoing/**",
                   "../outgoing/**",
+                  "../../outgoing/**",
+                  "../../../outgoing/**",
+                  "./pages/**",
                   "../pages/**",
+                  "../../pages/**",
+                  "../../../pages/**",
+                  "./pairwise-subjects/**",
                   "../pairwise-subjects/**",
+                  "../../pairwise-subjects/**",
+                  "../../../pairwise-subjects/**",
+                  "./polling/**",
                   "../polling/**",
+                  "../../polling/**",
+                  "../../../polling/**",
+                  "./pushed-requests/**",
                   "../pushed-requests/**",
+                  "../../pushed-requests/**",
+                  "../../../pushed-requests/**",
+                  "./refresh-token/**",
                   "../refresh-token/**",
+                  "../../refresh-token/**",
+                  "../../../refresh-token/**",
+                  "./resource-indicators/**",
                   "../resource-indicators/**",
+                  "../../resource-indicators/**",
+                  "../../../resource-indicators/**",
+                  "./revocation/**",
                   "../revocation/**",
+                  "../../revocation/**",
+                  "../../../revocation/**",
+                  "./rich-requests/**",
                   "../rich-requests/**",
+                  "../../rich-requests/**",
+                  "../../../rich-requests/**",
+                  "./rotating-keys/**",
                   "../rotating-keys/**",
+                  "../../rotating-keys/**",
+                  "../../../rotating-keys/**",
+                  "./rpc/**",
                   "../rpc/**",
+                  "../../rpc/**",
+                  "../../../rpc/**",
+                  "./security-profile/**",
                   "../security-profile/**",
+                  "../../security-profile/**",
+                  "../../../security-profile/**",
+                  "./session-management/**",
                   "../session-management/**",
+                  "../../session-management/**",
+                  "../../../session-management/**",
+                  "./signed-requests/**",
                   "../signed-requests/**",
+                  "../../signed-requests/**",
+                  "../../../signed-requests/**",
+                  "./signed-responses/**",
                   "../signed-responses/**",
+                  "../../signed-responses/**",
+                  "../../../signed-responses/**",
+                  "./sql/**",
                   "../sql/**",
-                  "../token-exchange/**"
+                  "../../sql/**",
+                  "../../../sql/**",
+                  "./token-exchange/**",
+                  "../token-exchange/**",
+                  "../../token-exchange/**",
+                  "../../../token-exchange/**"
                 ],
-                "message": "a core folder imports no feature"
+                "message": "the core imports no feature"
               }
             ]
           }

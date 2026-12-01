@@ -1,1 +1,1 @@
-export * as Jarm from "./Jarm.ts"
+export * as SignedResponses from "./SignedResponses.ts"

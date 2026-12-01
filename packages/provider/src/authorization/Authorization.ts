@@ -27,7 +27,7 @@ import { ResponseTypes } from "./ResponseType.ts"
 import * as Rule from "../rule/Rule.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import type { Session } from "../session/Sessions.ts"
-import * as SignInPolicy from "../interaction/SignInPolicy.ts"
+import * as SignInPolicy from "./internal/SignInPolicy.ts"
 import { Subjects } from "../account/Subjects.ts"
 import * as Table from "../storage/Table.ts"
 

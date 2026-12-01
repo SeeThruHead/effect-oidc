@@ -1,6 +1,6 @@
 import { Approvers } from "@effect-oidc/provider/approval/Approvers"
 import { GRANT_TYPE } from "@effect-oidc/provider/approval/Backchannel"
-import { CibaGrant } from "@effect-oidc/provider/approval/CibaGrant"
+import { ApprovalGrant } from "@effect-oidc/provider/approval/ApprovalGrant"
 import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
 import { Client } from "@effect-oidc/provider/client/Client"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
@@ -12,7 +12,7 @@ import { Records } from "@effect-oidc/provider/storage/Records"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { Subjects } from "@effect-oidc/provider/account/Subjects"
 import { Issuer, RedirectUri } from "@effect-oidc/provider/identifier/Uris"
-import { Dpop } from "@effect-oidc/provider/key-bound-tokens/Dpop"
+import { KeyBoundTokens } from "@effect-oidc/provider/key-bound-tokens/KeyBoundTokens"
 import { AuthorizationCodeGrant } from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
 import { RefreshTokenGrant } from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
 import { RevocationEndpoint } from "@effect-oidc/provider/revocation/RevocationEndpoint"
@@ -118,8 +118,8 @@ const Features = Layer.mergeAll(
   AuthorizationCodeGrant.layer,
   RefreshTokenGrant.layer,
   RevocationEndpoint.layer,
-  Dpop.layer({ nonces: true }),
-  CibaGrant.layer({ push: true }).pipe(Layer.provide(TestApprovers)),
+  KeyBoundTokens.layer({ nonces: true }),
+  ApprovalGrant.layer({ push: true }).pipe(Layer.provide(TestApprovers)),
 ).pipe(Layer.provide(Reaching))
 
 const Passwords = Layer.succeed(

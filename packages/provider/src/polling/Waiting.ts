@@ -5,7 +5,7 @@ import { Extensions } from "../authorization/RequestExtensions.ts"
 import * as Rule from "../rule/Rule.ts"
 import * as Table from "../storage/Table.ts"
 import { DateTime, Duration, Effect, Option, Schema } from "effect"
-import * as DeviceLifecycle from "./DeviceLifecycle.ts"
+import * as PollingLifecycle from "./PollingLifecycle.ts"
 import type { Outcome } from "./Polling.ts"
 
 export const Waiting = Schema.Struct({
@@ -43,7 +43,7 @@ export const unanswered = {
 
 const secondsOf = (at: DateTime.Utc): number => Math.floor(DateTime.toEpochMillis(at) / 1000)
 
-const factsOf = (waiting: Waiting): DeviceLifecycle.DeviceFacts => ({
+const factsOf = (waiting: Waiting): PollingLifecycle.DeviceFacts => ({
   approved: waiting.grant !== undefined,
   denied: waiting.denied,
   redeemed: waiting.redeemed,
@@ -53,7 +53,7 @@ const factsOf = (waiting: Waiting): DeviceLifecycle.DeviceFacts => ({
   deviceClient: waiting.client,
 })
 
-const withFacts = (waiting: Waiting, facts: DeviceLifecycle.DeviceFacts): Waiting => ({
+const withFacts = (waiting: Waiting, facts: PollingLifecycle.DeviceFacts): Waiting => ({
   ...waiting,
   denied: facts.denied,
   redeemed: facts.redeemed,
@@ -61,7 +61,7 @@ const withFacts = (waiting: Waiting, facts: DeviceLifecycle.DeviceFacts): Waitin
   nextPollAt: facts.nextPollAt,
 })
 
-const answeredWith = (waiting: Waiting, facts: DeviceLifecycle.DeviceFacts): Waiting => {
+const answeredWith = (waiting: Waiting, facts: PollingLifecycle.DeviceFacts): Waiting => {
   const answered = withFacts(waiting, facts)
 
   return waiting.notice === undefined ? answered : { ...answered, nextPollAt: 0 }
@@ -105,7 +105,7 @@ export const make = Effect.fnUntraced(function* (name: string) {
   ) {
     const now = yield* DateTime.now
     const polled = yield* table.change(key, (waiting) => {
-      const verdict = Rule.decide(DeviceLifecycle.poll, {
+      const verdict = Rule.decide(PollingLifecycle.poll, {
         ...factsOf(waiting),
         approved: Option.isSome(seen),
         now: secondsOf(now),
@@ -126,7 +126,7 @@ export const make = Effect.fnUntraced(function* (name: string) {
   const approve = Effect.fnUntraced(function* (key: string, grant: Grant) {
     const now = yield* DateTime.now
     const answered = yield* table.change(key, (waiting) => {
-      const { facts, outcome } = Rule.decide(DeviceLifecycle.approve, {
+      const { facts, outcome } = Rule.decide(PollingLifecycle.approve, {
         ...factsOf(waiting),
         now: secondsOf(now),
       })
@@ -145,7 +145,7 @@ export const make = Effect.fnUntraced(function* (name: string) {
   const deny = Effect.fnUntraced(function* (key: string) {
     const now = yield* DateTime.now
     const answered = yield* table.change(key, (waiting) => {
-      const { facts, outcome } = Rule.decide(DeviceLifecycle.deny, {
+      const { facts, outcome } = Rule.decide(PollingLifecycle.deny, {
         ...factsOf(waiting),
         now: secondsOf(now),
       })

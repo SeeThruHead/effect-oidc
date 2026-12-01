@@ -7,7 +7,7 @@ import type { AccountGone, IdTokenUnavailable } from "../token/IdTokens.ts"
 import * as Feature from "../feature/Feature.ts"
 import * as Features from "../feature/Features.ts"
 import type { Fields } from "./ResponseMode.ts"
-import { words } from "../endpoint/SpaceDelimited.ts"
+import { words } from "../internal/SpaceDelimited.ts"
 import type { TokenRuleError } from "../token/TokenRules.ts"
 
 export type Granted = {

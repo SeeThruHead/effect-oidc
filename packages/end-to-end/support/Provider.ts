@@ -2,16 +2,16 @@ import { ClientAssertion } from "@effect-oidc/provider/client-assertion/ClientAs
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import { ClientKeys } from "@effect-oidc/provider/client-documents/ClientKeys"
 import { Implicit, hybrid, implicit } from "@effect-oidc/provider/implicit/Implicit"
-import * as Pairwise from "@effect-oidc/provider/pairwise-subjects/Pairwise"
+import * as PairwiseSubjects from "@effect-oidc/provider/pairwise-subjects/PairwiseSubjects"
 import {
   RegistrationEndpoint,
   type Access,
 } from "@effect-oidc/provider/client-registration/RegistrationEndpoint"
 import { Registrations } from "@effect-oidc/provider/client-registration/Registrations"
 import {
-  RequestObject,
+  SignedRequests,
   type Options as RequestObjectOptions,
-} from "@effect-oidc/provider/signed-requests/RequestObject"
+} from "@effect-oidc/provider/signed-requests/SignedRequests"
 import { AccountProvider, type Account } from "@effect-oidc/provider/account/AccountProvider"
 import { Client } from "@effect-oidc/provider/client/Client"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
@@ -191,7 +191,7 @@ export type Options = Partial<Parameters<typeof ProviderConfig.layer>[0]> & {
   readonly accounts?: Layer.Layer<AccountProvider>
   readonly access?: Access
   readonly requests?: RequestObjectOptions
-  readonly subjects?: typeof PairwiseSubjects | typeof Subjects.layerPublic
+  readonly subjects?: typeof Pairwise | typeof Subjects.layerPublic
   readonly registry?: Layer.Layer<ClientRegistry, never, Records>
 }
 
@@ -206,7 +206,7 @@ export const AllClients = Layer.unwrap(
   Effect.map(clients, ClientRegistry.layerStaticAndRecords),
 ).pipe(Layer.provide(Secrets.layer), Layer.provide(BunCrypto.layer))
 
-const PairwiseSubjects = Pairwise.layer({ salt: Redacted.make("pepper") }).pipe(
+const Pairwise = PairwiseSubjects.layer({ salt: Redacted.make("pepper") }).pipe(
   Layer.provide(Secrets.layer),
 )
 
@@ -217,7 +217,7 @@ export const Foundation = ({
   algorithms = ["RS256", "ES384", "EdDSA"],
   records = Records.layerMemory,
   registry = AllClients,
-  subjects = PairwiseSubjects,
+  subjects = Pairwise,
   ...config
 }: Options = {}) =>
   Layer.mergeAll(
@@ -236,8 +236,8 @@ const SingleLogout = Layer.mergeAll(BackChannelLogout.layer, FrontChannelLogout.
 const Dynamic = (access: Access, requests?: RequestObjectOptions) =>
   Layer.mergeAll(
     ClientAssertion.layer(),
-    RequestObject.layer(requests),
-    Pairwise.PairwiseRegistration.layer,
+    SignedRequests.layer(requests),
+    PairwiseSubjects.PairwiseRegistration.layer,
     Implicit.layer([...implicit, ...hybrid]),
     RegistrationEndpoint.layer({ access }),
   ).pipe(

@@ -28,8 +28,8 @@ import * as Waiting from "../polling/Waiting.ts"
 import { Context, DateTime, Effect, Layer, Option, Schema, type Duration } from "effect"
 import { Approvers } from "./Approvers.ts"
 import { Pings } from "./Pings.ts"
-import { Pushes } from "./Pushes.ts"
-import { Requests } from "./Requests.ts"
+import { Pushes } from "./internal/Pushes.ts"
+import { Requests } from "./internal/Requests.ts"
 
 export const GRANT_TYPE = "urn:openid:params:grant-type:ciba"
 

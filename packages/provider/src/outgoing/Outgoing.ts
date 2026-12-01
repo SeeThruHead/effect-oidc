@@ -2,7 +2,7 @@ import { Array, Context, Effect, Layer, Option, Predicate } from "effect"
 import { HttpClient, HttpClientError, type HttpClientRequest } from "effect/http"
 import { Dns, NetAddress, type Host } from "effect/net"
 import { Connector } from "./Connector.ts"
-import { hostOf } from "./Hosts.ts"
+import { hostOf } from "./internal/Hosts.ts"
 import { isPublic, isWithin, type Networks } from "./Networks.ts"
 
 const LOCAL_NAME = /(?:^|\.)(?:localhost|local|internal)\.?$/

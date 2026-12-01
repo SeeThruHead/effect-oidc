@@ -1,1 +1,1 @@
-export * as RequestObject from "./RequestObject.ts"
+export * as SignedRequests from "./SignedRequests.ts"

@@ -229,7 +229,7 @@ against a checkout, set `EFFECT_AUTH` to its `packages/auth/src/oauth/index.ts`.
 | Dynamic client registration                | OIDC Registration, RFC 7591   | `registration`             | 5         |
 | Registration management                    | RFC 7592                      | `registration`             | 5         |
 | private_key_jwt                            | RFC 7523                      | `client-assertion`         | 5         |
-| Pairwise subject identifiers               | OIDC Core 8.1                 | `pairwise`                 | 5         |
+| PairwiseSubjects subject identifiers       | OIDC Core 8.1                 | `pairwise`                 | 5         |
 | Request objects and request_uri            | OIDC Core 6                   | `request-object`           | 5         |
 | JAR                                        | RFC 9101                      | `request-object`           | 8         |
 | PAR                                        | RFC 9126                      | `par`                      | 7         |

@@ -1,5 +1,5 @@
 import { KeyStore } from "@effect-oidc/provider/keys/KeyStore"
-import { Jarm } from "@effect-oidc/provider/signed-responses/Jarm"
+import { SignedResponses } from "@effect-oidc/provider/signed-responses/SignedResponses"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
 import { Jwk, Jwks, Jwt } from "effect/jose"
@@ -9,7 +9,7 @@ import * as Provider from "../support/Provider.ts"
 import { attempt, register } from "../support/Registered.ts"
 
 const site = Site.layer.pipe(
-  Layer.provideMerge(Jarm.layer.pipe(Layer.provideMerge(Provider.layer()))),
+  Layer.provideMerge(SignedResponses.layer.pipe(Layer.provideMerge(Provider.layer()))),
 )
 
 const verified = Effect.fnUntraced(function* (

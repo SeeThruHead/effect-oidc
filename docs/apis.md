@@ -35,8 +35,8 @@ tokens, and about tokens whose audience it is.
 
 ## Tokens that cannot be stolen
 
-A bearer token works for whoever holds it. With `Dpop.layer()` a token is bound to a key the app holds, and with
-`Mtls.layer` to its certificate. The binding is in `cnf`, in the JWT or the introspection answer. The API must check it:
+A bearer token works for whoever holds it. With `KeyBoundTokens.layer()` a token is bound to a key the app holds, and with
+`ClientCertificates.layer` to its certificate. The binding is in `cnf`, in the JWT or the introspection answer. The API must check it:
 for `jkt`, that the request carries a DPoP proof by that key, for this method and URL, over this token; for `x5t#S256`,
 that the request's certificate has that thumbprint. An API that only reads the token gets nothing from the binding.
 

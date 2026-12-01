@@ -4,8 +4,8 @@ import * as Endpoint from "../endpoint/Endpoint.ts"
 import { WebUrl } from "../identifier/Uris.ts"
 import { Logout, LogoutStepFailed, type LogoutStep, LogoutSteps } from "../logout/Logout.ts"
 import { Context, Effect, Layer, Option, Schema } from "effect"
-import { LogoutTokens } from "./LogoutTokens.ts"
-import { Outbox } from "./Outbox.ts"
+import { LogoutTokens } from "./internal/LogoutTokens.ts"
+import { Outbox } from "./internal/LogoutOutbox.ts"
 
 const decodeSettings = Schema.decodeUnknownOption(Schema.Struct({ backchannel_logout_uri: WebUrl }))
 

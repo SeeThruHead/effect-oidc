@@ -14,7 +14,10 @@ import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
 import { IntrospectionEndpoint } from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
 import { Certificates } from "@effect-oidc/provider/client-certificates/Certificates"
 import { read } from "@effect-oidc/x509/Certificate"
-import { Mtls, type Options } from "@effect-oidc/provider/client-certificates/Mtls"
+import {
+  ClientCertificates,
+  type Options,
+} from "@effect-oidc/provider/client-certificates/ClientCertificates"
 import { Connector } from "@effect-oidc/provider/outgoing/Connector"
 import { Outgoing } from "@effect-oidc/provider/outgoing/Outgoing"
 import * as InteractionRoutes from "@effect-oidc/provider/pages/InteractionRoutes"
@@ -83,7 +86,9 @@ const server = Effect.gen(function* () {
   const Features = Layer.mergeAll(
     ClientCredentialsGrant.layer,
     IntrospectionEndpoint.layer(),
-    Mtls.layer({ trust }).pipe(Layer.provide([ClientDocuments.layer, Certificates.layer(read)])),
+    ClientCertificates.layer({ trust }).pipe(
+      Layer.provide([ClientDocuments.layer, Certificates.layer(read)]),
+    ),
   ).pipe(
     Layer.provide(Outgoing.layer()),
     Layer.provide(Connector.layerBun),

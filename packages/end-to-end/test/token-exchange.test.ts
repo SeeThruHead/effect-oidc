@@ -11,7 +11,7 @@ import {
 import { JwtAccessToken } from "@effect-oidc/provider/jwt-access-token/JwtAccessToken"
 import { Certificates as Reader } from "@effect-oidc/provider/client-certificates/Certificates"
 import { read } from "@effect-oidc/x509/Certificate"
-import { Mtls } from "@effect-oidc/provider/client-certificates/Mtls"
+import { ClientCertificates } from "@effect-oidc/provider/client-certificates/ClientCertificates"
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import { ResourceIndicators } from "@effect-oidc/provider/resource-indicators/ResourceIndicators"
 import {
@@ -92,7 +92,7 @@ const site = Site.layerWith({ stateCookie: false, certificateHeader: HEADER }).p
       ClientCredentialsGrant.layer,
       JwtAccessToken.layer(),
       ResourceIndicators.layer.pipe(Layer.provide(Resources.layerStatic([mail, files]))),
-      Mtls.layer({ trust: "VerifiedByProxy" }).pipe(
+      ClientCertificates.layer({ trust: "VerifiedByProxy" }).pipe(
         Layer.provide([ClientDocuments.layer, Reader.layer(read)]),
       ),
     ).pipe(Layer.provideMerge(Provider.layer({ registry: Clients }))),

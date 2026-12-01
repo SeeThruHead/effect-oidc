@@ -1,6 +1,6 @@
 import * as Features from "@effect-oidc/provider/feature/Features"
 import { Approvers, ApproversUnavailable } from "@effect-oidc/provider/approval/Approvers"
-import { CibaGrant } from "@effect-oidc/provider/approval/CibaGrant"
+import { ApprovalGrant } from "@effect-oidc/provider/approval/ApprovalGrant"
 import { GRANT_TYPE } from "@effect-oidc/provider/approval/Backchannel"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Pings } from "@effect-oidc/provider/approval/Pings"
@@ -13,7 +13,7 @@ import { TokenRules } from "@effect-oidc/provider/token/TokenRules"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { AuthorizationCodeGrant } from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
 import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
-import { RequestObject } from "@effect-oidc/provider/signed-requests/RequestObject"
+import { SignedRequests } from "@effect-oidc/provider/signed-requests/SignedRequests"
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import { ClientKeys } from "@effect-oidc/provider/client-documents/ClientKeys"
 import * as ApprovalRoutes from "@effect-oidc/provider/pages/ApprovalRoutes"
@@ -170,10 +170,10 @@ const featuresWith = (full: boolean) =>
       return Layer.mergeAll(
         AuthorizationCodeGrant.layer,
         (full
-          ? CibaGrant.layer({ push: true, requestAlgorithms: ["ES256"] })
-          : CibaGrant.layer()
+          ? ApprovalGrant.layer({ push: true, requestAlgorithms: ["ES256"] })
+          : ApprovalGrant.layer()
         ).pipe(Layer.provide(TestApprovers), Layer.provide(asked)),
-        full ? RequestObject.layer() : Layer.empty,
+        full ? SignedRequests.layer() : Layer.empty,
         Unlucky,
       ).pipe(
         Layer.provide(ClientKeys.layer),

@@ -17,7 +17,6 @@
     "effect": "4.1.7"
   },
   "devDependencies": {
-    "@effect-oidc/end-to-end": "workspace:*",
     "@effect-oidc/lint": "workspace:*",
     "@effect/tsgo": "0.74.1",
     "@effect/vitest": "4.1.7",

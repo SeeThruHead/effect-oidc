@@ -15,7 +15,7 @@ import type { View } from "../feature/Features.ts"
 import { Extensions } from "./RequestExtensions.ts"
 import { Target } from "./ResponseMode.ts"
 import { normalized, type ResponseType } from "./ResponseType.ts"
-import { spaceDelimited, words } from "../endpoint/SpaceDelimited.ts"
+import { spaceDelimited, words } from "../internal/SpaceDelimited.ts"
 import { RedirectUri } from "../identifier/Uris.ts"
 
 export const Prompt = Schema.Literals(["none", "login", "consent", "select_account"])

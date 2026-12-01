@@ -7,7 +7,7 @@ import {
   type HttpClientResponse,
 } from "effect/http"
 import { NetAddress } from "effect/net"
-import { nameOf } from "./Hosts.ts"
+import { nameOf } from "./internal/Hosts.ts"
 
 const { RequestInit } = FetchHttpClient
 

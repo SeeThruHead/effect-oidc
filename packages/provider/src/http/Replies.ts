@@ -2,7 +2,7 @@ import type { Reply } from "../endpoint/Endpoint.ts"
 import type { InteractionId } from "../identifier/Ids.ts"
 import { HttpServerResponse, type HttpRouter } from "effect/http"
 import { escape } from "./Html.ts"
-import * as Scripts from "./Scripts.ts"
+import * as Scripts from "../internal/Scripts.ts"
 
 export type Pages = {
   readonly interactionUrl: (interaction: InteractionId) => string

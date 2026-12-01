@@ -90,6 +90,38 @@ it.effect.each(shipped)(
   }),
 )
 
+const Rules = Schema.fromJsonString(
+  Schema.Struct({
+    overrides: Schema.Array(Schema.Struct({ files: Schema.Array(Schema.String) })),
+  }),
+)
+
+const CORE = /^\*\*\/provider\/src\/([a-z-]+)\/\*\*$/
+
+const FEATURE = /\.\.\/([a-z-]+)\/\*\*/g
+
+const matched = (texts: ReadonlyArray<string>, pattern: RegExp): ReadonlyArray<string> =>
+  texts.flatMap((text) => pattern.exec(text)?.slice(1, 2) ?? [])
+
+it.effect("every folder of the provider is of the core or a feature, to the lint rules", () =>
+  Effect.gen(function* () {
+    const text = yield* Effect.promise(() => Bun.file("oxlintrc.json").text())
+    const { overrides } = yield* Schema.decodeEffect(Rules)(text)
+    const core = matched(
+      overrides.flatMap(({ files }) => files),
+      CORE,
+    )
+    const features = [...text.matchAll(FEATURE)].map(([, name = ""]) => name)
+    const folders = filesIn("provider").flatMap((file) => file.split("/").slice(0, -1).slice(0, 1))
+    const inside = Array.difference(Array.dedupe(folders), ["testing"])
+    const known = Array.dedupe([...core, ...features])
+
+    assert.isNotEmpty(core)
+    assert.deepStrictEqual(Array.difference(inside, known), [])
+    assert.deepStrictEqual(Array.intersection(core, features), [])
+  }),
+)
+
 it("finds the shipped packages", () => {
   assert.includeMembers(shipped, ["provider", "smtp"])
 })

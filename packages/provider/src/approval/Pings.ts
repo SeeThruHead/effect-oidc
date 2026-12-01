@@ -1,7 +1,7 @@
 import { ClientId } from "../identifier/Ids.ts"
 import * as Outbox from "../storage/Outbox.ts"
 import { Context, Effect, Layer, Option, Schema } from "effect"
-import * as Delivery from "./Delivery.ts"
+import * as Delivery from "./internal/Delivery.ts"
 
 const Ping = Schema.Struct({ client: ClientId, id: Schema.String, token: Schema.String })
 export type Ping = typeof Ping.Type

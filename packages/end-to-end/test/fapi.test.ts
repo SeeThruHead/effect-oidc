@@ -7,13 +7,13 @@ import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import * as CoreProvider from "@effect-oidc/provider/Provider"
 import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
-import { Dpop } from "@effect-oidc/provider/key-bound-tokens/Dpop"
-import * as Fapi from "@effect-oidc/provider/security-profile/Fapi"
+import { KeyBoundTokens } from "@effect-oidc/provider/key-bound-tokens/KeyBoundTokens"
+import * as SecurityProfile from "@effect-oidc/provider/security-profile/SecurityProfile"
 import { AuthorizationCodeGrant } from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
 import { RefreshTokenGrant } from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
-import { Jarm } from "@effect-oidc/provider/signed-responses/Jarm"
+import { SignedResponses } from "@effect-oidc/provider/signed-responses/SignedResponses"
 import { PushedRequests } from "@effect-oidc/provider/pushed-requests/PushedRequests"
-import { RequestObject } from "@effect-oidc/provider/signed-requests/RequestObject"
+import { SignedRequests } from "@effect-oidc/provider/signed-requests/SignedRequests"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, it as plain, layer } from "@effect/vitest"
 import { Context, DateTime, Effect, Layer, Option, Record, Redacted, Schema } from "effect"
@@ -81,7 +81,7 @@ const bankFor = (jwks: Schema.Json) => {
     }),
   ).pipe(Layer.provide(Secrets.layer), Layer.provide(BunCrypto.layer))
 
-  return Fapi.layer.pipe(Layer.provide(registered))
+  return SecurityProfile.layer.pipe(Layer.provide(registered))
 }
 
 const Foundation = Layer.unwrap(
@@ -94,13 +94,13 @@ const features = Layer.mergeAll(
   AuthorizationCodeGrant.layer,
   RefreshTokenGrant.layer,
   PushedRequests.layer(),
-  Jarm.layer,
-  Dpop.layer({ algorithms: Fapi.algorithms }),
-  ClientAssertion.layer({ algorithms: Fapi.algorithms, audience: "IssuerOnly" }),
-  RequestObject.layer({
+  SignedResponses.layer,
+  KeyBoundTokens.layer({ algorithms: SecurityProfile.algorithms }),
+  ClientAssertion.layer({ algorithms: SecurityProfile.algorithms, audience: "IssuerOnly" }),
+  SignedRequests.layer({
     outside: "Ignored",
-    algorithms: Fapi.algorithms,
-    longest: Fapi.longestRequest,
+    algorithms: SecurityProfile.algorithms,
+    longest: SecurityProfile.longestRequest,
   }),
 ).pipe(
   Layer.provide(ClientKeys.layer),
@@ -456,13 +456,13 @@ describe("the profile", () => {
         pkce: "Required",
         authentication: { _tag: "Public" },
       })
-      const held = yield* Effect.fromOption(Fapi.withProfile(client))
+      const held = yield* Effect.fromOption(SecurityProfile.withProfile(client))
 
       assert.deepStrictEqual(held.redirectUris, [RedirectUri.make(Provider.callback)])
       assert.deepStrictEqual(held.grantTypes, ["authorization_code", "refresh_token"])
       assert.strictEqual(held.idTokenAlgorithm, "ES256")
       assert.notProperty(held.metadata, "dpop_bound_access_tokens")
-      assert.isTrue(Option.isNone(Fapi.withProfile(secretless)))
+      assert.isTrue(Option.isNone(SecurityProfile.withProfile(secretless)))
     }).pipe(Effect.provide(Secrets.layer.pipe(Layer.provide(BunCrypto.layer)))),
   )
 })

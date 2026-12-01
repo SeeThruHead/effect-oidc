@@ -1,20 +1,11 @@
 import { Grants } from "@effect-oidc/provider/grant/Grants"
 import { ClientId } from "@effect-oidc/provider/identifier/Ids"
-import { Records } from "@effect-oidc/provider/storage/Records"
+import type { Records } from "@effect-oidc/provider/storage/Records"
 import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
-import * as SqlRecords from "@effect-oidc/provider/sql/SqlRecords"
-import { PgliteClient } from "@effect/sql-pglite"
-import { SqliteClient } from "@effect/sql-sqlite-bun"
 import { assert, describe, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option } from "effect"
 import { account, callback, layer as providerLayer, scopes } from "../support/Provider.ts"
-
-const Sqlite = SqlRecords.layer.pipe(
-  Layer.provideMerge(SqliteClient.layer({ filename: ":memory:" })),
-  Layer.orDie,
-)
-
-const Pglite = SqlRecords.layer.pipe(Layer.provideMerge(PgliteClient.layer({})), Layer.orDie)
+import { stores } from "../support/Stores.ts"
 
 const client = ClientId.make("web")
 
@@ -67,8 +58,6 @@ const races = (name: string, store: Layer.Layer<Records>) =>
       }),
     )
   })
-
-const stores = { memory: Records.layerMemory, SQLite: Sqlite, PostgreSQL: Pglite }
 
 describe.each(Object.entries(stores))("%s", (name, store) => {
   races(name, store)

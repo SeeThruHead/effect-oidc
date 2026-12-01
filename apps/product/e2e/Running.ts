@@ -56,6 +56,7 @@ export class Running extends Context.Service<
   Running,
   {
     readonly setupLink: Effect.Effect<string>
+    readonly adminToken: Effect.Effect<string>
     readonly newPerson: Effect.Effect<BrowserContext, BrowserFailed>
   }
 >()("@effect-oidc/product/e2e/Running") {
@@ -81,6 +82,7 @@ export class Running extends Context.Service<
               OIDC_DATA_DIR: directory,
               OIDC_WRAPPING_KEY_FILE: `${directory}/wrapping-key`,
               OIDC_PASSWORDS: "true",
+              OIDC_ALLOWED_NETWORKS: "127.0.0.0/8,::1/128",
               OIDC_ACCENT: "#8a1c5b",
               OIDC_LOGO_FILE: `${directory}/logo.svg`,
             }),
@@ -97,11 +99,14 @@ export class Running extends Context.Service<
       )
       const browser = yield* launchBrowser
 
+      const kept = (name: string) =>
+        Effect.map(Effect.orDie(files.readFileString(`${directory}/${name}`)), (text) =>
+          text.trim(),
+        )
+
       return Running.of({
-        setupLink: Effect.map(
-          Effect.orDie(files.readFileString(`${directory}/setup-link`)),
-          (text) => text.trim(),
-        ),
+        setupLink: kept("setup-link"),
+        adminToken: kept("admin-token"),
         newPerson: act(() => browser.newContext()),
       })
     }),

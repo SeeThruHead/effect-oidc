@@ -21,8 +21,8 @@ layers. Take the parts you need, or run one of the two images.
 - **Not certified.** Certification is a submission to the OpenID Foundation, which has not been made. Its conformance
   suite is run against `apps/conformance`, a deployment made for it; see [below](#conformance).
 - The rules about codes and tokens are data the server evaluates, and Z3 proves that same data for every input. Every
-  interleaving in the Lean models, of racing requests and of endings that overlap with sign-ins, is replayed against memory, SQLite and PostgreSQL (PGlite). The rest is
-  tested, not proved.
+  interleaving in the Lean models, of racing requests and of endings that overlap with sign-ins, is replayed against
+  memory, SQLite, PGlite and, in CI, a PostgreSQL server. The rest is tested, not proved.
 - Nobody outside the project has audited it.
 
 ## Try it
@@ -58,13 +58,14 @@ bun run check
 That is types, lint, format, unit and end-to-end tests, coverage, the Z3 proofs and the replayed races. The rest need
 more:
 
-| What                                             | Needs    | Command                                    |
-| ------------------------------------------------ | -------- | ------------------------------------------ |
-| the product in a browser                         | Chromium | `cd apps/product && bun run test:e2e`      |
-| client certificates behind Caddy and Traefik     | Docker   | `cd apps/interop && bun run proxies`       |
-| the conformance suite, every plan or those named | Docker   | `cd apps/conformance && bun run suite:all` |
-| the Lean models                                  | Lean     | `sh specs/check.sh`                        |
-| mutation testing of one folder or package        |          | `SUBJECT=grant bun run mutate`             |
+| What                                             | Needs            | Command                                     |
+| ------------------------------------------------ | ---------------- | ------------------------------------------- |
+| the product in a browser, and an app it tells    | Chromium, Docker | `cd apps/product && bun run test:e2e`       |
+| the stores and models on a PostgreSQL server     | PostgreSQL       | `POSTGRES_URL=postgres://... bun run check` |
+| client certificates behind Caddy and Traefik     | Docker           | `cd apps/interop && bun run proxies`        |
+| the conformance suite, every plan or those named | Docker           | `cd apps/conformance && bun run suite:all`  |
+| the Lean models                                  | Lean             | `sh specs/check.sh`                         |
+| mutation testing of one folder or package        |                  | `SUBJECT=grant bun run mutate`              |
 
 Chromium is looked for at `/usr/bin/chromium`; `CHROMIUM` says another place. `bun run suite:down` stops the suite.
 

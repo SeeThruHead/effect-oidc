@@ -15,7 +15,7 @@ tasks:
     inputs: ["**/*", "@group(upstream)"]
   test:
     command: bun run test
-    inputs: ["**/*", "@group(upstream)"]
+    inputs: ["**/*", "@group(upstream)", $POSTGRES_URL]
   format:
     command: bun run format:check
     inputs: ["**/*", /.oxfmtrc.json]

@@ -1,6 +1,7 @@
 import { assert, layer } from "@effect/vitest"
 import { Effect } from "effect"
 import type { Page } from "playwright"
+import { arriveAt, CHALLENGE, fill, press, signInWithPassword, visit } from "./Pages.ts"
 import { Running, act, callback, origin, withAuthenticator } from "./Running.ts"
 
 const authorize = `${origin}/authorize?${new URLSearchParams({
@@ -9,19 +10,9 @@ const authorize = `${origin}/authorize?${new URLSearchParams({
   scope: "openid profile",
   redirect_uri: callback,
   state: "s",
-  code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+  code_challenge: CHALLENGE,
   code_challenge_method: "S256",
 }).toString()}`
-
-const press = (page: Page, name: string) =>
-  act(() => page.getByRole("button", { name, exact: true }).click())
-
-const visit = (page: Page, path: string) => act(() => page.goto(`${origin}${path}`))
-
-const arriveAt = (page: Page, path: string) => act(() => page.waitForURL(`${origin}${path}`))
-
-const fill = (page: Page, label: string, value: string) =>
-  act(() => page.getByLabel(label, { exact: true }).fill(value))
 
 const heading = (page: Page) => act(() => page.getByRole("heading").first().innerText())
 
@@ -47,16 +38,6 @@ const signInHere = Effect.fnUntraced(function* (page: Page) {
   yield* arriveAt(page, "/sign-in")
   yield* press(page, "Sign in with a passkey")
   yield* arriveAt(page, "/account")
-})
-
-const signInWithPassword = Effect.fnUntraced(function* (
-  page: Page,
-  username: string,
-  password: string,
-) {
-  yield* fill(page, "Username", username)
-  yield* fill(page, "Password", password)
-  yield* press(page, "Sign in with a password")
 })
 
 const callRpc = Effect.fnUntraced(function* (page: Page, tag: string, payload: unknown) {

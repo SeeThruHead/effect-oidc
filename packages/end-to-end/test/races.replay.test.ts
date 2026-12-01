@@ -5,13 +5,11 @@ import { ProviderConfig } from "@effect-oidc/provider/configuration/ProviderConf
 import { Records, type Address } from "@effect-oidc/provider/storage/Records"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
-import * as SqlRecords from "@effect-oidc/provider/sql/SqlRecords"
 import { BunCrypto } from "@effect/platform-bun"
-import { PgliteClient } from "@effect/sql-pglite"
-import { SqliteClient } from "@effect/sql-sqlite-bun"
 import { assert, describe, it, layer } from "@effect/vitest"
 import { DateTime, Effect, Exit, Fiber, Layer, Option, Queue, Schema } from "effect"
 import { account, callback, issuer, scopes } from "../support/Provider.ts"
+import { stores } from "../support/Stores.ts"
 
 const specs = new URL("../../../specs/races/", import.meta.url)
 
@@ -160,15 +158,6 @@ const replay = Effect.fn(function* (scenario: Case) {
     scenario.finish,
   )
 })
-
-const stores = {
-  memory: Records.layerMemory,
-  SQLite: SqlRecords.layer.pipe(
-    Layer.provide(SqliteClient.layer({ filename: ":memory:" })),
-    Layer.orDie,
-  ),
-  PostgreSQL: SqlRecords.layer.pipe(Layer.provide(PgliteClient.layer({})), Layer.orDie),
-}
 
 describe.each(Object.entries(stores))("%s", (name, store) => {
   layer(store)(`races in ${name}`, (replayed) => {

@@ -2,6 +2,7 @@ import { all, any, not, on, type Decision } from "../rule/Rule.ts"
 
 export type HeldFacts = {
   readonly taken: boolean
+  readonly dropped: boolean
   readonly ended: boolean
   readonly now: number
   readonly expiresAt: number
@@ -15,7 +16,12 @@ export type HeldFacts = {
 
 const given = on<HeldFacts>()
 
-const isOver = any(given.flag("taken"), given.flag("ended"), not(given.less("now", "expiresAt")))
+const isOver = any(
+  given.flag("taken"),
+  given.flag("dropped"),
+  given.flag("ended"),
+  not(given.less("now", "expiresAt")),
+)
 
 const isAnothers = all(given.flag("signedIn"), given.flag("otherAccount"))
 

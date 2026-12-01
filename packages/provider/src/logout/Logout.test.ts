@@ -35,6 +35,7 @@ class Seen extends Context.Service<
     readonly frames: Ref.Ref<ReadonlyArray<string>>
     readonly isBroken: Ref.Ref<boolean>
     readonly dropped: Ref.Ref<ReadonlyArray<BrowserToken>>
+    readonly begun: Ref.Ref<Option.Option<Session>>
     readonly whenTold: Ref.Ref<Effect.Effect<void, never, Grants>>
   }
 >()("@effect-oidc/provider/logout/test/Seen") {
@@ -45,6 +46,7 @@ class Seen extends Context.Service<
       const frames = yield* Ref.make<ReadonlyArray<string>>([])
       const isBroken = yield* Ref.make(false)
       const dropped = yield* Ref.make<ReadonlyArray<BrowserToken>>([])
+      const begun = yield* Ref.make(Option.none<Session>())
       const whenTold = yield* Ref.make<Effect.Effect<void, never, Grants>>(Effect.void)
       const grants = yield* Grants
       yield* Features.add([
@@ -63,11 +65,15 @@ class Seen extends Context.Service<
         SignInHolders.entry("noting", {
           hold: () => Effect.void,
           take: () => Effect.succeed({ _tag: "Nothing" }),
-          drop: (browser) => Ref.update(dropped, (all) => [...all, browser]),
+          drop: (browser) =>
+            Effect.andThen(
+              Ref.update(dropped, (all) => [...all, browser]),
+              Ref.getAndSet(begun, Option.none()),
+            ),
         }),
       ])
 
-      return Seen.of({ dropped, ended, frames, isBroken, whenTold })
+      return Seen.of({ begun, dropped, ended, frames, isBroken, whenTold })
     }),
   )
 }
@@ -383,8 +389,10 @@ layer(Live)("an app that asks to sign the person out", (test) => {
 
   test.effect("has what was held for the browser dropped, signed in or not", () =>
     Effect.gen(function* () {
-      const { dropped } = yield* Seen
+      const { begun, dropped } = yield* Seen
+      const overlapping = yield* signedIn
       const { token } = yield* signedIn
+      yield* Ref.set(begun, Option.some(overlapping.session))
       const [one, two] = [BrowserToken.make("1".repeat(43)), BrowserToken.make("2".repeat(43))]
       yield* Ref.set(dropped, [])
       yield* asked({ id_token_hint: "web" }, { session: token, browser: one })
@@ -392,6 +400,7 @@ layer(Live)("an app that asks to sign the person out", (test) => {
       yield* asked({})
 
       assert.deepStrictEqual(yield* Ref.get(dropped), [one, two])
+      assert.isTrue(yield* isOver(overlapping.token))
     }),
   )
 

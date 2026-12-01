@@ -2,7 +2,8 @@ import { BunServices } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
 import { Array, Duration, Effect, Schedule, Schema } from "effect"
 import type { Page } from "playwright"
-import { arriveAt, CHALLENGE, fill, press, signInWithPassword, VERIFIER, visit } from "./Pages.ts"
+import { CHALLENGE, signInWithPassword, VERIFIER, visit } from "./Pages.ts"
+import { asAdmin, CHANGE, newPage, profile, setPassword, withPassword } from "./People.ts"
 import * as RealApp from "./RealApp.ts"
 import { act, callback, origin, Running } from "./Running.ts"
 
@@ -16,69 +17,9 @@ const authorize = `${origin}/authorize?${new URLSearchParams({
   code_challenge_method: "S256",
 }).toString()}`
 
-const Made = Schema.Struct({ id: Schema.String })
-
 const NewClient = Schema.Struct({
   client: Schema.Struct({ id: Schema.String }),
   secret: Schema.Struct({ value: Schema.String }),
-})
-
-const asAdmin = Effect.fnUntraced(function* (action: string, input: unknown) {
-  const { adminToken } = yield* Running
-  const token = yield* adminToken
-  const reply = yield* act(() =>
-    fetch(`${origin}/api/v1/${action}`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify(input),
-    }),
-  )
-
-  return yield* act(() => reply.json())
-})
-
-const profile = (username: string, disabled = false) => ({
-  username,
-  emailVerified: false,
-  firstName: "A",
-  lastName: "B",
-  admin: false,
-  disabled,
-  groups: [],
-  claims: {},
-})
-
-const newPage = Effect.gen(function* () {
-  const { newPerson } = yield* Running
-  const context = yield* newPerson
-
-  return yield* act(() => context.newPage())
-})
-
-const setPassword = Effect.fnUntraced(function* (page: Page, password: string, button: string) {
-  yield* fill(page, "New password, at least 12 characters", password)
-  yield* press(page, button)
-  yield* act(() => page.getByRole("button", { name: "Change the password" }).waitFor())
-})
-
-const CHANGE = "Change the password"
-
-const joined = Effect.fnUntraced(function* (username: string, password: string) {
-  const { id } = yield* Effect.flatMap(
-    asAdmin("users/create", { profile: profile(username) }),
-    Schema.decodeUnknownEffect(Made),
-  )
-  const link = yield* Effect.flatMap(
-    asAdmin("users/link", { id }),
-    Schema.decodeUnknownEffect(Schema.String),
-  )
-  const page = yield* newPage
-  yield* act(() => page.goto(link))
-  yield* press(page, "Continue")
-  yield* arriveAt(page, "/account")
-  yield* setPassword(page, password, "Set a password")
-
-  return { id, page }
 })
 
 const isSignedIn = Effect.fnUntraced(function* (page: Page) {
@@ -145,7 +86,7 @@ layer(Running.layer, { timeout: "120 seconds", excludeTestServices: true })(
       "a sign-in with the old password does not survive a change that overlaps with it",
       () =>
         Effect.gen(function* () {
-          const { page: home } = yield* joined("racer", passwordOf(0))
+          const { page: home } = yield* withPassword("racer", passwordOf(0))
 
           const round = Effect.fnUntraced(function* (number: number) {
             const away = yield* newPage
@@ -192,7 +133,7 @@ layer(Running.layer, { timeout: "120 seconds", excludeTestServices: true })(
           Schema.decodeUnknownEffect(NewClient),
         )
         yield* RealApp.start({ id: client.id, secret: secret.value })
-        const { id, page: home } = yield* joined("reader", passwordOf(0))
+        const { id, page: home } = yield* withPassword("reader", passwordOf(0))
         const desk = yield* newPage
         const shown = yield* useApp(desk, "reader", passwordOf(0))
         const before = yield* atApp(desk)

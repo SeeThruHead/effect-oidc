@@ -2,7 +2,17 @@ import { Issuer } from "@effect-oidc/provider/identifier/Uris"
 import type { Networks } from "@effect-oidc/provider/outgoing/Networks"
 import { HeaderText } from "@effect-oidc/smtp/Mail"
 import { Origin, RpId } from "@effect-oidc/webauthn/Ids"
-import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
+import {
+  Config,
+  Context,
+  Duration,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Redacted,
+  Schema,
+} from "effect"
 import { Username } from "../users/User.ts"
 import { readBranding, type Branding } from "./BrandingSettings.ts"
 import { readDirectorySettings, type DirectorySettings } from "./DirectorySettings.ts"
@@ -36,6 +46,7 @@ export class Settings extends Context.Service<
     readonly mcp: boolean
     readonly openSignUp: boolean
     readonly signInNotices: boolean
+    readonly signInTime: Duration.Duration
     readonly signOut: SignOutSettings
     readonly locations: Option.Option<LocationSettings>
   }
@@ -66,6 +77,9 @@ export class Settings extends Context.Service<
         mail: yield* readMailSettings(appName),
         directory: yield* readDirectorySettings,
         locations: yield* readLocationSettings,
+        signInTime: yield* Config.Duration("OIDC_SIGN_IN_TIME").pipe(
+          Config.withDefault(Duration.hours(1)),
+        ),
         signOut: yield* readSignOutSettings,
         emailSignIn: yield* Config.Boolean("OIDC_EMAIL_SIGN_IN").pipe(Config.withDefault(false)),
         passwords: yield* Config.Boolean("OIDC_PASSWORDS").pipe(Config.withDefault(false)),

@@ -104,8 +104,12 @@ const Keys = Layer.unwrap(
 )
 
 const Configured = Layer.unwrap(
-  Effect.map(Settings, ({ issuer }) =>
-    ProviderConfig.layer({ issuer, scopes: { ...standardScopes, groups: ["groups"] } }),
+  Effect.map(Settings, ({ issuer, signInTime }) =>
+    ProviderConfig.layer({
+      issuer,
+      scopes: { ...standardScopes, groups: ["groups"] },
+      lifetimes: { interaction: signInTime },
+    }),
   ),
 )
 

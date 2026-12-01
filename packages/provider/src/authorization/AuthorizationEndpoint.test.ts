@@ -90,9 +90,10 @@ const code: ResponseType = {
 const asOf = (began: number) => ({ account: ada.id, at: DateTime.makeUnsafe(0), asOf: began })
 
 const heldBy: Readonly<Record<string, Taken>> = {
-  own: { _tag: "Taken", isItsOwn: true, signIn: asOf(0) },
-  another: { _tag: "Taken", isItsOwn: false, signIn: asOf(0) },
-  ended: { _tag: "Taken", isItsOwn: true, signIn: asOf(-1) },
+  own: { _tag: "Taken", isItsOwn: true, signIn: asOf(0), confirm: () => Effect.succeed(true) },
+  another: { _tag: "Taken", isItsOwn: false, signIn: asOf(0), confirm: () => Effect.succeed(true) },
+  ended: { _tag: "Taken", isItsOwn: true, signIn: asOf(-1), confirm: () => Effect.succeed(true) },
+  left: { _tag: "Taken", isItsOwn: true, signIn: asOf(0), confirm: () => Effect.succeed(false) },
 }
 
 const Extra = Layer.effectDiscard(
@@ -101,7 +102,7 @@ const Extra = Layer.effectDiscard(
     ResponseTypes.entry("token", { ...code, defaultMode: "fragment", carriesTokens: true }),
     SignInHolders.entry("by nonce", {
       hold: () => Effect.void,
-      drop: () => Effect.void,
+      drop: () => Effect.succeedNone,
       take: ({ request: { nonce } }) =>
         Effect.succeed(
           nonce === "contested"
@@ -250,6 +251,9 @@ layer(Live)("the authorization endpoint", (it) => {
       const own = yield* asking({ nonce: "own" })
       const another = yield* asking({ nonce: "another" })
       const ended = yield* asking({ nonce: "ended" })
+      const before = yield* sessions.ofAccount(ada.id)
+      const left = yield* asking({ nonce: "left" })
+      const after = yield* sessions.ofAccount(ada.id)
       const started = own.answered.session._tag === "Start" ? [own.answered.session.session] : []
       const found = yield* Effect.forEach(started, sessions.find)
 
@@ -260,6 +264,8 @@ layer(Live)("the authorization endpoint", (it) => {
       assert.deepStrictEqual(another.attempt?.performed, nothingPerformed)
       assert.strictEqual(ended.answered.session._tag, "Keep")
       assert.deepStrictEqual(ended.attempt?.session, Option.none())
+      assert.deepStrictEqual(left.attempt?.session, Option.none())
+      assert.strictEqual(after.length, before.length)
     }),
   )
 

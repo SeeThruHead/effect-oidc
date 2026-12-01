@@ -8,7 +8,7 @@ import { answer } from "../endpoint/Endpoint.ts"
 import type { OAuthError } from "../endpoint/OAuthError.ts"
 import * as Features from "../feature/Features.ts"
 import { AccountId, BrowserToken, ClientId, InteractionId } from "../identifier/Ids.ts"
-import { Sessions } from "../session/Sessions.ts"
+import { Sessions, type Session } from "../session/Sessions.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Table from "../storage/Table.ts"
 import * as Failing from "../testing/Failing.ts"
@@ -80,6 +80,12 @@ const Live = Interactions.layer.pipe(
   Layer.provide(BunCrypto.layer),
 )
 
+class Begun extends Context.Service<Begun, Ref.Ref<Option.Option<Session>>>()(
+  "@effect-oidc/provider/interaction/test/Begun",
+) {
+  static readonly layer = Layer.effect(Begun, Ref.make(Option.none<Session>()))
+}
+
 class Holding extends Context.Service<Holding, Ref.Ref<ReadonlyArray<string>>>()(
   "@effect-oidc/provider/interaction/test/Holding",
 ) {
@@ -87,13 +93,14 @@ class Holding extends Context.Service<Holding, Ref.Ref<ReadonlyArray<string>>>()
     Holding,
     Effect.gen(function* () {
       const done = yield* Ref.make<ReadonlyArray<string>>([])
+      const started = yield* Begun
       const note = (text: string) => Ref.update(done, (all) => [...all, text])
       yield* Features.add([
         SignInHolders.entry("noting", {
           hold: ({ request: { target }, signIn }) =>
             note(`held ${signIn.account} ${String(signIn.asOf)} for ${target.client}`),
           take: () => Effect.succeed({ _tag: "Nothing" }),
-          drop: () => note("dropped"),
+          drop: () => Effect.andThen(note("dropped"), Ref.get(started)),
         }),
       ])
 
@@ -123,7 +130,7 @@ const HoldingLive = Interactions.layer.pipe(
       RequestExtensions.layer,
       Described,
       Holding.layer,
-    ).pipe(Layer.provideMerge(Asked.layer)),
+    ).pipe(Layer.provideMerge(Asked.layer), Layer.provideMerge(Begun.layer)),
   ),
   Layer.provideMerge(Foundation.layer({ clients: [web, led, odd] })),
   Layer.provide(BunCrypto.layer),
@@ -524,15 +531,21 @@ layer(HoldingLive)("an interaction that ran out, where a late sign-in is held", 
     }),
   )
 
-  it.effect("in time is answered as ever, and drops what was held", () =>
+  it.effect("in time is answered as ever, and drops what was held and what that had started", () =>
     Effect.gen(function* () {
       const interactions = yield* Interactions
+      const sessions = yield* Sessions
+      const begun = yield* Begun
+      const at = yield* DateTime.now
+      const old = yield* sessions.start({ account: ada.id, at })
+      yield* Ref.set(begun, Option.some(old.session))
       yield* doneSince
       const visit = yield* opened(login)
       const { session } = yield* interactions.signIn(visit, { account: ada.id })
 
       assert.strictEqual(session._tag, "Start")
       assert.deepStrictEqual(yield* doneSince, ["dropped"])
+      assert.deepStrictEqual(yield* sessions.find(old.token), Option.none())
     }),
   )
 })

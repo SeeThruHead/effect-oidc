@@ -11,7 +11,7 @@ import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import { Sessions, type Session } from "../session/Sessions.ts"
 import * as Table from "../storage/Table.ts"
-import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Array, Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Logout, type Frames } from "./Logout.ts"
 import { postLogoutRedirectUris } from "./internal/LogoutClient.ts"
 
@@ -169,12 +169,10 @@ export class EndSessionEndpoint extends Context.Service<
         answered: Endpoint.Answer,
       ) {
         const all = yield* holders.all
-        const known = Option.toArray(Option.fromUndefinedOr(browser))
-        yield* Effect.forEach(
-          known,
-          (token) => Effect.forEach(all, (holder) => holder.drop(token), { discard: true }),
-          { discard: true },
-        )
+        if (browser === undefined) return answered
+
+        const started = yield* Effect.forEach(all, (holder) => holder.drop(browser))
+        yield* Effect.forEach(Array.getSomes(started), logout.end, { discard: true })
 
         return answered
       })

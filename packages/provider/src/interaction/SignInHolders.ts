@@ -15,6 +15,7 @@ export type Taken = {
   readonly _tag: "Taken"
   readonly signIn: SignIn
   readonly isItsOwn: boolean
+  readonly confirm: (session: Session) => Effect.Effect<boolean, HolderUnavailable>
 }
 
 export type Found = Taken | { readonly _tag: "Contested" } | { readonly _tag: "Nothing" }
@@ -33,7 +34,7 @@ export type SignInHolder = {
     readonly signIn: SignIn
   }) => Effect.Effect<void, HolderUnavailable>
   readonly take: (wanted: Wanted) => Effect.Effect<Found, HolderUnavailable>
-  readonly drop: (browser: BrowserToken) => Effect.Effect<void, HolderUnavailable>
+  readonly drop: (browser: BrowserToken) => Effect.Effect<Option.Option<Session>, HolderUnavailable>
 }
 
 export const SignInHolders = Feature.slot<SignInHolder>("SignInHolders")

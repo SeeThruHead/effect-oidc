@@ -13,6 +13,7 @@ import {
 } from "effect"
 import { Digest, Kdf, Password } from "effect/crypto"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { WARNING } from "@effect-oidc/provider/http/ProxyWatch"
 import * as Server from "../src/Server.ts"
 import { Settings } from "../src/Settings.ts"
 
@@ -154,6 +155,13 @@ const loggedFor = Effect.fnUntraced(function* (path: string) {
   return lines.join("\n")
 })
 
+const healthWith = Effect.fnUntraced(function* (headers: Readonly<Record<string, string>>) {
+  const { fetch } = yield* App
+  const reply = yield* fetch("/healthz", { headers })
+
+  return yield* Effect.promise(() => reply.text())
+})
+
 const decodeTokens = Schema.decodeUnknownEffect(Schema.Struct({ access_token: Schema.String }))
 
 const start = Effect.gen(function* () {
@@ -174,6 +182,16 @@ const signIn = Effect.fnUntraced(function* (password: string) {
 })
 
 layer(App.layer)("the plain server", (test) => {
+  test.effect("says on its health page that a proxy is in front that nobody trusts", () =>
+    Effect.gen(function* () {
+      const before = yield* healthWith({})
+      const after = yield* healthWith({ "x-forwarded-for": "192.0.2.1" })
+
+      assert.strictEqual(before, "ok")
+      assert.strictEqual(after, `ok\n${WARNING}`)
+    }),
+  )
+
   test.effect.each([
     [`/interaction/${SECRET}`, "/interaction/REDACTED"],
     [`/logout/${SECRET}`, "/logout/REDACTED"],

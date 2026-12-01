@@ -14,6 +14,7 @@ import { HeldSignIn } from "@effect-oidc/provider/held-sign-in/HeldSignIn"
 import { DeviceGrant } from "@effect-oidc/provider/device/DeviceGrant"
 import { RefreshTokenGrant } from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
 import { Tries } from "@effect-oidc/provider/tries/Tries"
+import { ProxyWatch } from "@effect-oidc/provider/http/ProxyWatch"
 import * as NotFound from "@effect-oidc/provider/http/NotFound"
 import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
 import { IntrospectionEndpoint } from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
@@ -256,18 +257,28 @@ const NoPasswords = Layer.succeed(
   Authenticator.of({ check: () => Effect.succeedNone }),
 )
 
+const Watch = Layer.unwrap(
+  Effect.map(Settings, ({ issuer, trustedProxies }) =>
+    ProxyWatch.layer({ issuer, trustedProxies }),
+  ),
+)
+
 const Health = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
     const records = yield* Records
+    const { warning } = yield* ProxyWatch
+    const well = Effect.map(warning, (found) =>
+      HttpServerResponse.text(["ok", ...Option.toArray(found)].join("\n")),
+    )
     const probe = records.find({ table: "health", key: "probe" }).pipe(
-      Effect.as(HttpServerResponse.text("ok")),
+      Effect.andThen(well),
       Effect.orElseSucceed(() => HttpServerResponse.text("database", { status: 503 })),
     )
 
     yield* router.add("GET", "/healthz", probe)
   }),
-)
+).pipe(Layer.provide(Watch))
 
 const Home = Layer.effectDiscard(
   Effect.gen(function* () {

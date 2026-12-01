@@ -13,6 +13,7 @@ import { ClientCredentialsGrant } from "@effect-oidc/provider/client-credentials
 import { HeldSignIn } from "@effect-oidc/provider/held-sign-in/HeldSignIn"
 import { DeviceGrant } from "@effect-oidc/provider/device/DeviceGrant"
 import { RefreshTokenGrant } from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
+import * as NotFound from "@effect-oidc/provider/http/NotFound"
 import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
 import { IntrospectionEndpoint } from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
 import { JwtAccessToken } from "@effect-oidc/provider/jwt-access-token/JwtAccessToken"
@@ -300,6 +301,7 @@ export const layer = Layer.mergeAll(
   McpTools.layer,
   Health,
   Home,
+  NotFound.layer,
 ).pipe(
   Layer.provide(Actions.layer),
   Layer.provide(Whereabouts.layer),

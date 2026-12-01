@@ -8,6 +8,7 @@ import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { Subjects } from "@effect-oidc/provider/account/Subjects"
 import { AuthorizationCodeGrant } from "@effect-oidc/provider/authorization-code/AuthorizationCodeGrant"
 import { RefreshTokenGrant } from "@effect-oidc/provider/refresh-token/RefreshTokenGrant"
+import * as NotFound from "@effect-oidc/provider/http/NotFound"
 import * as HttpEndpoints from "@effect-oidc/provider/http/HttpEndpoints"
 import { IntrospectionEndpoint } from "@effect-oidc/provider/introspection/IntrospectionEndpoint"
 import { RotatingKeys } from "@effect-oidc/provider/rotating-keys/RotatingKeys"
@@ -145,6 +146,7 @@ export const layer = Layer.mergeAll(
   InteractionRoutes.layer,
   LogoutRoutes.layer,
   Health,
+  NotFound.layer,
 ).pipe(
   Layer.provide(InteractionRoutes.layerOptions({ stateCookie: false })),
   Layer.provide([Core, Pages.layer, Passwords]),

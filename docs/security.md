@@ -56,6 +56,10 @@ must know should ask. An ID token says who signed in and when, and cannot be tak
   are not sent otherwise.
 - **Keep its own port private.** With `OIDC_TRUST_PROXY` or `certificateHeader`, whoever reaches the port can claim any
   address or certificate. The proxy must replace those headers on every request.
+- **Keep addresses out of the proxy's log.** An address can hold a one-time link, the id of a sign-in page, a code, a
+  state, a hint or a `request_uri`. The images write the path alone to their log, without what is secret in it, and
+  nothing that comes after it; a proxy in front writes the whole address unless told not to. Have it leave out the query,
+  and what follows `/link/`, `/sign-up/`, `/interaction/` and `/logout/`. The same goes for traces it makes.
 - **Limit tries.** The images limit password and sign-up attempts in memory, for each server. If you write your own
   `Authenticator`, limit it yourself.
 - **Keep the wrapping key** apart from the database, and back it up.
@@ -78,6 +82,15 @@ Each is off unless you choose it, for one client or one layer.
 | `OIDC_SIGN_OUT_DISABLED=false`               | someone who is disabled keeps their sessions for when they are enabled |
 | `OIDC_SIGN_OUT_NEW_CREDENTIALS=false`        | whoever had the old password or passkey stays signed in                |
 | `OIDC_SIGN_OUT_LOST_ACCESS=false`            | an app goes on with its refresh token after someone left its group     |
+
+## What is written down
+
+The images' logs say the method, the path and the status of each request. A path's secrets (one-time links, and the ids of
+sign-in, sign-out and approval pages) are `REDACTED`, and so is the whole path of an address that does not exist. Traces,
+where `OTEL_EXPORTER_OTLP_ENDPOINT` turns them on, go through `http/QuietTracer`: a list of the attributes that may be
+written, with no query and no full address among them, and no more of an error than its name. With the library, add
+`QuietTracer.layer` over your tracer and `NotFound.layer` to your routes. `apps/product/test/quiet.test.ts` sends secrets in
+addresses and looks for them in what was written.
 
 ## Known limits
 

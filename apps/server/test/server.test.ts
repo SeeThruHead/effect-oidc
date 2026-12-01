@@ -1,6 +1,16 @@
 import { BunCrypto, BunServices } from "@effect/platform-bun"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { ConfigProvider, Context, Effect, FileSystem, Layer, Ref, Schema } from "effect"
+import {
+  ConfigProvider,
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Logger,
+  Queue,
+  Ref,
+  Schema,
+} from "effect"
 import { Digest, Kdf, Password } from "effect/crypto"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import * as Server from "../src/Server.ts"
@@ -100,7 +110,7 @@ class App extends Context.Service<App, { readonly fetch: Fetch }>()(
 
       return App.of({ fetch })
     }),
-  ).pipe(Layer.provide(settingsWith((text) => text)))
+  ).pipe(Layer.provideMerge(settingsWith((text) => text)))
 }
 
 const cookieOf = (response: Response): string =>
@@ -124,6 +134,26 @@ const authorize = `/authorize?${new URLSearchParams({
   code_challenge_method: "S256",
 }).toString()}`
 
+const SECRET = "canary-canary-canary-canary-canary-canary-1"
+
+const loggedFor = Effect.fnUntraced(function* (path: string) {
+  const settings = yield* Settings
+  const logs = yield* Queue.unbounded<string>()
+  const heard = Logger.make((options) => Queue.offerUnsafe(logs, Logger.formatJson.log(options)))
+  const { handler } = HttpRouter.toWebHandler(
+    Server.layer.pipe(
+      Layer.provide(Layer.succeed(Settings, settings)),
+      Layer.provide(BunServices.layer),
+      Layer.provide(HttpServer.layerServices),
+      Layer.provideMerge(Logger.layer([heard])),
+    ),
+  )
+  yield* Effect.promise(() => handler(new Request(new URL(path, issuer))))
+  const lines = yield* Queue.clear(logs)
+
+  return lines.join("\n")
+})
+
 const decodeTokens = Schema.decodeUnknownEffect(Schema.Struct({ access_token: Schema.String }))
 
 const start = Effect.gen(function* () {
@@ -144,6 +174,21 @@ const signIn = Effect.fnUntraced(function* (password: string) {
 })
 
 layer(App.layer)("the plain server", (test) => {
+  test.effect.each([
+    [`/interaction/${SECRET}`, "/interaction/REDACTED"],
+    [`/logout/${SECRET}`, "/logout/REDACTED"],
+    [`/nothing/${SECRET}`, "/REDACTED"],
+    [`/authorize?state=${SECRET}`, "/authorize"],
+  ] as const)(
+    "writes down nothing secret of %s",
+    Effect.fnUntraced(function* ([path, written]) {
+      const logged = yield* loggedFor(path)
+
+      assert.include(logged, `"${written}"`)
+      assert.notInclude(logged, SECRET)
+    }),
+  )
+
   test.effect("signs a configured user in to a configured app, without asking for consent", () =>
     Effect.gen(function* () {
       const { fetch } = yield* App

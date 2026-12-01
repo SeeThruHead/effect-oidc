@@ -69,6 +69,10 @@ const loggedOut = (frames: Frames, next: string | undefined): Endpoint.Answer =>
       : { _tag: "LoggedOut", frames, ...(next === undefined ? {} : { next }) },
 })
 
+const asConfirmationError = Effect.mapError((error: unknown) =>
+  isGone(error) ? error : new LogoutUnavailable({ cause: error }),
+)
+
 const isAbout = (session: Session, hint: Option.Option<VerifiedHint>): boolean =>
   Option.exists(
     Option.flatMap(hint, (verified) => verified.session),
@@ -78,6 +82,9 @@ const isAbout = (session: Session, hint: Option.Option<VerifiedHint>): boolean =
 export class EndSessionEndpoint extends Context.Service<
   EndSessionEndpoint,
   {
+    readonly nextOf: (
+      visit: Visit,
+    ) => Effect.Effect<Option.Option<string>, ConfirmationGone | LogoutUnavailable>
     readonly confirm: (
       visit: Visit,
     ) => Effect.Effect<Endpoint.Answer, ConfirmationGone | LogoutUnavailable>
@@ -208,21 +215,22 @@ export class EndSessionEndpoint extends Context.Service<
         return found.value
       })
 
-      const confirm = Effect.fn("EndSessionEndpoint.confirm")(
-        function* (visit: Visit) {
-          const { next } = yield* open(visit)
-          yield* confirmations.remove(visit.interaction)
-          const session = yield* sessionOf(visit.call)
-          if (Option.isNone(session)) return yield* leaving(visit.call, loggedOut([], next))
+      const confirm = Effect.fn("EndSessionEndpoint.confirm")(function* (visit: Visit) {
+        const { next } = yield* open(visit)
+        yield* confirmations.remove(visit.interaction)
+        const session = yield* sessionOf(visit.call)
+        if (Option.isNone(session)) return yield* leaving(visit.call, loggedOut([], next))
 
-          const frames = yield* logout.end(session.value)
+        const frames = yield* logout.end(session.value)
 
-          return yield* leaving(visit.call, loggedOut(frames, next))
-        },
-        Effect.mapError((error) =>
-          isGone(error) ? error : new LogoutUnavailable({ cause: error }),
-        ),
-      )
+        return yield* leaving(visit.call, loggedOut(frames, next))
+      }, asConfirmationError)
+
+      const nextOf = Effect.fn("EndSessionEndpoint.nextOf")(function* (visit: Visit) {
+        const { next } = yield* open(visit)
+
+        return Option.fromUndefinedOr(next)
+      }, asConfirmationError)
 
       yield* Features.add(
         Endpoint.features(
@@ -237,7 +245,7 @@ export class EndSessionEndpoint extends Context.Service<
         ),
       )
 
-      return EndSessionEndpoint.of({ confirm })
+      return EndSessionEndpoint.of({ confirm, nextOf })
     }),
   )
 }

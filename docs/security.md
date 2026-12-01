@@ -2,19 +2,21 @@
 
 ## What the provider does
 
-| Against                                        | What it does                                                                                               |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| a stolen code                                  | PKCE with S256 is required; a code works once, for 60 seconds, and using it twice ends the grant           |
-| a stolen refresh token                         | it is replaced on every use, and using an old one ends the grant                                           |
-| a stolen access token                          | short lives, revocation, and tokens bound to a key or certificate where you turn that on                   |
-| a copy of the database                         | codes, tokens and sessions are hashes, and signing keys are wrapped                                        |
-| an open redirector                             | a redirect URI must match exactly, and nothing is redirected until it and the client are known good        |
-| mixing up providers                            | `iss` is in every authorization response                                                                   |
-| finishing another person's sign-in             | an interaction works once, in the browser that started it                                                  |
-| session fixation                               | signing in always makes a new session                                                                      |
-| clickjacking, injected scripts                 | pages may not be framed and run only their own scripts; `pages` escapes what it shows                      |
-| an app's address that leads into your network  | server-to-server calls reach public addresses only, connect to the address checked, and are not redirected |
-| an ID token used as an access token, or a hint | each kind of JWT has its own `typ`, and it is checked                                                      |
+| Against                                        | What it does                                                                                                                                                                                        |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a stolen code                                  | PKCE with S256 is required; a code works once, for 60 seconds, and using it twice ends the grant                                                                                                    |
+| a stolen refresh token                         | it is replaced on every use, and using an old one ends the grant                                                                                                                                    |
+| a stolen access token                          | short lives, revocation, and tokens bound to a key or certificate where you turn that on                                                                                                            |
+| a copy of the database                         | codes, tokens and sessions are hashes, and signing keys are wrapped                                                                                                                                 |
+| an open redirector                             | a redirect URI must match exactly, and nothing is redirected until it and the client are known good                                                                                                 |
+| mixing up providers                            | `iss` is in every authorization response                                                                                                                                                            |
+| finishing another person's sign-in             | an interaction works once, in the browser that started it                                                                                                                                           |
+| session fixation                               | signing in always makes a new session                                                                                                                                                               |
+| clickjacking, injected scripts                 | pages may not be framed and run only their own scripts; `pages` escapes what it shows                                                                                                               |
+| a page's form sent elsewhere                   | a form may go to this provider, and where it ends at an app, over https or the app's own scheme; browsers check every redirect after a form, so the app's own addresses cannot be listed one by one |
+| forged `Host` and forwarded headers            | every address is made from the issuer                                                                                                                                                               |
+| an app's address that leads into your network  | server-to-server calls reach public addresses only, connect to the address checked, and are not redirected                                                                                          |
+| an ID token used as an access token, or a hint | each kind of JWT has its own `typ`, and it is checked                                                                                                                                               |
 
 The rules for codes, tokens and sessions are data that the server runs and Z3 proves for every input. Racing requests are
 modelled in Lean and replayed against each store, as are endings that overlap with sign-ins.

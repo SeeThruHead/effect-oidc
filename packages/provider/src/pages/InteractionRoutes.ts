@@ -1,6 +1,7 @@
 import { InteractionId, Scope } from "../identifier/Ids.ts"
 import { Interactions, type Shown, type Visit } from "../interaction/Interactions.ts"
 import { browserOf, formOf, respond } from "../http/HttpEndpoints.ts"
+import { formsTo, type PagePolicy } from "../http/Replies.ts"
 import { addressOf } from "../http/ClientAddress.ts"
 import { HttpOptions, type CertificateHeader, type TrustedProxies } from "../http/HttpOptions.ts"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
@@ -87,13 +88,18 @@ export const layer = Layer.effectDiscard(
       })
     }
 
+    const policyFor = ({ request }: Shown): PagePolicy => ({
+      ...pages.policy,
+      forms: formsTo(request.target.redirectUri),
+    })
+
     const route = Problems.shown(pages)
 
     const ask = Effect.gen(function* () {
       const visit = yield* visitOf
       const current = yield* interactions.show(visit)
 
-      return Problems.html(questionPage(visit, current), 200, pages.policy)
+      return Problems.html(questionPage(visit, current), 200, policyFor(current))
     })
 
     const signIn = Effect.gen(function* () {
@@ -112,7 +118,7 @@ export const layer = Layer.effectDiscard(
         return Problems.html(
           signInPage(visit, current, "That username or password is not right."),
           401,
-          pages.policy,
+          policyFor(current),
         )
 
       const answer = yield* interactions.signIn(visit, verified.value)

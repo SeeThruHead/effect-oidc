@@ -525,14 +525,18 @@ layer(Live)("a person who is asked first", (test) => {
 
   test.effect("is signed out on agreeing, and goes back to the app", () =>
     Effect.gen(function* () {
-      const { confirm } = yield* EndSessionEndpoint
+      const { confirm, nextOf } = yield* EndSessionEndpoint
       const mine = BrowserToken.make("m".repeat(43))
       const { browser, interaction, token } = yield* askedFirst(
         { client_id: "web", post_logout_redirect_uri: back },
         { browser: mine },
       )
+      const next = yield* nextOf({ interaction, call: { browser } })
+      const none = yield* Effect.flip(nextOf({ interaction, call: {} }))
       const answered = yield* confirm({ interaction, call: { browser, session: token } })
 
+      assert.deepStrictEqual(next, Option.some(back))
+      assert.strictEqual(none._tag, "ConfirmationGone")
       assert.strictEqual(browser, mine)
       assert.deepStrictEqual(answered, {
         session: ended,

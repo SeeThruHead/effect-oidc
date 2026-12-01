@@ -26,6 +26,8 @@ const id = InteractionId.make("i".repeat(43))
 
 const gone = "g".repeat(43)
 
+const onward = "o".repeat(43)
+
 const session = SessionToken.make("s".repeat(43))
 
 const cookie = { cookie: `__Host-oidc-session=${session}` }
@@ -74,6 +76,13 @@ const Behind = Layer.unwrap(
         deny: ({ interaction }) => note("deny", interaction),
       }),
       Layer.mock(EndSessionEndpoint, {
+        nextOf: ({ interaction }) => {
+          if (interaction === gone) return new ConfirmationGone()
+
+          return Effect.succeed(
+            interaction === onward ? Option.some("com.example.app:/out") : Option.none(),
+          )
+        },
         confirm: ({ call, interaction }) =>
           interaction === gone ? new ConfirmationGone() : note("confirm", call),
       }),
@@ -233,6 +242,12 @@ layer(Live)("the page of a sign-out", (it) => {
   it.effect("asks first, and then does it", () =>
     Effect.gen(function* () {
       const asked = yield* Web.send(`/logout/${id}`)
+      const leading = yield* Web.send(`/logout/${onward}`)
+      assert.include(asked.headers.get("content-security-policy") ?? "", "form-action 'self';")
+      assert.include(
+        leading.headers.get("content-security-policy") ?? "",
+        "form-action 'self' https: com.example.app:;",
+      )
       const { headers } = yield* Web.post(`/logout/${id}`, [], cookie)
 
       assert.include(asked.body, `action="/logout/${id}"`)
@@ -243,9 +258,10 @@ layer(Live)("the page of a sign-out", (it) => {
 
   it.effect("says so when it is gone", () =>
     Effect.gen(function* () {
-      const { status } = yield* Web.post(`/logout/${gone}`)
+      const posted = yield* Web.post(`/logout/${gone}`)
+      const asked = yield* Web.send(`/logout/${gone}`)
 
-      assert.strictEqual(status, 410)
+      assert.deepStrictEqual([posted.status, asked.status], [410, 410])
     }),
   )
 })

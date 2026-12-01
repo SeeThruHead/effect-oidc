@@ -37,17 +37,25 @@ export type PagePolicy = {
   readonly script: string
   readonly connect?: string
   readonly frames?: ReadonlyArray<string>
+  readonly forms?: string
+}
+
+export const formsTo = (address: string): string => {
+  const { protocol } = new URL(address)
+
+  return protocol === "https:" ? "'self' https:" : `'self' https: ${protocol}`
 }
 
 export const closedPage: PagePolicy = { script: "'none'" }
 
 export const pageHeaders = ({
   connect = "'none'",
+  forms = "'self'",
   frames = [],
   script,
 }: PagePolicy): Readonly<Record<string, string>> => ({
   ...neverStored,
-  "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; script-src ${script}; connect-src ${connect}; frame-src ${frameSources(frames)}; frame-ancestors 'none'; base-uri 'none'`,
+  "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; script-src ${script}; connect-src ${connect}; frame-src ${frameSources(frames)}; form-action ${forms}; frame-ancestors 'none'; base-uri 'none'`,
   "referrer-policy": "no-referrer",
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
@@ -106,7 +114,7 @@ export const responseTo = (reply: Reply, pages: Pages): Response => {
     case "AutoSubmit":
       return HttpServerResponse.text(autoSubmit(reply), {
         contentType: "text/html; charset=utf-8",
-        headers: pageHeaders({ script: Scripts.submit.source }),
+        headers: pageHeaders({ script: Scripts.submit.source, forms: formsTo(reply.action) }),
       })
     case "Interact":
       return HttpServerResponse.redirect(pages.interactionUrl(reply.interaction), {

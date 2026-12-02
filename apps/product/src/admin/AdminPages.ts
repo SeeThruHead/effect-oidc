@@ -209,6 +209,12 @@ const appFields = (fields: Fields, { apis, groups }: Among): string =>
     Layout.lines(fields, "redirectUris", "Callback addresses, one per line"),
     Layout.lines(fields, "postLogoutRedirectUris", "Addresses to return to after signing out"),
     Layout.input(fields, "backchannelLogoutUri", "Address to tell about sign-outs", 'type="url"'),
+    Layout.input(
+      fields,
+      "frontchannelLogoutUri",
+      "Page to open in the browser at sign-out",
+      'type="url"',
+    ),
     Layout.input(fields, "launchUri", "Address to open the app at", 'type="url"'),
     Layout.input(fields, "logoUri", "Address of the logo", 'type="url"'),
     Layout.input(fields, "darkLogoUri", "Address of the logo on dark pages", 'type="url"'),

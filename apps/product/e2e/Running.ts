@@ -3,7 +3,7 @@ import { ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import * as Table from "@effect-oidc/provider/storage/Table"
 import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
 import { BunHttpServer, BunServices } from "@effect/platform-bun"
-import { ConfigProvider, Context, Effect, FileSystem, Layer, Option, Schema } from "effect"
+import { ConfigProvider, Context, Effect, FileSystem, Layer, Option, Ref, Schema } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 import { OtlpExporter } from "effect/observability"
 import { chromium, type BrowserContext, type Page } from "playwright"
@@ -58,12 +58,28 @@ const FRONT_END_HEADERS = {
   "x-content-type-options": "nosniff",
 }
 
+export class Told extends Context.Service<Told, Ref.Ref<ReadonlyArray<string>>>()(
+  "@effect-oidc/product/e2e/Told",
+) {}
+
+const appPath = HttpRouter.schemaPathParams(Schema.Struct({ name: Schema.String }))
+
+const tell = (told: Ref.Ref<ReadonlyArray<string>>, how: string) =>
+  Effect.orDie(appPath).pipe(
+    Effect.tap(({ name }) => Ref.update(told, (all) => [...all, `${how} ${name}`])),
+    Effect.as(HttpServerResponse.text("told")),
+  )
+
 const App = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
     const clients = yield* Table.make("clients", Client)
     yield* Effect.orDie(clients.put(app.id, app, {}))
     yield* router.add("GET", "/app/callback", HttpServerResponse.text("back in the app"))
+    yield* router.add("GET", "/apps/:name/callback", HttpServerResponse.text("in the app"))
+    const told = yield* Told
+    yield* router.add("POST", "/apps/:name/back", tell(told, "back"))
+    yield* router.add("GET", "/apps/:name/front", tell(told, "front"))
     const bundle = yield* reactBundle
     yield* router.add(
       "GET",
@@ -107,6 +123,7 @@ export class Running extends Context.Service<
     readonly adminToken: Effect.Effect<string>
     readonly newPerson: Effect.Effect<BrowserContext, BrowserFailed>
     readonly flush: Effect.Effect<void>
+    readonly told: Effect.Effect<ReadonlyArray<string>>
   }
 >()("@effect-oidc/product/e2e/Running") {
   static readonly layerWith = (changes: Readonly<Record<string, string>>) =>
@@ -142,8 +159,11 @@ export class Running extends Context.Service<
           Layer.provide(BunServices.layer),
         )
         const telemetry = yield* Layer.build(Telemetry.layer.pipe(Layer.provide(Configured)))
+        const told = yield* Ref.make<ReadonlyArray<string>>([])
         yield* Layer.build(
-          HttpRouter.serve(App.pipe(Layer.provideMerge(Server.layer))).pipe(
+          HttpRouter.serve(
+            App.pipe(Layer.provideMerge(Server.layer), Layer.provide(Layer.succeed(Told, told))),
+          ).pipe(
             Layer.provide(BunHttpServer.layer({ port: PORT })),
             Layer.provide(Configured),
             Layer.provide(BunServices.layer),
@@ -163,6 +183,7 @@ export class Running extends Context.Service<
           adminToken: kept("admin-token"),
           newPerson: act(() => browser.newContext()),
           flush: Option.match(flusher, { onNone: () => Effect.void, onSome: ({ flush }) => flush }),
+          told: Ref.get(told),
         })
       }),
     ).pipe(Layer.provide(BunServices.layer))

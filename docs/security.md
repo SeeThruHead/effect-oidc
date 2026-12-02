@@ -112,5 +112,8 @@ logs and metrics it was sent.
 - For CIBA's ping and push, the request's id and the app's notification token are stored as they are, until they run out
   or are sent. The id is no use without the app's own credentials.
 - Only Bun's connector for outgoing calls is included.
+- Open sign-up says when a username is taken, as it must for a person to choose another. It is limited to a few tries
+  from one network. A wrong password, and asking for a sign-in link, answer alike whether or not the account exists
+  (`apps/product/test/timing.test.ts` and `mail.test.ts` measure it).
 
 The conformance results, and how each was got, are on [the conformance page](../conformance-results/README.md).

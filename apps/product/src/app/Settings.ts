@@ -1,5 +1,6 @@
 import { Issuer } from "@effect-oidc/provider/identifier/Uris"
 import type { Networks } from "@effect-oidc/provider/outgoing/Networks"
+import { isRandom } from "@effect-oidc/provider/rotating-keys/WrappingKey"
 import { HeaderText } from "@effect-oidc/smtp/Mail"
 import { Origin, RpId } from "@effect-oidc/webauthn/Ids"
 import {
@@ -22,6 +23,8 @@ import { readSignOutSettings, type SignOutSettings } from "./SignOutSettings.ts"
 import { SettingsInvalid } from "./SettingsInvalid.ts"
 
 const DEFAULT_PORT = 8080
+
+const NOT_A_KEY = "it is not a random key; make one with the wrapping-key command"
 
 const readTrustedProxies = Effect.gen(function* () {
   const trusts = yield* Config.Boolean("OIDC_TRUST_PROXY").pipe(Config.withDefault(false))
@@ -75,9 +78,12 @@ export class Settings extends Context.Service<
       const keyFile = yield* Config.String("OIDC_WRAPPING_KEY_FILE").pipe(
         Config.withDefault("/config/wrapping-key"),
       )
-      const wrappingKey = yield* files
+      const keyText = yield* files
         .readFileString(keyFile)
         .pipe(Effect.mapError((cause) => new SettingsInvalid({ setting: keyFile, cause })))
+      const wrappingKey = Redacted.make(keyText.trim())
+      if (!isRandom(wrappingKey))
+        return yield* new SettingsInvalid({ setting: keyFile, cause: NOT_A_KEY })
       const appName = yield* Config.schema(HeaderText, "OIDC_APP_NAME").pipe(
         Config.withDefault(HeaderText.make("Sign in")),
       )
@@ -110,7 +116,7 @@ export class Settings extends Context.Service<
           Config.withDefault(`sqlite:${dataDirectory}/product.db`),
         ),
         dataDirectory,
-        wrappingKey: Redacted.make(wrappingKey.trim()),
+        wrappingKey,
         allowedNetworks: yield* Config.Array(
           Schema.IpNetworkFromString,
           "OIDC_ALLOWED_NETWORKS",

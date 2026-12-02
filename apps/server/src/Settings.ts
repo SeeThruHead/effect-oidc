@@ -1,5 +1,6 @@
 import { AccountId, ClientId } from "@effect-oidc/provider/identifier/Ids"
 import { Issuer } from "@effect-oidc/provider/identifier/Uris"
+import { isRandom } from "@effect-oidc/provider/rotating-keys/WrappingKey"
 import type { Networks } from "@effect-oidc/provider/outgoing/Networks"
 import { Config, Context, Effect, FileSystem, Layer, Option, Redacted, Schema } from "effect"
 import { Yaml } from "effect/encoding"
@@ -42,6 +43,8 @@ const File = Schema.Struct({
 const decodeFile = Schema.decodeUnknownEffect(File)
 
 const DEFAULT_PORT = 8080
+
+const NOT_A_KEY = "it is not a random key; make one with the wrapping-key command"
 
 const DEFAULT_DATABASE = "sqlite:/data/effect-oidc.db"
 
@@ -94,7 +97,11 @@ export class Settings extends Context.Service<
       const text = yield* read(path)
       const parsed = yield* Effect.try({ try: () => Yaml.parse(text), catch: invalidAt(path) })
       const file = yield* Effect.mapError(decodeFile(parsed), invalidAt(path))
-      const wrappingKey = yield* read(wrappingKeyFile)
+      const keyText = yield* read(wrappingKeyFile)
+      const wrappingKey = Redacted.make(keyText)
+      if (!isRandom(wrappingKey))
+        return yield* new SettingsInvalid({ path: wrappingKeyFile, cause: NOT_A_KEY })
+
       const registrationToken = yield* Effect.transposeOption(
         Option.map(Option.fromUndefinedOr(file.features?.registration_token_file), read),
       )
@@ -108,7 +115,7 @@ export class Settings extends Context.Service<
         features: file.features ?? {},
         allowedNetworks: file.allowed_networks ?? [],
         trustedProxies: file.trusted_proxies ?? 0,
-        wrappingKey: Redacted.make(wrappingKey),
+        wrappingKey,
         registrationToken: Option.map(registrationToken, (token) => Redacted.make(token)),
         otlp,
       })

@@ -42,7 +42,7 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const sql = (yield* SqlClient.SqlClient).withoutTransforms()
 
-    yield* Effect.orDie(tables(sql))
+    yield* tables(sql)
 
     const tagRows = Effect.fnUntraced(function* ({ key, table, tags }: NewRecord) {
       yield* Effect.forEach(

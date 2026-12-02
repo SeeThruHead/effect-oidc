@@ -11,8 +11,8 @@ docker run -p 8080:8080 -v ./config:/config:ro -v data:/data -e OIDC_ISSUER=http
 ```
 
 Put it behind a proxy that terminates TLS. On the first start it writes two files to the data directory: `setup-link`,
-which signs the first admin in once, and `admin-token`, an API key to move to a secrets store. `/healthz` answers 503
-when the database does not.
+which signs the first admin in once, and `admin-token`, an API key to move to a secrets store. `/healthz` answers 503 until
+the server has started, which it goes on trying, and when the database does not answer.
 
 ## Settings
 

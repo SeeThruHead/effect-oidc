@@ -39,6 +39,8 @@ describe("an address", () => {
     "myapp:/cb",
     "https://app.example/é",
     "https://:pass@app.example/cb",
+    "https://*.example/callback",
+    "https://app.example/*",
   ])("%s is not a redirect URI", (uri) => {
     assert.isFalse(accepts(RedirectUri, uri))
   })

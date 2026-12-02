@@ -1,9 +1,9 @@
 {
   "plan": "oidcc-hybrid-certification-test-plan",
   "suite": "release-v5.3.5",
-  "commit": "81cd99fcf6366c0f72991708c69dffc828b9e385",
-  "date": "2026-12-01T22:25:40.563Z",
-  "run": "https://github.com/SeeThruHead/effect-oidc/actions/runs/46759432694",
+  "commit": "fada92ae7d44771a62e87cec95473757eb586a96",
+  "date": "2026-12-02T01:55:21.351Z",
+  "run": "https://github.com/SeeThruHead/effect-oidc/actions/runs/46790947922",
   "modules": [
     {
       "module": "oidcc-server",

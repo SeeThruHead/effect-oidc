@@ -363,4 +363,18 @@ layer(
       assert.include(options.loggedOutPage({ frames: [], next: undefined }), "signed out")
     }),
   )
+
+  it.effect("sends a person to a front end of its own, with the interaction after the hash", () =>
+    Effect.gen(function* () {
+      const options = yield* Effect.provide(
+        HttpOptions,
+        InteractionRoutes.layerOptions({
+          stateCookie: false,
+          frontEnd: "https://login.example/",
+        }).pipe(Layer.provide(Pages.layer)),
+      )
+
+      assert.strictEqual(options.interactionUrl(id), `https://login.example/#interaction=${id}`)
+    }),
+  )
 })

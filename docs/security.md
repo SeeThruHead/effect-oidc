@@ -98,6 +98,37 @@ Each is off unless you choose it, for one client or one layer.
 | `OIDC_SIGN_OUT_NEW_CREDENTIALS=false`        | whoever had the old password or passkey stays signed in                |
 | `OIDC_SIGN_OUT_LOST_ACCESS=false`            | an app goes on with its refresh token after someone left its group     |
 
+## A front end of your own
+
+`steps/StepRoutes` (in the product, `OIDC_FRONT_END`) lets a front end you write ask a person each step of a sign-in
+over `/api/v1/interactions/{id}`, described at `/api/v1/openapi.json`. The provider sends the browser to the front end
+with the interaction after the hash, `#interaction=...`, so it never reaches the front end's server or its logs.
+
+The browser is bound the same way wherever the front end is: by the interaction's id together with the provider's own
+`__Host-` browser cookie, set when the app's request came in. Another browser gets `Gone`.
+
+| Where the front end is                                         | What it needs                                                                                                                                    |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| the issuer's host, behind one proxy (`id.example/ui`)          | nothing more; this is the simplest                                                                                                               |
+| a host beside it (`login.example.com` beside `id.example.com`) | `fetch` with `credentials: "include"`; CORS is open, with credentials, to that one origin. Passkeys made for the issuer's host do not work there |
+| another site                                                   | refused: browsers do not send the provider's cookies to another site, so the browser could not be bound without giving the front end a secret    |
+
+An answer is refused before its body is read unless its `Origin` is the issuer's or the front end's, and it is JSON, so a
+form posted from another site cannot answer. Every reply is `no-store`. When a step is decided the API answers `Continue`
+with the provider's own address; the browser goes there, the provider sets the session and sends the browser on to the
+app. A front end never sees a code, a token or a session secret.
+
+The front end's own page must keep it that way:
+
+- `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; connect-src <issuer>; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`: no scripts but its own, calls only to the provider, and it may not be framed.
+- `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`.
+- Read the interaction from `location.hash`, then remove it with `history.replaceState`; never send it to your own server or analytics.
+
+The provider still serves these itself, because only it can: the authorization endpoint and `Continue` (the app's code
+and `form_post` come from it), sign-out and its frames (front-channel needs its origin, back-channel its key), one-time
+links (they set the session), the device and approval pages apps print links to, and the page for a sign-in that has run
+out. The API's own replies are JSON and are not framed.
+
 ## What is written down
 
 The images' logs say the method, the path and the status of each request. A path's secrets (one-time links, and the ids of

@@ -69,7 +69,11 @@ export const Step = Schema.TaggedUnion({
 export type Step = typeof Step.Type
 
 export const Answer = Schema.TaggedUnion({
-  Password: { username: Schema.String, password: Schema.Redacted(Schema.String) },
+  Password: {
+    username: Schema.String,
+    password: Schema.Redacted(Schema.String),
+    code: Schema.optionalKey(Schema.Redacted(Schema.String)),
+  },
   Code: { code: Schema.Redacted(Schema.String) },
   Recovery: { code: Schema.Redacted(Schema.String) },
   PasskeyOptions: {},

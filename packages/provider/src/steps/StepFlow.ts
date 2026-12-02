@@ -28,6 +28,7 @@ const Decided = Schema.TaggedUnion({
     account: AccountId,
     acr: Schema.optionalKey(Schema.String),
     amr: Schema.optionalKey(Schema.Array(Schema.String)),
+    asOf: Schema.optionalKey(Schema.Int),
   },
   Keep: {},
   Consent: { scopes: Schema.Array(Scope) },

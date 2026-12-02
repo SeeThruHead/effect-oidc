@@ -10,6 +10,8 @@ import { TestClock } from "effect/testing"
 import { readMailSettings } from "../src/app/MailSettings.ts"
 import { AuditLog } from "../src/audit/AuditLog.ts"
 import { LinkToken, OneTimeLinks } from "../src/links/OneTimeLinks.ts"
+import { isAlike, medianOf } from "./Timing.ts"
+import { Email } from "../src/users/User.ts"
 import { LinkMail } from "../src/mail/LinkMail.ts"
 import { Users } from "../src/users/Users.ts"
 import { profile } from "./Domain.ts"
@@ -172,6 +174,22 @@ const settingsFrom = Effect.fnUntraced(function* (values: Readonly<Record<string
 })
 
 const base = { OIDC_SMTP_HOST: "mail.example", OIDC_MAIL_FROM: "id@example.com" }
+
+layer(Posting, { excludeTestServices: true })("asking for a link", (it) => {
+  it.effect("takes about as long for somebody as for nobody", () =>
+    Effect.gen(function* () {
+      const links = yield* LinkMail
+      const users = yield* Users
+      yield* users.create(profile("mailed"))
+      const ask = (address: string) => () => links.requestFor(Email.make(address))
+      const known = yield* medianOf(ask("mailed@example.com"))
+      const unknown = yield* medianOf(ask("nobody@example.com"))
+
+      yield* Effect.logInfo(`link: ${known} ms known, ${unknown} ms unknown`)
+      assert.isTrue(isAlike(known, unknown), `${known} ms and ${unknown} ms`)
+    }),
+  )
+})
 
 layer(BunServices.layer)("mail settings", (it) => {
   describe("say", () => {

@@ -200,10 +200,9 @@ const Mail = Layer.unwrap(
 const PasswordSignIn = Passwords.layer.pipe(
   Layer.provide(Sealed.layer),
   Layer.provide(Password.layer({ algorithm: Kdf.argon2id() })),
-  Layer.provide(Tries.layer),
 )
 
-const SigningUp = SignUps.layer.pipe(Layer.provide(Tries.layer))
+const SigningUp = SignUps.layer
 
 const directoryLayer = (settings: DirectorySettings) =>
   DirectorySync.layer(settings).pipe(
@@ -245,6 +244,7 @@ const Behaviour = Layer.mergeAll(
   Layer.provideMerge(SignInLog.layer),
   Layer.provideMerge(Mail),
   Layer.provideMerge(PasswordSignIn),
+  Layer.provideMerge(Tries.layer),
 )
 
 export const layerCore = Layer.mergeAll(Features, Visitors.layer, Bootstrap.layer, Behaviour).pipe(

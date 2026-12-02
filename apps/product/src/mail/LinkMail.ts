@@ -7,7 +7,7 @@ import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effe
 import { Settings } from "../app/Settings.ts"
 import { AuditLog, fromInside } from "../audit/AuditLog.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
-import { displayName, type User } from "../users/User.ts"
+import { Email, displayName, type User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
 
 const ONE_AT_A_TIME = Duration.minutes(1)
@@ -17,6 +17,9 @@ const LinkRequest = Schema.Struct({
   purpose: Schema.Literals(["invite", "sign-in"]),
 })
 export type LinkRequest = typeof LinkRequest.Type
+
+const Asked = Schema.Struct({ address: Email })
+type Asked = typeof Asked.Type
 
 type Purpose = LinkRequest["purpose"]
 
@@ -62,6 +65,7 @@ export class LinkMail extends Context.Service<
   {
     readonly isOn: boolean
     readonly request: (request: LinkRequest) => Effect.Effect<void, LinkMailUnavailable>
+    readonly requestFor: (address: Email) => Effect.Effect<void, LinkMailUnavailable>
   }
 >()("@effect-oidc/product/LinkMail") {
   static readonly layerOff = Layer.succeed(
@@ -69,6 +73,9 @@ export class LinkMail extends Context.Service<
     LinkMail.of({
       isOn: false,
       request: Effect.fnUntraced(function* () {
+        return yield* new LinkMailUnavailable({ cause: "mail is not set up" })
+      }),
+      requestFor: Effect.fnUntraced(function* () {
         return yield* new LinkMailUnavailable({ cause: "mail is not set up" })
       }),
     }),
@@ -125,7 +132,24 @@ export class LinkMail extends Context.Service<
           Effect.mapError((cause) => new LinkMailUnavailable({ cause })),
         )
 
-        return LinkMail.of({ isOn: true, request })
+        const lookup = Effect.fn("LinkMail.lookup")(function* ({ address }: Asked) {
+          const found = yield* users.withEmail(address)
+          if (Option.isSome(found)) yield* request({ account: found.value.id, purpose: "sign-in" })
+        })
+
+        const lookups = yield* Outbox.make({
+          name: "mail-lookups",
+          payload: Asked,
+          deliver: lookup,
+        })
+        yield* lookups.start
+
+        const requestFor = Effect.fn("LinkMail.requestFor")(
+          (address: Email) => lookups.add([{ address }]),
+          Effect.mapError((cause) => new LinkMailUnavailable({ cause })),
+        )
+
+        return LinkMail.of({ isOn: true, request, requestFor })
       }),
     )
 }

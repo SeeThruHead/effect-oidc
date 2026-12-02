@@ -9,6 +9,7 @@ import { AuditLog, fromInside } from "../audit/AuditLog.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
 import { Email, displayName, type User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
+import * as VerifiedEmail from "../users/VerifiedEmail.ts"
 
 const ONE_AT_A_TIME = Duration.minutes(1)
 
@@ -39,6 +40,9 @@ export class LinkMailUnavailable extends Schema.TaggedError<
 >()("LinkMailUnavailable", { cause: Schema.Defect() }) {}
 
 const isMailAddress = Schema.is(MailAddress)
+
+const addressFor = (user: User, purpose: Purpose): string | undefined =>
+  purpose === "invite" ? user.email : Option.getOrUndefined(VerifiedEmail.of(user))
 
 const textFor = (options: {
   readonly user: User
@@ -93,7 +97,8 @@ export class LinkMail extends Context.Service<
         const sent = yield* Table.make("mail-sent", LinkRequest)
 
         const mailTo = Effect.fnUntraced(function* (user: User, to: MailAddress, purpose: Purpose) {
-          const token = yield* links.make(user.id, purpose, lifetimes[purpose])
+          const sentTo = purpose === "invite" ? user.email : undefined
+          const token = yield* links.make(user.id, purpose, lifetimes[purpose], sentTo)
           const url = `${issuer}/link/${token}`
           yield* mailer.send({
             from,
@@ -109,9 +114,10 @@ export class LinkMail extends Context.Service<
             const found = yield* users.find(account)
             const enabled = Option.filter(found, ({ disabled }) => !disabled)
             if (Option.isNone(enabled)) return
-            if (!isMailAddress(enabled.value.email)) return
+            const to = addressFor(enabled.value, purpose)
+            if (!isMailAddress(to)) return
 
-            yield* mailTo(enabled.value, enabled.value.email, purpose)
+            yield* mailTo(enabled.value, to, purpose)
           },
           Effect.catchTag("SmtpRefused", (error) =>
             error.isPermanent ? Effect.logWarning("mail was refused", error) : Effect.fail(error),

@@ -122,7 +122,6 @@ const PasskeyStore = Layer.unwrap(
 )
 
 const People = Layer.mergeAll(
-  Users.layer,
   Groups.layer,
   Pictures.layer,
   OneTimeLinks.layer,
@@ -130,7 +129,7 @@ const People = Layer.mergeAll(
   ApiKeys.layer,
   Apis.layer,
   Clients.layer,
-)
+).pipe(Layer.provideMerge(Users.layer))
 
 export const layerFoundation = Layer.mergeAll(
   ClientRegistry.layerRecords,

@@ -4,11 +4,14 @@ import { escape } from "../http/Html.ts"
 import { closedPage, type PagePolicy } from "../http/Replies.ts"
 import { WebUrl } from "../identifier/Uris.ts"
 import { leaveOnceLoaded } from "../internal/Scripts.ts"
-import { Context, Layer, Option, Schema, flow } from "effect"
-import { button, image, render, sheet, type Sheet } from "./Shell.ts"
+import { Context, Layer, Option, Schema } from "effect"
+import { button, image, render, sheet, speechOf, type Sheet } from "./Shell.ts"
 import { defaultTheme, type Theme } from "./Theme.ts"
+import { english, fill, say, type Words } from "./Words.ts"
 
-export type SignInView = {
+export type Asked = { readonly locales?: ReadonlyArray<string> }
+
+export type SignInView = Asked & {
   readonly client: Client
   readonly action: string
   readonly cancel: string
@@ -18,7 +21,7 @@ export type SignInView = {
   readonly problem: string | undefined
 }
 
-export type ConsentView = {
+export type ConsentView = Asked & {
   readonly client: Client
   readonly account: string
   readonly scopes: ReadonlyArray<Scope>
@@ -73,106 +76,108 @@ export const logo = (client: Client): string =>
       logo_uri === undefined ? "" : picture(image(logo_uri, client.name), logo_dark_uri),
   })
 
-export const terms = (client: Client): string =>
+export const terms = (client: Client, words: Words = english): string =>
   Option.match(decodeBranding(client.metadata), {
     onNone: () => "",
     onSome: ({ policy_uri, tos_uri }) => {
-      const links = [...link(policy_uri, "Privacy policy"), ...link(tos_uri, "Terms of service")]
+      const links = [...link(policy_uri, words.privacy), ...link(tos_uri, words.terms)]
 
       return links.length === 0 ? "" : `<p class="terms">${links.join(" · ")}</p>`
     },
   })
 
-export const heading = ({ again, client }: SignInView): string =>
+export const heading = ({ again, client }: SignInView, words: Words = english): string =>
   again === undefined
-    ? `<h1>Sign in</h1><p>to continue to ${escape(client.name)}</p>`
-    : `<h1>Please sign in again</h1><p>You are signed in as ${escape(again)}. ${escape(client.name)} asks you to confirm it is still you.</p>`
+    ? `<h1>${say(words.signIn)}</h1><p>${say(words.toContinueTo, { app: client.name })}</p>`
+    : `<h1>${say(words.signInAgain)}</h1><p>${say(words.stillYou, { account: again, app: client.name })}</p>`
 
-const signIn = (view: SignInView): Sheet => {
+const alert = (problem: string | undefined): string =>
+  problem === undefined ? "" : `<p role="alert">${escape(problem)}</p>`
+
+const signIn = (view: SignInView, words: Words): Sheet => {
   const { action, cancel, client, keep, loginHint, problem } = view
+  const keeping =
+    keep === undefined ? "" : button(keep.action, fill(words.continueAs, { account: keep.account }))
 
   return sheet(
-    "Sign in",
-    `${logo(client)}${heading(view)}${
-      problem === undefined ? "" : `<p role="alert">${escape(problem)}</p>`
-    }${
-      keep === undefined ? "" : button(keep.action, `Continue as ${keep.account}`)
-    }<form method="post" action="${escape(action)}"><label>Username<input name="username" autocomplete="username" required autofocus value="${escape(loginHint)}"></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="main" id="sign-in">Sign in</button></form>${button(cancel, "Cancel")}${terms(client)}`,
+    words.signIn,
+    `${logo(client)}${heading(view, words)}${alert(problem)}${keeping}<form method="post" action="${escape(action)}"><label>${say(words.username)}<input name="username" autocomplete="username" required autofocus value="${escape(loginHint)}"></label><label>${say(words.password)}<input name="password" type="password" autocomplete="current-password" required></label><button class="main" id="sign-in">${say(words.signIn)}</button></form>${button(cancel, words.cancel)}${terms(client, words)}`,
   )
 }
 
 const scopeItem = (scope: Scope): string =>
   `<li><label><input type="checkbox" name="scope" value="${escape(scope)}" checked> ${escape(scope)}</label></li>`
 
-const detailList = (details: ReadonlyArray<string>): string =>
+const detailList = (details: ReadonlyArray<string>, words: Words): string =>
   details.length === 0
     ? ""
-    : `<p>It also asks for this:</p><ul id="details">${details.map((each) => `<li>${escape(each)}</li>`).join("")}</ul>`
+    : `<p>${say(words.alsoAsks)}</p><ul id="details">${details.map((each) => `<li>${escape(each)}</li>`).join("")}</ul>`
 
-const consent = ({ account, action, cancel, client, details, scopes }: ConsentView): Sheet =>
+const consent = (view: ConsentView, words: Words): Sheet => {
+  const { account, action, cancel, client, details, scopes } = view
+
+  return sheet(
+    words.allowAccess,
+    `${logo(client)}<h1>${say(words.allowTitle, { app: client.name })}</h1><p>${say(words.allowAsks, { account })}</p><form method="post" action="${escape(action)}"><ul>${scopes.map(scopeItem).join("")}</ul>${detailList(details, words)}<button class="main" id="allow">${say(words.allow)}</button></form>${button(cancel, words.deny)}${terms(client, words)}`,
+  )
+}
+
+const device = ({ action, code, problem }: DeviceView, words: Words): Sheet =>
   sheet(
-    "Allow access",
-    `${logo(client)}<h1>Allow ${escape(client.name)}?</h1><p>It asks to use this from ${escape(account)}.</p><form method="post" action="${escape(action)}"><ul>${scopes.map(scopeItem).join("")}</ul>${detailList(details)}<button class="main" id="allow">Allow</button></form>${button(cancel, "Deny")}${terms(client)}`,
+    words.connectDevice,
+    `<h1>${say(words.connectDevice)}</h1><p>${say(words.deviceHelp)}</p><form method="post" action="${escape(action)}"><label>${say(words.code)}<input name="user_code" required autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escape(code)}"></label><p role="alert">${escape(problem)}</p><button class="main" id="connect">${say(words.next)}</button></form>`,
   )
 
-const device = ({ action, code, problem }: DeviceView): Sheet =>
+type Ending = readonly [keyof Words, keyof Words]
+
+const deviceTexts: { readonly [R in DeviceResult]: Ending } = {
+  allowed: ["deviceAllowed", "deviceAllowedText"],
+  denied: ["deviceDenied", "deviceDeniedText"],
+  late: ["tooLate", "deviceTooLateText"],
+}
+
+const approvalTexts: { readonly [R in DeviceResult]: Ending } = {
+  allowed: ["approvalAllowed", "approvalAllowedText"],
+  denied: ["approvalDenied", "approvalDeniedText"],
+  late: ["tooLate", "approvalTooLateText"],
+}
+
+const ended = ([title, text]: Ending, words: Words): Sheet =>
+  sheet(words[title], `<h1>${say(words[title])}</h1><p>${say(words[text])}</p>`)
+
+const logout = ({ action }: LogoutView, words: Words): Sheet =>
   sheet(
-    "Connect a device",
-    `<h1>Connect a device</h1><p>Enter the code your device shows. Only go on if you are holding that device.</p><form method="post" action="${escape(action)}"><label>Code<input name="user_code" required autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escape(code)}"></label><p role="alert">${escape(problem)}</p><button class="main" id="connect">Continue</button></form>`,
+    words.signOut,
+    `<h1>${say(words.signOutAsk)}</h1><p>${say(words.signOutHelp)}</p><form method="post" action="${escape(action)}"><button class="main" id="sign-out">${say(words.signOut)}</button></form>`,
   )
 
-const deviceTexts: { readonly [R in DeviceResult]: readonly [string, string] } = {
-  allowed: ["Your device is connected", "You can go back to it."],
-  denied: ["Your device was not connected", "You can close this page."],
-  late: ["That took too long", "Start again on your device."],
-}
+const leave = (next: string, words: Words): string =>
+  `<p><a id="continue" href="${escape(next)}">${say(words.next)}</a></p><script>${leaveOnceLoaded.code}</script>`
 
-const deviceDone = (result: DeviceResult): Sheet => {
-  const [title, text] = deviceTexts[result]
+const frame = (url: string, words: Words): string =>
+  `<iframe src="${escape(url)}" title="${say(words.signingOut)}" hidden></iframe>`
 
-  return sheet(title, `<h1>${title}</h1><p>${text}</p>`)
-}
-
-const approvalTexts: { readonly [R in DeviceResult]: readonly [string, string] } = {
-  allowed: ["You allowed it", "You can go back to the app."],
-  denied: ["You did not allow it", "You can close this page."],
-  late: ["That took too long", "Start again in the app."],
-}
-
-const approvalDone = (result: DeviceResult): Sheet => {
-  const [title, text] = approvalTexts[result]
-
-  return sheet(title, `<h1>${title}</h1><p>${text}</p>`)
-}
-
-const logout = ({ action }: LogoutView): Sheet =>
+const loggedOut = ({ frames, next }: LoggedOutView, words: Words): Sheet =>
   sheet(
-    "Sign out",
-    `<h1>Sign out?</h1><p>This also signs you out of your other apps.</p><form method="post" action="${escape(action)}"><button class="main" id="sign-out">Sign out</button></form>`,
-  )
-
-const leave = (next: string): string =>
-  `<p><a id="continue" href="${escape(next)}">Continue</a></p><script>${leaveOnceLoaded.code}</script>`
-
-const frame = (url: string): string =>
-  `<iframe src="${escape(url)}" title="Signing out" hidden></iframe>`
-
-const loggedOut = ({ frames, next }: LoggedOutView): Sheet =>
-  sheet(
-    "Signed out",
-    `<h1>You are signed out</h1>${frames.map(frame).join("")}${
-      next === undefined ? "<p>You can close this page.</p>" : leave(next)
+    words.signedOutTitle,
+    `<h1>${say(words.signedOut)}</h1>${frames.map((url) => frame(url, words)).join("")}${
+      next === undefined ? `<p>${say(words.closePage)}</p>` : leave(next, words)
     }`,
   )
 
-const onward = (next: string | undefined): string =>
-  next === undefined ? "" : `<p><a href="${escape(next)}">Go on</a></p>`
+const onward = (next: string | undefined, words: Words): string =>
+  next === undefined ? "" : `<p><a href="${escape(next)}">${say(words.goOn)}</a></p>`
 
-const error = ({ code, description, next, title = "Something went wrong" }: ErrorView): Sheet =>
-  sheet(
-    title,
-    `<h1>${escape(title)}</h1><p>${escape(description)}</p>${onward(next)}<p><code>${escape(code)}</code></p>`,
+const error = ({ code, description, next, title }: ErrorView, words: Words): Sheet => {
+  const shown = title ?? words.somethingWrong
+
+  return sheet(
+    shown,
+    `<h1>${escape(shown)}</h1><p>${escape(description)}</p>${onward(next, words)}<p><code>${escape(code)}</code></p>`,
   )
+}
+
+const asked = ({ locales = [] }: Asked): ReadonlyArray<string> => locales
 
 export class Pages extends Context.Service<
   Pages,
@@ -189,18 +194,27 @@ export class Pages extends Context.Service<
   }
 >()("@effect-oidc/provider/pages/Pages") {
   static readonly themed = (theme: Theme): Pages["Service"] => {
-    const shown = render(theme)
+    const shown =
+      <V>(
+        page: (view: V, words: Words) => Sheet,
+        localesOf: (view: V) => ReadonlyArray<string> = () => [],
+      ) =>
+      (view: V): string => {
+        const { lang, words } = speechOf(theme, localesOf(view))
+
+        return render(theme, lang)(page(view, words))
+      }
 
     return Pages.of({
       policy: closedPage,
-      signIn: flow(signIn, shown),
-      consent: flow(consent, shown),
-      device: flow(device, shown),
-      deviceDone: flow(deviceDone, shown),
-      approvalDone: flow(approvalDone, shown),
-      logout: flow(logout, shown),
-      loggedOut: flow(loggedOut, shown),
-      error: flow(error, shown),
+      signIn: shown(signIn, asked),
+      consent: shown(consent, asked),
+      device: shown(device),
+      deviceDone: shown((result: DeviceResult, words) => ended(deviceTexts[result], words)),
+      approvalDone: shown((result: DeviceResult, words) => ended(approvalTexts[result], words)),
+      logout: shown(logout),
+      loggedOut: shown(loggedOut),
+      error: shown(error),
     })
   }
 

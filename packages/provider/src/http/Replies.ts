@@ -55,7 +55,7 @@ export const pageHeaders = ({
   script,
 }: PagePolicy): Readonly<Record<string, string>> => ({
   ...neverStored,
-  "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; script-src ${script}; connect-src ${connect}; frame-src ${frameSources(frames)}; form-action ${forms}; frame-ancestors 'none'; base-uri 'none'`,
+  "content-security-policy": `default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; script-src ${script}; connect-src ${connect}; frame-src ${frameSources(frames)}; form-action ${forms}; frame-ancestors 'none'; base-uri 'none'`,
   "referrer-policy": "no-referrer",
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",

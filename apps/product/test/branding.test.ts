@@ -42,7 +42,7 @@ layer(BunServices.layer)("branding", (it) => {
         ],
       )
       assert.deepStrictEqual(
-        [theme.accent.light, theme.accent.dark, theme.logo?.text, theme.background],
+        [theme.palette.light.accent, theme.palette.dark.accent, theme.logo?.text, theme.background],
         ["#aa0000", "#ffaaaa", "Our ID", "/branding/background"],
       )
     }),

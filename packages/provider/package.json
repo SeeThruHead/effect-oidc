@@ -126,6 +126,7 @@
     "./pages/Problems": "./src/pages/Problems.ts",
     "./pages/Shell": "./src/pages/Shell.ts",
     "./pages/Theme": "./src/pages/Theme.ts",
+    "./pages/Words": "./src/pages/Words.ts",
     "./pairwise-subjects": "./src/pairwise-subjects/index.ts",
     "./pairwise-subjects/PairwiseSubjects": "./src/pairwise-subjects/PairwiseSubjects.ts",
     "./polling": "./src/polling/index.ts",

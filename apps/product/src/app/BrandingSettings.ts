@@ -3,6 +3,7 @@ import {
   ImageSource,
   LightAccent,
   defaultTheme,
+  palettes,
   type Theme,
 } from "@effect-oidc/provider/pages/Theme"
 import { Config, Effect, FileSystem, Option } from "effect"
@@ -53,15 +54,14 @@ const readPicture = Effect.fnUntraced(function* (setting: string, path: Picture[
 export const readBranding = Effect.fn("BrandingSettings.read")(function* (appName: string) {
   const logo = yield* readPicture("OIDC_LOGO_FILE", "/branding/logo")
   const background = yield* readPicture("OIDC_BACKGROUND_FILE", "/branding/background")
+  const light = yield* Config.schema(LightAccent, "OIDC_ACCENT").pipe(
+    Config.withDefault(LightAccent.make(defaultTheme.palette.light.accent)),
+  )
+  const dark = yield* Config.schema(DarkAccent, "OIDC_ACCENT_DARK").pipe(
+    Config.withDefault(DarkAccent.make(defaultTheme.palette.dark.accent)),
+  )
   const theme: Theme = {
-    accent: {
-      light: yield* Config.schema(LightAccent, "OIDC_ACCENT").pipe(
-        Config.withDefault(defaultTheme.accent.light),
-      ),
-      dark: yield* Config.schema(DarkAccent, "OIDC_ACCENT_DARK").pipe(
-        Config.withDefault(defaultTheme.accent.dark),
-      ),
-    },
+    palette: palettes(light, dark),
     ...(Option.isSome(logo) ? { logo: { source: LOGO, text: appName } } : {}),
     ...(Option.isSome(background) ? { background: BACKGROUND } : {}),
   }

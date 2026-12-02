@@ -20,6 +20,13 @@ const NOT_RECOGNISED = "That passkey was not recognised. Try another one."
 
 const pending = (prompt: Prompt): Checked => ({ _tag: "Pending", prompt, state: null })
 
+const signedIn = (
+  verified: Extract<Checked, { readonly _tag: "Checked" }>["verified"],
+): Checked => ({
+  _tag: "Checked",
+  verified,
+})
+
 const codeOf = (code: Redacted.Redacted | undefined): string =>
   code === undefined ? "" : Redacted.value(code)
 
@@ -70,7 +77,7 @@ export const layer = Layer.effect(
       const { amr, asOf, user } = checked.value
       yield* signInLog.record({ _tag: "SignedIn", method: "password" }, user.id, seen)
 
-      return { _tag: "Checked", verified: { account: user.id, amr, asOf } } satisfies Checked
+      return signedIn({ account: user.id, amr, asOf })
     })
 
     const withPasskey = Effect.fnUntraced(function* (asking: Asking, assertion: Schema.Json) {
@@ -81,10 +88,7 @@ export const layer = Layer.effect(
       const { asOf, user } = holder.value
       yield* signIns.recordFor(user, seen)
 
-      return {
-        _tag: "Checked",
-        verified: { account: user.id, amr: USED_PASSKEY, asOf },
-      } satisfies Checked
+      return signedIn({ account: user.id, amr: USED_PASSKEY, asOf })
     })
 
     const challenge = Effect.map(passkeys.startSignIn, (options): Checked =>

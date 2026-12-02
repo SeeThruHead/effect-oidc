@@ -2,13 +2,11 @@ import { Interactions } from "@effect-oidc/provider/interaction/Interactions"
 import { formOf, respond } from "@effect-oidc/provider/http/HttpEndpoints"
 import { HttpOptions } from "@effect-oidc/provider/http/HttpOptions"
 import { formsTo } from "@effect-oidc/provider/http/Replies"
-import { groupOf } from "@effect-oidc/provider/http/ClientAddress"
-import { Tries, type Limit } from "@effect-oidc/provider/tries/Tries"
 import { Pages } from "@effect-oidc/provider/pages/Pages"
 import * as Problems from "@effect-oidc/provider/pages/Problems"
 import { render } from "@effect-oidc/provider/pages/Shell"
 import { Passkeys, SignInOptions } from "@effect-oidc/passkeys/Passkeys"
-import { Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { Effect, Layer, Option, Redacted } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { NOT_RECOGNISED, PasskeySignIn, USED_PASSKEY } from "../access/PasskeySignIn.ts"
 import { SignInLog } from "../access/SignInLog.ts"
@@ -18,30 +16,16 @@ import { Settings } from "../app/Settings.ts"
 import { AuditLog, type Seen } from "../audit/AuditLog.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
 import { Passwords, type Attempt } from "../passwords/Passwords.ts"
-import { Email } from "../users/User.ts"
 import * as PasskeyScript from "./PasskeyScript.ts"
 import { linkSentSheet, ownSignInSheet, policy } from "./ProductPages.ts"
 import { currentVisit, makeStartOwnSession, refusedView } from "./SignInSteps.ts"
 import { Visitors } from "./Visitors.ts"
-
-const decodeEmail = Schema.decodeOption(Email)
 
 const NO_MATCH = "That did not match. Check the username, password and code."
 
 const posted = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 
 const secret = { redactedParams: ["id"] }
-
-const linkLimits = (email: string, from: Option.Option<string>): ReadonlyArray<Limit> => [
-  { name: `link ${email}`, most: 5, within: Duration.hours(1) },
-  ...Option.toArray(
-    Option.map(from, (address) => ({
-      name: `links from ${groupOf(address)}`,
-      most: 20,
-      within: Duration.hours(1),
-    })),
-  ),
-]
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -56,7 +40,6 @@ export const layer = Layer.effectDiscard(
     const passwords = yield* Passwords
     const signInLog = yield* SignInLog
     const signIns = yield* PasskeySignIn
-    const tries = yield* Tries
     const startOwnSession = yield* makeStartOwnSession
     const visitors = yield* Visitors
     const route = Problems.shown(pages)
@@ -144,21 +127,13 @@ export const layer = Layer.effectDiscard(
       return yield* startOwnSession({ account: user.id, amr, asOf })
     })
 
-    const sendLinkTo = Effect.fnUntraced(function* (address: string, from: Option.Option<string>) {
-      const email = decodeEmail(address.trim().toLowerCase())
-      if (Option.isNone(email)) return
-
-      const mayAsk = yield* tries.allows(linkLimits(email.value, from))
-      if (mayAsk) yield* linkMail.requestFor(email.value)
-    })
-
     const mailLink = Effect.gen(function* () {
       yield* visitors.fromOurPages
       if (!byEmail) return yield* new NotAllowed()
 
       const fields = yield* posted
       const from = yield* Effect.map(HttpServerRequest.HttpServerRequest, visitors.placeOf)
-      yield* sendLinkTo(valueOf(fields, "email"), from)
+      yield* linkMail.ask(valueOf(fields, "email"), from)
 
       return Problems.html(onSheet(linkSentSheet(appName)), 200)
     })

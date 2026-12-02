@@ -1,5 +1,7 @@
 import { AccountId } from "@effect-oidc/provider/identifier/Ids"
+import { groupOf } from "@effect-oidc/provider/http/ClientAddress"
 import * as Outbox from "@effect-oidc/provider/storage/Outbox"
+import { Tries, type Limit } from "@effect-oidc/provider/tries/Tries"
 import * as Table from "@effect-oidc/provider/storage/Table"
 import { HeaderText, MailAddress, type Mail } from "@effect-oidc/smtp/Mail"
 import { Mailer } from "@effect-oidc/smtp/Mailer"
@@ -18,6 +20,19 @@ const LinkRequest = Schema.Struct({
   purpose: Schema.Literals(["invite", "sign-in"]),
 })
 export type LinkRequest = typeof LinkRequest.Type
+
+const decodeEmail = Schema.decodeOption(Email)
+
+const linkLimits = (email: string, from: Option.Option<string>): ReadonlyArray<Limit> => [
+  { name: `link ${email}`, most: 5, within: Duration.hours(1) },
+  ...Option.toArray(
+    Option.map(from, (address) => ({
+      name: `links from ${groupOf(address)}`,
+      most: 20,
+      within: Duration.hours(1),
+    })),
+  ),
+]
 
 const Asked = Schema.Struct({ address: Email })
 type Asked = typeof Asked.Type
@@ -70,6 +85,10 @@ export class LinkMail extends Context.Service<
     readonly isOn: boolean
     readonly request: (request: LinkRequest) => Effect.Effect<void, LinkMailUnavailable>
     readonly requestFor: (address: Email) => Effect.Effect<void, LinkMailUnavailable>
+    readonly ask: (
+      address: string,
+      from: Option.Option<string>,
+    ) => Effect.Effect<void, LinkMailUnavailable>
   }
 >()("@effect-oidc/product/LinkMail") {
   static readonly layerOff = Layer.succeed(
@@ -80,6 +99,9 @@ export class LinkMail extends Context.Service<
         return yield* new LinkMailUnavailable({ cause: "mail is not set up" })
       }),
       requestFor: Effect.fnUntraced(function* () {
+        return yield* new LinkMailUnavailable({ cause: "mail is not set up" })
+      }),
+      ask: Effect.fnUntraced(function* () {
         return yield* new LinkMailUnavailable({ cause: "mail is not set up" })
       }),
     }),
@@ -94,6 +116,7 @@ export class LinkMail extends Context.Service<
         const links = yield* OneTimeLinks
         const mailer = yield* Mailer
         const users = yield* Users
+        const tries = yield* Tries
         const sent = yield* Table.make("mail-sent", LinkRequest)
 
         const mailTo = Effect.fnUntraced(function* (user: User, to: MailAddress, purpose: Purpose) {
@@ -155,7 +178,18 @@ export class LinkMail extends Context.Service<
           Effect.mapError((cause) => new LinkMailUnavailable({ cause })),
         )
 
-        return LinkMail.of({ isOn: true, request, requestFor })
+        const ask = Effect.fn("LinkMail.ask")(
+          function* (address: string, place: Option.Option<string>) {
+            const email = decodeEmail(address.trim().toLowerCase())
+            if (Option.isNone(email)) return
+
+            const mayAsk = yield* tries.allows(linkLimits(email.value, place))
+            if (mayAsk) yield* requestFor(email.value)
+          },
+          Effect.mapError((cause) => new LinkMailUnavailable({ cause })),
+        )
+
+        return LinkMail.of({ isOn: true, request, requestFor, ask })
       }),
     )
 }

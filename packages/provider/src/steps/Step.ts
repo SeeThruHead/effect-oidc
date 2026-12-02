@@ -34,6 +34,7 @@ export const Prompt = Schema.TaggedUnion({
   SignIn: { methods: Schema.Array(Method), problem: Schema.optionalKey(Problem) },
   SecondFactor: { methods: Schema.Array(Method), problem: Schema.optionalKey(Problem) },
   PasskeyChallenge: { options: Schema.Json, problem: Schema.optionalKey(Problem) },
+  LinkSent: {},
 })
 export type Prompt = typeof Prompt.Type
 
@@ -55,6 +56,7 @@ export const Step = Schema.TaggedUnion({
   },
   SecondFactor: { ...asked, methods: Schema.Array(Method), problem: Schema.optionalKey(Problem) },
   PasskeyChallenge: { ...asked, options: Schema.Json, problem: Schema.optionalKey(Problem) },
+  LinkSent: { ...asked },
   ChooseAccount: { ...asked, current: Schema.String },
   Consent: {
     ...asked,
@@ -78,6 +80,7 @@ export const Answer = Schema.TaggedUnion({
   Recovery: { code: Schema.Redacted(Schema.String) },
   PasskeyOptions: {},
   Passkey: { assertion: Schema.Json },
+  EmailLink: { address: Schema.String },
   KeepAccount: {},
   OtherAccount: {},
   Consent: { scopes: Schema.Array(Schema.String) },

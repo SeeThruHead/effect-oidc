@@ -149,6 +149,7 @@ const askedAt = (name: string): Asked => ({
     session: Option.none(),
   },
   address: Option.none(),
+  agent: "",
 })
 
 const showing = Effect.fnUntraced(function* (shown: Shown) {

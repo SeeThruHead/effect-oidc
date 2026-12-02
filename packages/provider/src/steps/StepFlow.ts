@@ -52,7 +52,11 @@ type Common = {
   readonly uiLocales: ReadonlyArray<string>
 }
 
-export type Asked = { readonly visit: Visit; readonly address: Option.Option<string> }
+export type Asked = {
+  readonly visit: Visit
+  readonly address: Option.Option<string>
+  readonly agent: string
+}
 
 export type StepError = InteractionError | StepsUnavailable
 
@@ -87,7 +91,8 @@ const isScope = Schema.is(Scope)
 const localesOf = ({ request }: Shown): ReadonlyArray<string> =>
   Array.filter((request.uiLocales ?? "").split(" "), (tag) => tag !== "")
 
-const askingOf = ({ address }: Asked, { client, request }: Shown): Asking => ({
+const askingOf = ({ address, agent }: Asked, { client, request }: Shown): Asking => ({
+  agent,
   app: client,
   loginHint: Option.fromUndefinedOr(request.loginHint),
   address,

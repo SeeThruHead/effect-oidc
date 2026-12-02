@@ -80,7 +80,9 @@ const answered = { step: "one", answer: { _tag: "Password", username: "ada", pas
 layer(Live)("the sign-in API", (it) => {
   it.effect("shows the step it is on, not to be kept", () =>
     Effect.gen(function* () {
-      const { body, headers, status } = yield* Web.send(path("i"))
+      const { body, headers, status } = yield* Web.send(path("i"), {
+        headers: { "user-agent": "a browser" },
+      })
 
       assert.strictEqual(status, 200)
       assert.strictEqual(headers.get("cache-control"), "no-store")

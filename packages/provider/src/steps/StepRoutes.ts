@@ -132,7 +132,11 @@ export const layer = (options: Options) =>
       const askedOf = Effect.gen(function* () {
         const request = yield* HttpServerRequest.HttpServerRequest
         const visit = yield* visitOf
-        const asked: Asked = { visit, address: addressOf(request, http.trustedProxies) }
+        const asked: Asked = {
+          visit,
+          address: addressOf(request, http.trustedProxies),
+          agent: request.headers["user-agent"] ?? "",
+        }
 
         return { request, asked }
       })

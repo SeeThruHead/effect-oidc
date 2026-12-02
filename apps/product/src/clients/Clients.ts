@@ -27,6 +27,7 @@ export const ClientSettings = Schema.Struct({
   redirectUris: Schema.NonEmptyArray(RedirectUri),
   postLogoutRedirectUris: Schema.Array(RedirectUri),
   backchannelLogoutUri: Schema.optionalKey(WebUrl),
+  frontchannelLogoutUri: Schema.optionalKey(WebUrl),
   launchUri: Schema.optionalKey(WebUrl),
   logoUri: Schema.optionalKey(WebUrl),
   isPublic: Schema.Boolean,
@@ -122,6 +123,12 @@ const metadataFor = (settings: ClientSettings) => ({
   ...(settings.backchannelLogoutUri === undefined
     ? {}
     : { backchannel_logout_uri: settings.backchannelLogoutUri }),
+  ...(settings.frontchannelLogoutUri === undefined
+    ? {}
+    : {
+        frontchannel_logout_uri: settings.frontchannelLogoutUri,
+        frontchannel_logout_session_required: true,
+      }),
   ...(settings.logoUri === undefined ? {} : { logo_uri: settings.logoUri }),
   ...(settings.launchUri === undefined ? {} : { initiate_login_uri: settings.launchUri }),
 })

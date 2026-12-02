@@ -3,8 +3,14 @@
 [![check](https://github.com/SeeThruHead/effect-oidc/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/SeeThruHead/effect-oidc/actions/workflows/check.yml)
 [![conformance](https://github.com/SeeThruHead/effect-oidc/actions/workflows/conformance.yml/badge.svg?branch=main)](https://github.com/SeeThruHead/effect-oidc/actions/workflows/conformance.yml)
 
-An OpenID Connect provider (the server that apps send people to, to sign in) made of [Effect](https://effect.website)
-layers. Take the parts you need, or run one of the two images.
+The sign-in authority for an organisation: it signs people in once for all of its apps, keeps one session for each
+browser across them, and when someone signs out of one, or is disabled, every app is told. The pages are yours to theme,
+or bring a front end of your own over its sign-in API.
+
+It is an OpenID Connect provider (the server that apps send people to, to sign in) made of
+[Effect](https://effect.website) layers. Take the parts you need, or run one of the two images.
+`apps/product/e2e/threeApps.test.ts` shows it in a browser with three apps: one sign-in opens all three, and signing out
+of one, or being disabled, ends all three.
 
 - `packages/provider` is the provider, and depends on `effect` alone. Its core is protocol rules with no HTTP, no storage
   and no UI in it; `HttpRouter`, `HttpApi`, RPC, SQL and the pages are folders over it that cost nothing until imported.

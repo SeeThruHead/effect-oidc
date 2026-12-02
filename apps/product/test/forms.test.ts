@@ -19,6 +19,7 @@ const settings = decodeSettings({
   redirectUris: ["https://app.example/cb", "https://app.example/other"],
   postLogoutRedirectUris: ["https://app.example/out"],
   backchannelLogoutUri: "https://app.example/back",
+  frontchannelLogoutUri: "https://app.example/front",
   launchUri: "https://app.example/",
   logoUri: "https://app.example/logo.png",
   isPublic: false,

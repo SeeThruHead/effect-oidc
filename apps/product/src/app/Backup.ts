@@ -12,6 +12,7 @@ export const keptTables: ReadonlyArray<string> = [
   "directory-groups",
   "directory-people",
   "groups",
+  "pairwise-sectors",
   "passkeys",
   "passwords",
   "pictures",

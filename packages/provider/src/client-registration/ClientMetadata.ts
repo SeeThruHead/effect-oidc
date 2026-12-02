@@ -1,3 +1,4 @@
+import { ClientId } from "../identifier/Ids.ts"
 import { RedirectUri, WebUrl } from "../identifier/Uris.ts"
 import { Schema } from "effect"
 import { Jwks } from "effect/jose"
@@ -28,5 +29,12 @@ export const Registration = Schema.Struct({
   given: Schema.JsonObject,
   known: ClientMetadata,
   redirectUris: Schema.Array(RedirectUri),
+  before: Schema.optionalKey(
+    Schema.Struct({
+      client: ClientId,
+      given: Schema.JsonObject,
+      redirectUris: Schema.Array(RedirectUri),
+    }),
+  ),
 })
 export type Registration = typeof Registration.Type

@@ -32,15 +32,25 @@ const app = Client.make({
   metadata: {},
 })
 
-const FRONT_END = new URL("../front-ends/plain", import.meta.url).pathname
+const FRONT_ENDS = new URL("../front-ends", import.meta.url).pathname
 
 export const frontEnd = `${origin}/ui/`
 
+export const reactFrontEnd = `${origin}/react/`
+
 const FRONT_END_FILES = [
-  ["/ui/", "index.html", "text/html; charset=utf-8"],
-  ["/ui/app.js", "app.js", "text/javascript"],
-  ["/ui/style.css", "style.css", "text/css"],
+  ["/ui/", "plain/index.html", "text/html; charset=utf-8"],
+  ["/ui/app.js", "plain/app.js", "text/javascript"],
+  ["/react/", "react/index.html", "text/html; charset=utf-8"],
+  ["/react/style.css", "react/style.css", "text/css"],
+  ["/ui/style.css", "plain/style.css", "text/css"],
 ] as const
+
+const reactBundle = Effect.promise(() =>
+  Bun.build({ entrypoints: [`${FRONT_ENDS}/react/main.tsx`], target: "browser" }),
+).pipe(
+  Effect.flatMap(({ outputs }) => Effect.promise(() => outputs[0]?.text() ?? Promise.resolve(""))),
+)
 
 const FRONT_END_HEADERS = {
   "content-security-policy": `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; connect-src ${origin}; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`,
@@ -54,12 +64,21 @@ const App = Layer.effectDiscard(
     const clients = yield* Table.make("clients", Client)
     yield* Effect.orDie(clients.put(app.id, app, {}))
     yield* router.add("GET", "/app/callback", HttpServerResponse.text("back in the app"))
+    const bundle = yield* reactBundle
+    yield* router.add(
+      "GET",
+      "/react/app.js",
+      HttpServerResponse.text(bundle, {
+        contentType: "text/javascript",
+        headers: FRONT_END_HEADERS,
+      }),
+    )
     yield* Effect.forEach(FRONT_END_FILES, ([path, file, type]) =>
       router.add(
         "GET",
         path,
         Effect.map(
-          Effect.promise(() => Bun.file(`${FRONT_END}/${file}`).text()),
+          Effect.promise(() => Bun.file(`${FRONT_ENDS}/${file}`).text()),
           (text) =>
             HttpServerResponse.text(text, { contentType: type, headers: FRONT_END_HEADERS }),
         ),

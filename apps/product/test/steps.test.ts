@@ -11,6 +11,7 @@ import * as Server from "../src/app/Server.ts"
 import { Settings } from "../src/app/Settings.ts"
 import { NewPassword, Passwords } from "../src/passwords/Passwords.ts"
 import { Users } from "../src/users/Users.ts"
+import { AuditLog } from "../src/audit/AuditLog.ts"
 import { profile } from "./Domain.ts"
 import * as Product from "./Product.ts"
 
@@ -22,6 +23,7 @@ const asking: Asking = {
   app: clientWith(),
   loginHint: Option.none(),
   address: Option.some("192.0.2.9"),
+  agent: "a browser",
 }
 
 const tried = (username: string, password: string, code?: string) =>
@@ -63,25 +65,57 @@ describe("signing in to the product through the API", () => {
           const right = yield* tried("api-ada", RIGHT)
           const withCode = yield* tried("api-ada", RIGHT, "123456")
           const wrong = yield* tried("api-ada", "not it at all")
-          const other = yield* checker.answer(asking, null, { _tag: "PasskeyOptions" })
+          const other = yield* checker.answer(asking, null, {
+            _tag: "Recovery",
+            code: Redacted.make("x"),
+          })
+          const audit = yield* AuditLog
+          const logged = yield* audit.all
 
-          assert.deepStrictEqual(begun, { _tag: "SignIn", methods: ["password", "code"] })
+          assert.deepStrictEqual(begun, {
+            _tag: "SignIn",
+            methods: ["passkey", "password", "code"],
+          })
           assert.deepStrictEqual(
             [right, withCode].map((each) => (each._tag === "Checked" ? each.verified.account : "")),
             [ada.id, ada.id],
           )
           assert.include(JSON.stringify(wrong), "not_matched")
           assert.include(JSON.stringify(other), "not_allowed")
+          assert.isTrue(logged.some(({ event }) => event._tag === "SignInFailed"))
         }),
     )
   })
 
   layer(StepChecker.layer.pipe(Layer.provideMerge(Product.layer)))("without passwords", (it) => {
-    it.effect("offers no way to sign in by password", () =>
+    it.effect("offers passkeys, and no password", () =>
       Effect.gen(function* () {
         const checker = yield* Checker
+        const password = yield* tried("anyone", RIGHT)
 
-        assert.deepStrictEqual(yield* checker.begin(asking), { _tag: "SignIn", methods: [] })
+        assert.deepStrictEqual(yield* checker.begin(asking), {
+          _tag: "SignIn",
+          methods: ["passkey"],
+        })
+        assert.include(JSON.stringify(password), "not_allowed")
+      }),
+    )
+
+    it.effect("gives a passkey's challenge as a step, and refuses one it does not know", () =>
+      Effect.gen(function* () {
+        const checker = yield* Checker
+        const challenged = yield* checker.answer(asking, null, { _tag: "PasskeyOptions" })
+        const unknown = yield* checker.answer(asking, null, {
+          _tag: "Passkey",
+          assertion: { id: "nobody", response: {} },
+        })
+
+        assert.strictEqual(
+          challenged._tag === "Pending" ? challenged.prompt._tag : "",
+          "PasskeyChallenge",
+        )
+        assert.include(JSON.stringify(challenged), "challenge")
+        assert.include(JSON.stringify(unknown), "not_matched")
       }),
     )
   })

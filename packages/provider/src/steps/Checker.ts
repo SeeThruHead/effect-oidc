@@ -12,6 +12,7 @@ export type Asking = {
   readonly app: Client
   readonly loginHint: Option.Option<string>
   readonly address: Option.Option<string>
+  readonly agent: string
 }
 
 export type Checked =

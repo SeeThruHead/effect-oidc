@@ -16,7 +16,12 @@ const Passwords = Layer.succeed(
   }),
 )
 
-const asking: Asking = { app: clientWith(), loginHint: Option.none(), address: Option.none() }
+const asking: Asking = {
+  app: clientWith(),
+  loginHint: Option.none(),
+  address: Option.none(),
+  agent: "",
+}
 
 const tried = (password: string) =>
   Effect.flatMap(Checker, (checker) =>

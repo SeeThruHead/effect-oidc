@@ -7,6 +7,9 @@ import * as InteractionRoutes from "@effect-oidc/provider/pages/InteractionRoute
 import * as OidcApi from "@effect-oidc/provider/http-api/OidcApi"
 import * as LogoutRoutes from "@effect-oidc/provider/pages/LogoutRoutes"
 import { Pages } from "@effect-oidc/provider/pages/Pages"
+import { Checker } from "@effect-oidc/provider/steps/Checker"
+import { StepFlow } from "@effect-oidc/provider/steps/StepFlow"
+import * as StepRoutes from "@effect-oidc/provider/steps/StepRoutes"
 import { Array, Context, Effect, Layer, Option, Record, Redacted, Ref, Schema } from "effect"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
@@ -158,6 +161,25 @@ export class Site extends Context.Service<Site, { readonly visitor: Effect.Effec
     ).pipe(Layer.provide(Pages.layer))
 
   static readonly layer = Site.layerWith({ stateCookie: true })
+
+  static readonly layerSteps = (origins: ReadonlyArray<string>) =>
+    Layer.unwrap(
+      Effect.map(Effect.context<AllFeatures | Pages>(), (context) =>
+        Site.serving(
+          Layer.mergeAll(
+            HttpEndpoints.layer,
+            InteractionRoutes.layer,
+            StepRoutes.layer({ origins }),
+          ).pipe(
+            Layer.provide(StepFlow.layer),
+            Layer.provide(Checker.layerAuthenticator),
+            Layer.provide(InteractionRoutes.layerOptions({ stateCookie: false })),
+            Layer.provide(TestAuthenticator),
+            Layer.provide(Layer.succeedContext(context)),
+          ),
+        ),
+      ),
+    ).pipe(Layer.provide(Pages.layer))
 
   static readonly layerHttpApi = Layer.unwrap(
     Effect.map(Effect.context<AllFeatures | Pages>(), (context) =>

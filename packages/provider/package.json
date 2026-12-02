@@ -172,6 +172,7 @@
     "./steps/Checker": "./src/steps/Checker.ts",
     "./steps/Step": "./src/steps/Step.ts",
     "./steps/StepFlow": "./src/steps/StepFlow.ts",
+    "./steps/StepRoutes": "./src/steps/StepRoutes.ts",
     "./storage": "./src/storage/index.ts",
     "./storage/Outbox": "./src/storage/Outbox.ts",
     "./storage/Records": "./src/storage/Records.ts",

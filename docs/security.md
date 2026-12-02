@@ -124,6 +124,9 @@ The front end's own page must keep it that way:
 - `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`.
 - Read the interaction from `location.hash`, then remove it with `history.replaceState`; never send it to your own server or analytics.
 
+`apps/product/front-ends/plain` is such a front end in plain HTML, served this way by `apps/product/e2e/frontEnd.test.ts`,
+which signs people in through it in a browser by password and by passkey, keeps an account, and replays an old step.
+
 The provider still serves these itself, because only it can: the authorization endpoint and `Continue` (the app's code
 and `form_post` come from it), sign-out and its frames (front-channel needs its origin, back-channel its key), one-time
 links (they set the session), the device and approval pages apps print links to, and the page for a sign-in that has run

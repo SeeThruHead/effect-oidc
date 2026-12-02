@@ -5,6 +5,7 @@ import * as ClientJwt from "../client-documents/ClientJwt.ts"
 import type { Client } from "../client/Client.ts"
 import { type Method, AuthenticationMethods } from "../client/ClientAuthentication.ts"
 import * as Endpoint from "../endpoint/Endpoint.ts"
+import { orServerError } from "../endpoint/OAuthError.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Table from "../storage/Table.ts"
@@ -104,7 +105,10 @@ export class ClientAssertion extends Context.Service<ClientAssertion, Feature>()
 
             return yield* isFirstUse(client, assertion)
           },
-          Effect.catch((error) => Effect.as(Effect.logDebug(error), false)),
+          Effect.catchTag(["ClientJwtInvalid", "SchemaError"], (error) =>
+            Effect.as(Effect.logDebug(error), false),
+          ),
+          orServerError,
         )
 
         const method: Method = {

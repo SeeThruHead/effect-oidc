@@ -178,15 +178,16 @@ layer(Live)("a token of an app's own platform", (test) => {
     }),
   )
 
-  test.effect("that may be used once is not believed while that cannot be remembered", () =>
-    Effect.gen(function* () {
-      const answer = yield* Failing.during(
-        "insert federated-tokens",
-        tried({ jti: "two" }, { single_use: true }),
-      )
+  test.effect(
+    "that may be used once is an outage, not a refusal, while that cannot be remembered",
+    () =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(
+          Failing.during("insert federated-tokens", tried({ jti: "two" }, { single_use: true })),
+        )
 
-      assert.isFalse(answer)
-    }),
+        assert.strictEqual(error._tag, "ServerError")
+      }),
   )
 })
 

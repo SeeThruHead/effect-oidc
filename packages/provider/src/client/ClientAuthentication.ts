@@ -22,7 +22,7 @@ export type Presented = {
 
 export type Claim = {
   readonly client: string
-  readonly verify: (client: Client) => Effect.Effect<boolean>
+  readonly verify: (client: Client) => Effect.Effect<boolean, ServerError>
 }
 
 export type Method = {

@@ -99,7 +99,10 @@ sign-in, sign-out and approval pages) are `REDACTED`, and so is the whole path o
 where `OTEL_EXPORTER_OTLP_ENDPOINT` turns them on, go through `http/QuietTracer`: a list of the attributes that may be
 written, with no query and no full address among them, and no more of an error than its name. With the library, add
 `QuietTracer.layer` over your tracer and `NotFound.layer` to your routes. `apps/product/test/quiet.test.ts` sends secrets in
-addresses and looks for them in what was written.
+addresses and looks for them in what was written. `apps/product/e2e/telemetry.test.ts` points the product at a collector
+of its own, signs a person in with a wrong and then a right password, takes the tokens and asks for userinfo, and finds
+none of the passwords, the code, the tokens, the admin token, the setup link, the cookies or the email in the traces,
+logs and metrics it was sent.
 
 ## Known limits
 

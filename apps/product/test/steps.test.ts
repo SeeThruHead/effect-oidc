@@ -3,7 +3,7 @@ import { Checker, type Asking } from "@effect-oidc/provider/steps/Checker"
 import { clientWith } from "@effect-oidc/provider/testing/Samples"
 import { BunServices } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
-import { Effect, Layer, Option, Redacted, Schema } from "effect"
+import { Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import * as StepChecker from "../src/access/StepChecker.ts"
 import { originsBeside } from "../src/app/FrontEndSettings.ts"
@@ -12,6 +12,7 @@ import { Settings } from "../src/app/Settings.ts"
 import { NewPassword, Passwords } from "../src/passwords/Passwords.ts"
 import { Users } from "../src/users/Users.ts"
 import { AuditLog } from "../src/audit/AuditLog.ts"
+import { LinkMail } from "../src/mail/LinkMail.ts"
 import { profile } from "./Domain.ts"
 import * as Product from "./Product.ts"
 
@@ -98,6 +99,8 @@ describe("signing in to the product through the API", () => {
           methods: ["passkey"],
         })
         assert.include(JSON.stringify(password), "not_allowed")
+        const mailed = yield* checker.answer(asking, null, { _tag: "EmailLink", address: "a@b.c" })
+        assert.include(JSON.stringify(mailed), "not_allowed")
       }),
     )
 
@@ -119,6 +122,48 @@ describe("signing in to the product through the API", () => {
       }),
     )
   })
+})
+
+const asked = Ref.makeUnsafe<ReadonlyArray<string>>([])
+
+const Mailing = Layer.mock(LinkMail, {
+  isOn: true,
+  ask: (address, place) =>
+    Ref.update(asked, (all) => [...all, `${address} ${Option.getOrElse(place, () => "")}`]),
+})
+
+layer(
+  StepChecker.layer.pipe(
+    Layer.provide(Mailing),
+    Layer.provideMerge(Product.layerWith({ OIDC_EMAIL_SIGN_IN: "true" })),
+  ),
+)("signing in through the API by mail", (it) => {
+  it.effect("offers a link, and says the same whether or not the address has an account", () =>
+    Effect.gen(function* () {
+      const checker = yield* Checker
+      const users = yield* Users
+      yield* users.create(profile("api-mail"))
+      const known = yield* checker.answer(asking, null, {
+        _tag: "EmailLink",
+        address: "api-mail@example.com",
+      })
+      const unknown = yield* checker.answer(asking, null, {
+        _tag: "EmailLink",
+        address: "nobody@example.com",
+      })
+
+      assert.deepStrictEqual(yield* checker.begin(asking), {
+        _tag: "SignIn",
+        methods: ["passkey", "email_link"],
+      })
+      assert.deepStrictEqual(known, unknown)
+      assert.deepStrictEqual(known, { _tag: "Pending", prompt: { _tag: "LinkSent" }, state: null })
+      assert.deepStrictEqual(yield* Ref.get(asked), [
+        "api-mail@example.com 192.0.2.9",
+        "nobody@example.com 192.0.2.9",
+      ])
+    }),
+  )
 })
 
 describe("a front end of the product's own", () => {

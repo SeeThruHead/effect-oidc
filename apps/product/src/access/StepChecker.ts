@@ -8,6 +8,8 @@ import {
 import type { Answer, Method, Prompt } from "@effect-oidc/provider/steps/Step"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { AuditLog, type Seen } from "../audit/AuditLog.ts"
+import { Settings } from "../app/Settings.ts"
+import { LinkMail } from "../mail/LinkMail.ts"
 import { Passwords } from "../passwords/Passwords.ts"
 import { PasskeySignIn, USED_PASSKEY } from "./PasskeySignIn.ts"
 import { SignInLog } from "./SignInLog.ts"
@@ -36,9 +38,14 @@ export const layer = Layer.effect(
     const passwords = yield* Passwords
     const signIns = yield* PasskeySignIn
     const signInLog = yield* SignInLog
-    const methods: ReadonlyArray<Method> = passwords.isOn
-      ? ["passkey", "password", "code"]
-      : ["passkey"]
+    const { emailSignIn } = yield* Settings
+    const linkMail = yield* LinkMail
+    const byEmail = emailSignIn && linkMail.isOn
+    const methods: ReadonlyArray<Method> = [
+      "passkey",
+      ...(passwords.isOn ? (["password", "code"] as const) : []),
+      ...(byEmail ? (["email_link"] as const) : []),
+    ]
     const signIn: Prompt = { _tag: "SignIn", methods }
     const refused = (code: "not_matched" | "not_allowed", words: string) =>
       pending({ ...signIn, problem: { code, words } })
@@ -89,6 +96,11 @@ export const layer = Layer.effect(
         if (given._tag === "PasskeyOptions") return yield* challenge
         if (given._tag === "Passkey") return yield* withPasskey(asking, given.assertion)
         if (given._tag === "Password" && passwords.isOn) return yield* withPassword(asking, given)
+        if (given._tag === "EmailLink" && byEmail) {
+          yield* linkMail.ask(given.address, asking.address)
+
+          return pending({ _tag: "LinkSent" })
+        }
 
         return refused("not_allowed", "sign in another way")
       },

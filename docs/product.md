@@ -167,7 +167,13 @@ with the keys at `/jwks`.
 ## The admin API
 
 Every action is at `POST /api/v1/<area>/<action>`, described by `/api/openapi.json`, and is also an RPC at `/api/rpc`.
-Send an API key as a bearer token.
+Send an API key as a bearer token. A key acts as the person who made it, with that person's rights; an admin's key can do
+what the admin pages do for people, groups, apps, APIs and the audit log, and anyone's key can do what their account page
+does. `admin-token` is the first admin's.
+
+What the admin pages do that the API does not yet: offering and withdrawing sign-up links, the directory's status and
+syncing it now, listing and rotating signing keys, the apps provisioned over SCIM, sending a person a sign-in link or a
+test mail, and the theme preview. Those are pages only for now.
 
 ## Backups
 

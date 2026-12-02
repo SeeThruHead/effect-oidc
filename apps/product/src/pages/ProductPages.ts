@@ -1,8 +1,10 @@
 import { escape } from "@effect-oidc/provider/http/Html"
 import * as Default from "@effect-oidc/provider/pages/Pages"
-import { button, render, sheet, type Sheet } from "@effect-oidc/provider/pages/Shell"
+import { button, render, sheet, speechOf, type Sheet } from "@effect-oidc/provider/pages/Shell"
+import type { Theme } from "@effect-oidc/provider/pages/Theme"
+import type { Words } from "@effect-oidc/provider/pages/Words"
 import type { Passkey } from "@effect-oidc/passkeys/Passkeys"
-import { DateTime, Effect, Layer, Option, Redacted, flow } from "effect"
+import { DateTime, Effect, Layer, Option, Redacted } from "effect"
 import type { Launchable } from "../account/SelfService.ts"
 import { auditRows } from "../admin/AdminPages.ts"
 import type { Fields } from "../admin/Forms.ts"
@@ -35,10 +37,10 @@ const stepBeside = (action: string, step: string): string => action.replace(/\/s
 const passwordForm = (action: string): string =>
   `<form method="post" action="${escape(action)}"><label>Username<input name="username" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><label>Code, if you have set one up<input name="code" autocomplete="one-time-code"></label><button id="password">Sign in with a password</button></form>`
 
-const signIn = (byPassword: boolean) => (view: Default.SignInView) =>
+const signIn = (byPassword: boolean) => (view: Default.SignInView, words: Words) =>
   sheet(
-    "Sign in",
-    `${Default.logo(view.client)}${Default.heading(view)}${
+    words.signIn,
+    `${Default.logo(view.client)}${Default.heading(view, words)}${
       view.keep === undefined ? "" : button(view.keep.action, "Continue as the person signed in")
     }${passkeyForm({
       kind: "sign-in",
@@ -55,16 +57,37 @@ const OVER = ["interaction_gone", "link_gone", "signed_in"]
 const leadingOn = (view: Default.ErrorView): Default.ErrorView =>
   OVER.includes(view.code) ? { next: "/account", ...view } : view
 
+export const pagesFor = (theme: Theme, byPassword: boolean): Default.Pages["Service"] => {
+  const plain = Default.Pages.themed(theme)
+
+  return Default.Pages.of({
+    ...plain,
+    policy,
+    signIn: (view) => {
+      const { lang, words } = speechOf(theme, view.locales)
+
+      return render(theme, lang)(signIn(byPassword)(view, words))
+    },
+    error: (view) => plain.error(leadingOn(view)),
+  })
+}
+
 export const layer = Layer.effect(
   Default.Pages,
-  Effect.map(Settings, ({ branding: { theme }, passwords }) =>
-    Default.Pages.of({
-      ...Default.Pages.themed(theme),
-      policy,
-      signIn: flow(signIn(passwords), render(theme)),
-      error: (view) => Default.Pages.themed(theme).error(leadingOn(view)),
-    }),
-  ),
+  Effect.map(Settings, ({ branding: { apps, theme }, passwords }) => {
+    const own = pagesFor(theme, passwords)
+    const forApp = (client: { readonly id: string }) => {
+      const themed = apps[client.id]
+
+      return themed === undefined ? own : pagesFor(themed, passwords)
+    }
+
+    return Default.Pages.of({
+      ...own,
+      signIn: (view) => forApp(view.client).signIn(view),
+      consent: (view) => forApp(view.client).consent(view),
+    })
+  }),
 )
 
 export const linkSheet = (action: string, appName: string): Sheet =>

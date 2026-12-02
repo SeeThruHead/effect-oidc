@@ -7,6 +7,7 @@ import {
   type Theme,
 } from "@effect-oidc/provider/pages/Theme"
 import { Config, Effect, FileSystem, Option } from "effect"
+import { readThemes } from "./ThemeSettings.ts"
 import { SettingsInvalid } from "./SettingsInvalid.ts"
 
 const MAXIMUM_BYTES = 2 * 1024 * 1024
@@ -24,12 +25,16 @@ const types: Readonly<Record<string, string>> = {
 }
 
 export type Picture = {
-  readonly path: "/branding/background" | "/branding/logo"
+  readonly path: "/branding/background" | "/branding/logo" | "/branding/theme.css"
   readonly type: string
   readonly bytes: Uint8Array
 }
 
-export type Branding = { readonly theme: Theme; readonly pictures: ReadonlyArray<Picture> }
+export type Branding = {
+  readonly theme: Theme
+  readonly apps: Readonly<Record<string, Theme>>
+  readonly pictures: ReadonlyArray<Picture>
+}
 
 const extensionOf = (file: string): string => file.slice(file.lastIndexOf(".") + 1).toLowerCase()
 
@@ -60,14 +65,21 @@ export const readBranding = Effect.fn("BrandingSettings.read")(function* (appNam
   const dark = yield* Config.schema(DarkAccent, "OIDC_ACCENT_DARK").pipe(
     Config.withDefault(DarkAccent.make(defaultTheme.palette.dark.accent)),
   )
-  const theme: Theme = {
+  const base: Theme = {
     palette: palettes(light, dark),
     ...(Option.isSome(logo) ? { logo: { source: LOGO, text: appName } } : {}),
     ...(Option.isSome(background) ? { background: BACKGROUND } : {}),
   }
+  const { apps, stylesheet, theme } = yield* readThemes(base)
+  const css = Option.map(stylesheet, (bytes): Picture => ({
+    path: "/branding/theme.css",
+    type: "text/css",
+    bytes,
+  }))
   const branding: Branding = {
     theme,
-    pictures: [...Option.toArray(logo), ...Option.toArray(background)],
+    apps,
+    pictures: [...Option.toArray(logo), ...Option.toArray(background), ...Option.toArray(css)],
   }
 
   return branding

@@ -73,6 +73,7 @@ import * as PasswordRoutes from "../pages/PasswordRoutes.ts"
 import * as PictureRoutes from "../pages/PictureRoutes.ts"
 import * as ProductPages from "../pages/ProductPages.ts"
 import * as SignInRoutes from "../pages/SignInRoutes.ts"
+import * as ThemeRoutes from "../admin/ThemeRoutes.ts"
 import * as StepChecker from "../access/StepChecker.ts"
 import { StepFlow } from "@effect-oidc/provider/steps/StepFlow"
 import * as StepRoutes from "@effect-oidc/provider/steps/StepRoutes"
@@ -315,6 +316,7 @@ export const layer = Layer.mergeAll(
   AccountRoutes.layer,
   PasswordRoutes.layer,
   AdminRoutes.layer,
+  ThemeRoutes.layer,
   ApiRoutes.layer,
   DirectoryRoutes.layer,
   ProvisioningRoutes.layer,

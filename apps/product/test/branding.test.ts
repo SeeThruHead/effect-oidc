@@ -19,7 +19,7 @@ const fileNamed = Effect.fnUntraced(function* (name: string, size = 3) {
 layer(BunServices.layer)("branding", (it) => {
   it.effect("is the default theme and no pictures when nothing is set", () =>
     Effect.gen(function* () {
-      assert.deepStrictEqual(yield* read({}), { theme: defaultTheme, pictures: [] })
+      assert.deepStrictEqual(yield* read({}), { theme: defaultTheme, apps: {}, pictures: [] })
     }),
   )
 

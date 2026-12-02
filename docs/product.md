@@ -57,12 +57,45 @@ The file is read into memory, about 120 MB for DB-IP's. The pages credit whoever
 
 ### Looks
 
-| Setting                | Default   | What                                                 |
-| ---------------------- | --------- | ---------------------------------------------------- |
-| `OIDC_ACCENT`          | `#3056d3` | accent colour; refused if it cannot be read on white |
-| `OIDC_ACCENT_DARK`     | `#8aa5ff` | the same on dark pages                               |
-| `OIDC_LOGO_FILE`       | none      | png, jpg, webp or svg, up to 2 MB                    |
-| `OIDC_BACKGROUND_FILE` | none      | the same, behind the sign-in pages                   |
+| Setting                | Default   | What                                                                 |
+| ---------------------- | --------- | -------------------------------------------------------------------- |
+| `OIDC_ACCENT`          | `#3056d3` | accent colour; refused if it cannot be read on white                 |
+| `OIDC_ACCENT_DARK`     | `#8aa5ff` | the same on dark pages                                               |
+| `OIDC_LOGO_FILE`       | none      | png, jpg, webp or svg, up to 2 MB                                    |
+| `OIDC_BACKGROUND_FILE` | none      | the same, behind the sign-in pages                                   |
+| `OIDC_THEME_DIR`       | none      | a folder with `theme.json` and `theme.css`, either or both, as below |
+
+`theme.json` sets any of these; what it leaves out stays as above. The product does not start on a theme whose text,
+links, buttons or errors cannot be read on its card (4.5:1), or whose lines cannot be seen (3:1).
+
+```json
+{
+  "light": {
+    "back": "#f4f5f7",
+    "panel": "#ffffff",
+    "text": "#16181d",
+    "soft": "#5b6270",
+    "line": "#8a909c",
+    "accent": "#3056d3",
+    "danger": "#b3261e"
+  },
+  "dark": { "accent": "#8aa5ff" },
+  "shape": { "font": "Georgia, serif", "radius": 0.5, "spacing": 1, "layout": "center" },
+  "links": [{ "text": "Help", "href": "https://help.example/" }],
+  "lang": "en",
+  "words": { "signIn": "Log in", "toContinueTo": "to go on to {app}" },
+  "languages": { "fr": { "signIn": "Se connecter", "toContinueTo": "pour aller vers {app}" } },
+  "apps": {
+    "grafana": { "light": { "accent": "#c4161c" }, "words": { "signIn": "Sign in to Grafana" } }
+  }
+}
+```
+
+`theme.css` is served from the product's own address after its own styles, so it can change anything they set; pages
+allow no stylesheet from anywhere else, and no script of yours. The words of every page are in
+`packages/provider/src/pages/Words.ts`; the sign-in and consent pages use the language the app asks for in `ui_locales`,
+then `lang`. Under `apps`, an app's id gets its own colours, words and links on its sign-in and consent pages. An admin
+sees every page in every state with the theme, for every app, at `/admin/theme`.
 
 ### Mail
 

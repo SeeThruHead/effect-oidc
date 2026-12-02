@@ -11,6 +11,7 @@ import * as Server from "../src/app/Server.ts"
 import { Settings } from "../src/app/Settings.ts"
 import { NewPassword, Passwords } from "../src/passwords/Passwords.ts"
 import { Users } from "../src/users/Users.ts"
+import { Username } from "../src/users/User.ts"
 import { AuditLog } from "../src/audit/AuditLog.ts"
 import { LinkMail } from "../src/mail/LinkMail.ts"
 import { profile } from "./Domain.ts"
@@ -165,6 +166,40 @@ layer(
     }),
   )
 })
+
+layer(StepChecker.layer.pipe(Layer.provideMerge(Product.layerWith({ OIDC_OPEN_SIGN_UP: "true" }))))(
+  "signing up through the API",
+  (it) => {
+    it.effect("makes the account and signs it in, and says when a name is taken or wrong", () =>
+      Effect.gen(function* () {
+        const checker = yield* Checker
+        const users = yield* Users
+        const join = (username: string) =>
+          checker.answer(asking, null, {
+            _tag: "SignUp",
+            username,
+            firstName: "New",
+            lastName: "Comer",
+          })
+        const joined = yield* join("Newcomer ")
+        const again = yield* join("newcomer")
+        const wrong = yield* join("no spaces allowed")
+        const made = yield* users.named(Username.make("newcomer"))
+
+        assert.deepStrictEqual(yield* checker.begin(asking), {
+          _tag: "SignIn",
+          methods: ["passkey", "sign_up"],
+        })
+        assert.strictEqual(
+          joined._tag === "Checked" ? joined.verified.account : "",
+          Option.getOrThrow(made).id,
+        )
+        assert.include(JSON.stringify(again), "belongs to someone else")
+        assert.include(JSON.stringify(wrong), "not_allowed")
+      }),
+    )
+  },
+)
 
 describe("a front end of the product's own", () => {
   layer(BunServices.layer)("set by OIDC_FRONT_END", (it) => {

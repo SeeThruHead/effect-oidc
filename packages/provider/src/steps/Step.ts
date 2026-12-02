@@ -16,7 +16,14 @@ export type ProblemCode = typeof ProblemCode.Type
 export const Problem = Schema.Struct({ code: ProblemCode, words: Schema.String })
 export type Problem = typeof Problem.Type
 
-export const Method = Schema.Literals(["password", "passkey", "email_link", "code", "recovery"])
+export const Method = Schema.Literals([
+  "password",
+  "passkey",
+  "email_link",
+  "code",
+  "recovery",
+  "sign_up",
+])
 export type Method = typeof Method.Type
 
 export const Reason = Schema.Literals(["first", "prompt_login", "max_age", "again"])
@@ -83,6 +90,7 @@ export const Answer = Schema.TaggedUnion({
   PasskeyOptions: {},
   Passkey: { assertion: Schema.Json },
   EmailLink: { address: Schema.String },
+  SignUp: { username: Schema.String, firstName: Schema.String, lastName: Schema.String },
   KeepAccount: {},
   OtherAccount: {},
   Consent: { scopes: Schema.Array(Schema.String) },

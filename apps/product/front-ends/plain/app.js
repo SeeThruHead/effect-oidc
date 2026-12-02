@@ -11,8 +11,8 @@ const escape = (text) =>
 
 const said = (problem) => (problem ? `<p role="alert">${escape(problem.words)}</p>` : "")
 
-const button = (answer, text, kind = "") =>
-  `<button type="button" class="${kind}" data-answer='${escape(JSON.stringify(answer))}'>${escape(text)}</button>`
+const button = (answer, text, kind = "", id = "") =>
+  `<button type="button" class="${kind}"${id ? ` id="${id}"` : ""} data-answer='${escape(JSON.stringify(answer))}'>${escape(text)}</button>`
 
 const field = (name, text, type = "text", autocomplete = "off") =>
   `<label>${escape(text)}<input name="${name}" type="${type}" autocomplete="${autocomplete}"></label>`
@@ -26,7 +26,7 @@ const reasons = {
 
 const passwordForm = (step) =>
   step.methods.includes("password")
-    ? `<form data-form="Password">${field("username", "Username", "text", "username")}${field("password", "Password", "password", "current-password")}${step.methods.includes("code") ? field("code", "Code, if you have set one up", "text", "one-time-code") : ""}<button class="main">Sign in with a password</button></form>`
+    ? `<form data-form="Password">${field("username", "Username", "text", "username")}${field("password", "Password", "password", "current-password")}${step.methods.includes("code") ? field("code", "Code, if you have set one up", "text", "one-time-code") : ""}<button class="main" id="sign-in">Sign in with a password</button></form>`
     : ""
 
 const linkForm = (step) =>
@@ -50,7 +50,7 @@ const pages = {
   ChooseAccount: (step) =>
     `<h1>You are signed in${step.name ? ` as ${escape(step.name)}` : ""}</h1><p>Go on with the account you are signed in to, or use another.</p>${button({ _tag: "KeepAccount" }, "Continue with this account", "main")}${button({ _tag: "OtherAccount" }, "Use another account")}`,
   Consent: (step) =>
-    `<h1>Allow ${escape(step.app.name)}?</h1><p>It asks to use this from ${escape(step.name ?? step.account)}.</p><ul>${step.scopes.map((scope) => `<li>${escape(scope)}</li>`).join("")}</ul>${button({ _tag: "Consent", scopes: step.scopes }, "Allow", "main")}${button({ _tag: "Deny" }, "Deny")}`,
+    `<h1>Allow ${escape(step.app.name)}?</h1><p>It asks to use this from ${escape(step.name ?? step.account)}.</p><ul>${step.scopes.map((scope) => `<li>${escape(scope)}</li>`).join("")}</ul>${button({ _tag: "Consent", scopes: step.scopes }, "Allow", "main", "allow")}${button({ _tag: "Deny" }, "Deny")}`,
   Gone: (step) =>
     `<h1>This sign-in is over</h1>${step.next ? `<p><a href="${escape(step.next)}">Start again</a></p>` : "<p>Go back to the app to start again.</p>"}`,
   Failed: (step) => `<h1>Something went wrong</h1>${said(step.problem)}`,

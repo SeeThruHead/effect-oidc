@@ -14,6 +14,7 @@ fi
 case "$1" in
   fapi2-*) plan="$1-final-test-plan" ;;
   fapi-ciba-*) plan="fapi-ciba-id1-test-plan" ;;
+  basic-themed) plan="oidcc-basic-certification-test-plan" ;;
   *) plan="oidcc-$1-certification-test-plan" ;;
 esac
 CIBA_MODE="${1#fapi-ciba-}" PLAN="$plan" OUTPUT="../../conformance-results/$1.json" bun tools/suite.ts

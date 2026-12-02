@@ -84,6 +84,7 @@ from, what Warning, Review and Skipped mean, and every test that is not a plain 
 | Plan                               | What                                        |
 | ---------------------------------- | ------------------------------------------- |
 | `basic`                            | Basic OP: the code flow                     |
+| `basic-themed`                     | Basic OP again, with a theme on every page  |
 | `implicit`                         | Implicit OP                                 |
 | `hybrid`                           | Hybrid OP                                   |
 | `config`                           | Config OP: discovery                        |

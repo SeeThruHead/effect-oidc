@@ -21,6 +21,7 @@ The FAPI-CIBA plans run with Caddy in front, which asks for client certificates 
 | Plan | Suite | Passed | Warning | Review | Skipped | Failed | Commit | Date | Run |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | basic | release-v5.3.5 | 30 | 0 | 4 | 1 | 0 | [81cd99f](https://github.com/SeeThruHead/effect-oidc/commit/81cd99fcf6366c0f72991708c69dffc828b9e385) | 2026-12-01 | [run](https://github.com/SeeThruHead/effect-oidc/actions/runs/46759432694) |
+| basic-themed | release-v5.3.5 | 30 | 0 | 4 | 1 | 0 | [b9e3d6c](https://github.com/SeeThruHead/effect-oidc/commit/b9e3d6c6a30d9b20810babdce99d376ff7e87c3a-dirty) | 2026-12-02 | by hand |
 | implicit | release-v5.3.5 | 46 | 0 | 6 | 6 | 0 | [81cd99f](https://github.com/SeeThruHead/effect-oidc/commit/81cd99fcf6366c0f72991708c69dffc828b9e385) | 2026-12-01 | [run](https://github.com/SeeThruHead/effect-oidc/actions/runs/46759432694) |
 | hybrid | release-v5.3.5 | 84 | 0 | 9 | 9 | 0 | [81cd99f](https://github.com/SeeThruHead/effect-oidc/commit/81cd99fcf6366c0f72991708c69dffc828b9e385) | 2026-12-01 | [run](https://github.com/SeeThruHead/effect-oidc/actions/runs/46759432694) |
 | config | release-v5.3.5 | 1 | 0 | 0 | 0 | 0 | [81cd99f](https://github.com/SeeThruHead/effect-oidc/commit/81cd99fcf6366c0f72991708c69dffc828b9e385) | 2026-12-01 | [run](https://github.com/SeeThruHead/effect-oidc/actions/runs/46759432694) |
@@ -43,6 +44,11 @@ The FAPI-CIBA plans run with Caddy in front, which asks for client certificates 
 | basic | review | oidcc-ensure-registered-redirect-uri |  |
 | basic | skipped | oidcc-unsigned-request-object-supported-correctly-or-rejected-as-unsupported |  |
 | basic | review | oidcc-ensure-request-object-with-redirect-uri |  |
+| basic-themed | review | oidcc-prompt-login |  |
+| basic-themed | review | oidcc-max-age-1 |  |
+| basic-themed | review | oidcc-ensure-registered-redirect-uri |  |
+| basic-themed | skipped | oidcc-unsigned-request-object-supported-correctly-or-rejected-as-unsupported |  |
+| basic-themed | review | oidcc-ensure-request-object-with-redirect-uri |  |
 | implicit | review | oidcc-prompt-login |  |
 | implicit | review | oidcc-max-age-1 |  |
 | implicit | review | oidcc-ensure-registered-redirect-uri |  |

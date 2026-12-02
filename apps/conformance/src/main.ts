@@ -38,6 +38,13 @@ import { Authenticator } from "@effect-oidc/provider/pages/Authenticator"
 import * as InteractionRoutes from "@effect-oidc/provider/pages/InteractionRoutes"
 import * as LogoutRoutes from "@effect-oidc/provider/pages/LogoutRoutes"
 import { Pages } from "@effect-oidc/provider/pages/Pages"
+import {
+  DarkAccent,
+  ImageSource,
+  LightAccent,
+  palettes,
+  type Theme,
+} from "@effect-oidc/provider/pages/Theme"
 import { Connector } from "@effect-oidc/provider/outgoing/Connector"
 import { Outgoing } from "@effect-oidc/provider/outgoing/Outgoing"
 import { BunCrypto, BunDns, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
@@ -91,6 +98,13 @@ const AnyPassword = Layer.succeed(
   }),
 )
 
+const theme: Theme = {
+  palette: palettes(LightAccent.make("#7a1f5c"), DarkAccent.make("#ffb3e1")),
+  shape: { font: "Georgia, serif", radius: 0, spacing: 1.25, layout: "start" },
+  links: [{ text: "Help", href: ImageSource.make("https://help.example/") }],
+  words: { toContinueTo: "to go on to {app}" },
+}
+
 const Keys = Layer.unwrap(
   Effect.map(Jwk.generateSecret("dir"), (wrappingKey) =>
     RotatingKeys.layer({
@@ -124,6 +138,7 @@ const server = Effect.gen(function* () {
   const managed = features.includes("session")
 
   const dynamic = features.includes("dynamic")
+  const themed = features.includes("themed")
 
   const signing = features.includes("fapi-message-signing")
 
@@ -257,7 +272,7 @@ const server = Effect.gen(function* () {
         ...(ciba ? { certificateHeader: "x-forwarded-tls-client-cert" } : {}),
       }),
     ),
-    Layer.provide([Core, Pages.layer, AnyPassword]),
+    Layer.provide([Core, themed ? Pages.layerThemed(theme) : Pages.layer, AnyPassword]),
     Layer.provide(CibaApprovals.layerApprovers),
   )
 

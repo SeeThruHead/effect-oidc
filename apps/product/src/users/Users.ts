@@ -63,6 +63,7 @@ export class Users extends Context.Service<
       id?: AccountId,
     ) => Effect.Effect<User, NameTaken | UsersUnavailable>
     readonly update: (id: AccountId, profile: Profile) => Effect.Effect<User, UserError>
+    readonly confirmEmail: (id: AccountId, address: Email) => Effect.Effect<void, UsersUnavailable>
     readonly remove: (id: AccountId) => Effect.Effect<void, UsersUnavailable>
     readonly find: (id: AccountId) => Effect.Effect<Option.Option<User>, UsersUnavailable>
     readonly named: (username: Username) => Effect.Effect<Option.Option<User>, UsersUnavailable>
@@ -131,6 +132,20 @@ export class Users extends Context.Service<
         return Option.getOrElse(changed, () => user)
       }, settle)
 
+      const confirmEmail = Effect.fn("Users.confirmEmail")(function* (
+        id: AccountId,
+        address: Email,
+      ) {
+        yield* table.change(id, (current) => {
+          const value: User = {
+            ...current,
+            emailVerified: current.emailVerified || current.email === address,
+          }
+
+          return { value, result: value }
+        })
+      }, unavailable)
+
       const remove = Effect.fn("Users.remove")(function* (id: AccountId) {
         const found = yield* table.find(id)
         yield* Effect.transposeOption(Option.map(found, (user) => release(namesOf(user))))
@@ -147,6 +162,7 @@ export class Users extends Context.Service<
       return Users.of({
         create,
         update,
+        confirmEmail,
         remove,
         find,
         named: (username) => holding(usernameKey(username)),

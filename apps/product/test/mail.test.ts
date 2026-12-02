@@ -133,6 +133,58 @@ layer(Posting)("link mail", (it) => {
     }),
   )
 
+  it.effect("to sign in goes only to an address that is verified", () =>
+    Effect.gen(function* () {
+      const linkMail = yield* LinkMail
+      const users = yield* Users
+      const unsure = yield* users.create(profile("mail-unsure", { emailVerified: false }))
+      yield* linkMail.request({ account: unsure.id, purpose: "sign-in" })
+      yield* linkMail.requestFor(Email.make("mail-unsure@example.com"))
+      yield* settle
+
+      assert.deepStrictEqual(yield* mailsTo("mail-unsure@example.com"), [])
+    }),
+  )
+
+  it.effect("as an invite verifies the address it went to, once it is opened", () =>
+    Effect.gen(function* () {
+      const linkMail = yield* LinkMail
+      const links = yield* OneTimeLinks
+      const users = yield* Users
+      const eve = yield* users.create(profile("mail-eve", { emailVerified: false }))
+      yield* linkMail.request({ account: eve.id, purpose: "invite" })
+      yield* linkMail.request({ account: eve.id, purpose: "sign-in" })
+      yield* settle
+      const [invite] = yield* mailsTo("mail-eve@example.com")
+      yield* links.use(tokenIn(invite))
+      const opened = yield* users.find(eve.id)
+      yield* passMinutes(1)
+      yield* linkMail.request({ account: eve.id, purpose: "sign-in" })
+      yield* settle
+
+      assert.isTrue(Option.getOrThrow(opened).emailVerified)
+      assert.lengthOf(yield* mailsTo("mail-eve@example.com"), 2)
+    }),
+  )
+
+  it.effect("as an invite verifies nothing when the address changed after it went", () =>
+    Effect.gen(function* () {
+      const linkMail = yield* LinkMail
+      const links = yield* OneTimeLinks
+      const users = yield* Users
+      const fay = yield* users.create(profile("mail-fay", { emailVerified: false }))
+      yield* linkMail.request({ account: fay.id, purpose: "invite" })
+      yield* settle
+      const [invite] = yield* mailsTo("mail-fay@example.com")
+      const { createdAt: _, id, ...kept } = fay
+      yield* users.update(id, { ...kept, email: Email.make("fay-new@example.com") })
+      yield* links.use(tokenIn(invite))
+      const opened = yield* users.find(id)
+
+      assert.isFalse(Option.getOrThrow(opened).emailVerified)
+    }),
+  )
+
   it.effect("is tried again after a passing failure, and not after a refusal", () =>
     Effect.gen(function* () {
       const linkMail = yield* LinkMail

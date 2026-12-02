@@ -45,7 +45,9 @@ const NoPictures = Layer.mock(Pictures, { addressFor: () => Effect.succeedNone }
 export const layer = Accounts.layer.pipe(
   Layer.provide(NoPictures),
   Layer.provideMerge(
-    Layer.mergeAll(Users.layer, Groups.layer, OneTimeLinks.layer, AuditLog.layer, Endings.layer),
+    Layer.mergeAll(Groups.layer, OneTimeLinks.layer, AuditLog.layer, Endings.layer).pipe(
+      Layer.provideMerge(Users.layer),
+    ),
   ),
   Layer.provideMerge(Secrets.layer),
   Layer.provideMerge(Breakable),

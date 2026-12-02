@@ -2,6 +2,8 @@ import { Endings } from "@effect-oidc/provider/account/Endings"
 import { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import * as Table from "@effect-oidc/provider/storage/Table"
+import { Email } from "../users/User.ts"
+import { Users } from "../users/Users.ts"
 import { Context, DateTime, Effect, Layer, Option, Schema, type Duration } from "effect"
 
 export const LinkToken = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/)).pipe(
@@ -17,6 +19,7 @@ const Link = Schema.Struct({
   purpose: Purpose,
   asOf: Schema.Int.pipe(Schema.withDecodingDefaultKey(Effect.succeed(0))),
   expiresAt: Schema.DateTimeUtc,
+  sentTo: Schema.optionalKey(Email),
 })
 export type Link = typeof Link.Type
 
@@ -51,6 +54,7 @@ export class OneTimeLinks extends Context.Service<
       account: AccountId,
       purpose: Purpose,
       lifetime: Duration.Duration,
+      sentTo?: Email,
     ) => Effect.Effect<LinkToken, LinksUnavailable>
     readonly use: (token: LinkToken) => Effect.Effect<Link, LinkGone | LinksUnavailable>
   }
@@ -59,16 +63,23 @@ export class OneTimeLinks extends Context.Service<
     OneTimeLinks,
     Effect.gen(function* () {
       const endings = yield* Endings
+      const users = yield* Users
       const secrets = yield* Secrets
       const table = yield* Table.makeSecret("one-time-links", Link)
 
       const make = Effect.fn("OneTimeLinks.make")(
-        function* (account: AccountId, purpose: Purpose, lifetime: Duration.Duration) {
+        function* (
+          account: AccountId,
+          purpose: Purpose,
+          lifetime: Duration.Duration,
+          sentTo?: Email,
+        ) {
           const token = yield* secrets.mint((text) => LinkToken.make(text))
           const now = yield* DateTime.now
           const expiresAt = DateTime.addDuration(now, lifetime)
           const { times: asOf } = yield* endings.of(account)
-          yield* table.insert(token, { account, purpose, asOf, expiresAt }, { expiresAt })
+          const link = { account, purpose, asOf, expiresAt, ...(sentTo ? { sentTo } : {}) }
+          yield* table.insert(token, link, { expiresAt })
 
           return token
         },
@@ -84,6 +95,8 @@ export class OneTimeLinks extends Context.Service<
 
         const { times } = yield* endings.of(live.value.account)
         if (live.value.asOf < times) return yield* new LinkGone()
+        const { account, sentTo } = live.value
+        if (sentTo !== undefined) yield* users.confirmEmail(account, sentTo)
 
         return live.value
       }, settle)

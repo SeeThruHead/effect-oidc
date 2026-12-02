@@ -43,7 +43,7 @@ export type RegistrationError = InvalidClientMetadata | InvalidRedirectUri | Rec
 
 export type RegistrationCheck = (
   registration: Registration,
-) => Effect.Effect<void, InvalidClientMetadata | InvalidRedirectUri>
+) => Effect.Effect<void, InvalidClientMetadata | InvalidRedirectUri | RecordsError>
 
 export type Issued = {
   readonly registered: Registered
@@ -143,7 +143,7 @@ export class Registrations extends Context.Service<
           return uris
         })
 
-        const read = Effect.fnUntraced(function* (metadata: Schema.Json) {
+        const read = Effect.fnUntraced(function* (metadata: Schema.Json, before?: Client) {
           const given = yield* Schema.decodeUnknownEffect(Schema.JsonObject)(metadata).pipe(
             Effect.mapError(() => refuse("client metadata is a JSON object")),
           )
@@ -154,6 +154,15 @@ export class Registrations extends Context.Service<
             given,
             known,
             redirectUris: yield* redirectUrisOf(known),
+            ...(before
+              ? {
+                  before: {
+                    client: before.id,
+                    given: before.metadata,
+                    redirectUris: before.redirectUris,
+                  },
+                }
+              : {}),
           }
           const extra = yield* checks.all
           yield* checkOffered(known)
@@ -211,7 +220,8 @@ export class Registrations extends Context.Service<
           registered: Registered,
           metadata: Schema.Json,
         ) {
-          const wanted = yield* read(metadata)
+          const current = yield* clients.find(registered.client)
+          const wanted = yield* read(metadata, Option.getOrUndefined(current))
 
           return yield* issue(registered.client, registered.issuedAt, wanted)
         })

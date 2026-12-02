@@ -2,7 +2,7 @@ import type { Client } from "../../client/Client.ts"
 import type { AccountId, SessionId } from "../../identifier/Ids.ts"
 import { ProviderConfig } from "../../configuration/ProviderConfig.ts"
 import { Secrets } from "../../storage/Secrets.ts"
-import { Subjects } from "../../account/Subjects.ts"
+import { Subjects, SubjectsUnavailable } from "../../account/Subjects.ts"
 import { TokenSigner, type SigningFailed } from "../../token/TokenSigner.ts"
 import { Context, DateTime, Effect, Layer } from "effect"
 
@@ -17,7 +17,7 @@ export class LogoutTokens extends Context.Service<
       readonly client: Client
       readonly account: AccountId
       readonly session?: SessionId
-    }) => Effect.Effect<string, SigningFailed>
+    }) => Effect.Effect<string, SigningFailed | SubjectsUnavailable>
   }
 >()("@effect-oidc/provider/back-channel-logout/LogoutTokens") {
   static readonly layer = Layer.effect(

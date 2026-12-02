@@ -47,10 +47,10 @@ const pages = {
   PasskeyChallenge: () => `<h1>Use your passkey</h1><p>Follow what your browser asks.</p>`,
   LinkSent: () =>
     `<h1>Check your mail</h1><p>If that address has an account, a link is on its way.</p>`,
-  ChooseAccount: () =>
-    `<h1>You are signed in</h1><p>Go on with the account you are signed in to, or use another.</p>${button({ _tag: "KeepAccount" }, "Continue with this account", "main")}${button({ _tag: "OtherAccount" }, "Use another account")}`,
+  ChooseAccount: (step) =>
+    `<h1>You are signed in${step.name ? ` as ${escape(step.name)}` : ""}</h1><p>Go on with the account you are signed in to, or use another.</p>${button({ _tag: "KeepAccount" }, "Continue with this account", "main")}${button({ _tag: "OtherAccount" }, "Use another account")}`,
   Consent: (step) =>
-    `<h1>Allow ${escape(step.app.name)}?</h1><p>It asks to use this from ${escape(step.account)}.</p><ul>${step.scopes.map((scope) => `<li>${escape(scope)}</li>`).join("")}</ul>${button({ _tag: "Consent", scopes: step.scopes }, "Allow", "main")}${button({ _tag: "Deny" }, "Deny")}`,
+    `<h1>Allow ${escape(step.app.name)}?</h1><p>It asks to use this from ${escape(step.name ?? step.account)}.</p><ul>${step.scopes.map((scope) => `<li>${escape(scope)}</li>`).join("")}</ul>${button({ _tag: "Consent", scopes: step.scopes }, "Allow", "main")}${button({ _tag: "Deny" }, "Deny")}`,
   Gone: (step) =>
     `<h1>This sign-in is over</h1>${step.next ? `<p><a href="${escape(step.next)}">Start again</a></p>` : "<p>Go back to the app to start again.</p>"}`,
   Failed: (step) => `<h1>Something went wrong</h1>${said(step.problem)}`,

@@ -2,7 +2,8 @@ import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
 import { Context, DateTime, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
 import { answer as reply } from "../endpoint/Endpoint.ts"
-import { BrowserToken, InteractionId, Scope } from "../identifier/Ids.ts"
+import { AccountProvider } from "../account/AccountProvider.ts"
+import { AccountId, BrowserToken, InteractionId, Scope } from "../identifier/Ids.ts"
 import { WebUrl } from "../identifier/Uris.ts"
 import {
   InteractionGone,
@@ -135,8 +136,15 @@ const Checking = Layer.effect(
   }),
 )
 
+const People = AccountProvider.layerStatic([
+  ada,
+  { id: AccountId.make("bea"), claims: { preferred_username: "bea" } },
+  { id: AccountId.make("odd"), claims: { name: 5 } },
+  { id: AccountId.make("bare"), claims: { email: "bare@example.com" } },
+])
+
 const Live = StepFlow.layer.pipe(
-  Layer.provide([Faked, Checking]),
+  Layer.provide([Faked, Checking, People]),
   Layer.provideMerge(Seen.layer),
   Layer.provideMerge(Foundation.layer()),
   Layer.provide(BunCrypto.layer),
@@ -294,6 +302,26 @@ layer(Live)("a sign-in, step by step", (it) => {
     }),
   )
 
+  it.effect("names the account it asks about, where the account has a name", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      const names = yield* Effect.forEach(
+        ["ada", "bea", "odd", "bare", "nobody"],
+        Effect.fnUntraced(function* (who, index) {
+          yield* showing(shownWith({ _tag: "Account", current: AccountId.make(who) }))
+          const step = yield* flow.current(askedAt(`named${index}`))
+
+          return step._tag === "ChooseAccount" ? (step.name ?? null) : "not asked"
+        }),
+      )
+      yield* showing(shownWith({ _tag: "Login", current: ada.id }))
+      const again = yield* flow.current(askedAt("named-again"))
+
+      assert.deepStrictEqual(names, ["Ada Lovelace", "bea", null, null, null])
+      assert.include(again, { again: ada.id, name: "Ada Lovelace" })
+    }),
+  )
+
   it.effect("offers to keep the account, or to sign in as another", () =>
     Effect.gen(function* () {
       const flow = yield* StepFlow
@@ -368,6 +396,7 @@ layer(Live)("a sign-in, step by step", (it) => {
         expiresAt,
         uiLocales: [],
         account: ada.id,
+        name: "Ada Lovelace",
         scopes: [Scope.make("openid"), Scope.make("email")],
         details: ["Pay 5"],
       })

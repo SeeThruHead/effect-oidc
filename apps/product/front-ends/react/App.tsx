@@ -133,7 +133,7 @@ const Asking = ({
   if (step._tag === "ChooseAccount")
     return (
       <>
-        <h1>You are signed in</h1>
+        <h1>You are signed in{step.name === undefined ? "" : ` as ${step.name}`}</h1>
         <p>Go on with the account you are signed in to, or use another.</p>
         <button type="button" className="main" onClick={() => answer({ _tag: "KeepAccount" })}>
           Continue with this account
@@ -147,7 +147,7 @@ const Asking = ({
     return (
       <>
         <h1>Allow {step.app.name}?</h1>
-        <p>It asks to use this from {step.account}.</p>
+        <p>It asks to use this from {step.name ?? step.account}.</p>
         <ul>
           {step.scopes.map((scope) => (
             <li key={scope}>{scope}</li>

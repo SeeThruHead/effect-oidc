@@ -146,7 +146,7 @@ describe("a reply", () => {
       assert.strictEqual(headers.get("referrer-policy"), "no-referrer")
       assert.strictEqual(
         headers.get("content-security-policy"),
-        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' https: data:; script-src 'none'; connect-src 'none'; frame-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+        "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; script-src 'none'; connect-src 'none'; frame-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
       )
     }),
   )

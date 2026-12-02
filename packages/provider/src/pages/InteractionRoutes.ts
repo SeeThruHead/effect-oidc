@@ -35,6 +35,9 @@ const visitOf = Effect.gen(function* () {
 
 const secret = { redactedParams: ["id"] }
 
+const localesOf = ({ request }: Shown): ReadonlyArray<string> =>
+  (request.uiLocales ?? "").split(" ").filter((tag) => tag !== "")
+
 const form = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 
 export type FrontEnd = { readonly frontEnd?: string }
@@ -78,6 +81,7 @@ export const layer = Layer.effectDiscard(
             ? { account: shown.question.current, action: pathTo(visit.interaction, "/keep") }
             : undefined,
         problem,
+        locales: localesOf(shown),
       })
 
     const questionPage = (visit: Visit, shown: Shown): string => {
@@ -90,6 +94,7 @@ export const layer = Layer.effectDiscard(
         details: shown.details,
         action: pathTo(visit.interaction, "/consent"),
         cancel: pathTo(visit.interaction, "/deny"),
+        locales: localesOf(shown),
       })
     }
 

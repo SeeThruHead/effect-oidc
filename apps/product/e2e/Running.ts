@@ -32,12 +32,39 @@ const app = Client.make({
   metadata: {},
 })
 
+const FRONT_END = new URL("../front-ends/plain", import.meta.url).pathname
+
+export const frontEnd = `${origin}/ui/`
+
+const FRONT_END_FILES = [
+  ["/ui/", "index.html", "text/html; charset=utf-8"],
+  ["/ui/app.js", "app.js", "text/javascript"],
+  ["/ui/style.css", "style.css", "text/css"],
+] as const
+
+const FRONT_END_HEADERS = {
+  "content-security-policy": `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https:; connect-src ${origin}; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`,
+  "referrer-policy": "no-referrer",
+  "x-content-type-options": "nosniff",
+}
+
 const App = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
     const clients = yield* Table.make("clients", Client)
     yield* Effect.orDie(clients.put(app.id, app, {}))
     yield* router.add("GET", "/app/callback", HttpServerResponse.text("back in the app"))
+    yield* Effect.forEach(FRONT_END_FILES, ([path, file, type]) =>
+      router.add(
+        "GET",
+        path,
+        Effect.map(
+          Effect.promise(() => Bun.file(`${FRONT_END}/${file}`).text()),
+          (text) =>
+            HttpServerResponse.text(text, { contentType: type, headers: FRONT_END_HEADERS }),
+        ),
+      ),
+    )
   }),
 )
 

@@ -48,9 +48,13 @@ export const setPassword = Effect.fnUntraced(function* (
 
 export const CHANGE = "Change the password"
 
-export const withPassword = Effect.fnUntraced(function* (username: string, password: string) {
+export const withPassword = Effect.fnUntraced(function* (
+  username: string,
+  password: string,
+  more: Readonly<Record<string, string>> = {},
+) {
   const { id } = yield* Effect.flatMap(
-    asAdmin("users/create", { profile: profile(username) }),
+    asAdmin("users/create", { profile: { ...profile(username), ...more } }),
     Schema.decodeUnknownEffect(Made),
   )
   const link = yield* Effect.flatMap(

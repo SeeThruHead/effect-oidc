@@ -3,11 +3,13 @@ import { ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import * as Table from "@effect-oidc/provider/storage/Table"
 import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
 import { BunHttpServer, BunServices } from "@effect/platform-bun"
-import { ConfigProvider, Context, Effect, FileSystem, Layer, Schema } from "effect"
+import { ConfigProvider, Context, Effect, FileSystem, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
+import { OtlpExporter } from "effect/observability"
 import { chromium, type BrowserContext, type Page } from "playwright"
 import * as Server from "../src/app/Server.ts"
 import { Settings } from "../src/app/Settings.ts"
+import * as Telemetry from "../src/app/Telemetry.ts"
 
 const PORT = 18_090
 
@@ -58,6 +60,7 @@ export class Running extends Context.Service<
     readonly setupLink: Effect.Effect<string>
     readonly adminToken: Effect.Effect<string>
     readonly newPerson: Effect.Effect<BrowserContext, BrowserFailed>
+    readonly flush: Effect.Effect<void>
   }
 >()("@effect-oidc/product/e2e/Running") {
   static readonly layerWith = (changes: Readonly<Record<string, string>>) =>
@@ -92,13 +95,16 @@ export class Running extends Context.Service<
           ),
           Layer.provide(BunServices.layer),
         )
+        const telemetry = yield* Layer.build(Telemetry.layer.pipe(Layer.provide(Configured)))
         yield* Layer.build(
           HttpRouter.serve(App.pipe(Layer.provideMerge(Server.layer))).pipe(
             Layer.provide(BunHttpServer.layer({ port: PORT })),
             Layer.provide(Configured),
             Layer.provide(BunServices.layer),
+            Layer.provide(Layer.succeedContext(telemetry)),
           ),
         )
+        const flusher = Context.getOption(telemetry, OtlpExporter.Flusher)
         const browser = yield* launchBrowser
 
         const kept = (name: string) =>
@@ -110,6 +116,7 @@ export class Running extends Context.Service<
           setupLink: kept("setup-link"),
           adminToken: kept("admin-token"),
           newPerson: act(() => browser.newContext()),
+          flush: Option.match(flusher, { onNone: () => Effect.void, onSome: ({ flush }) => flush }),
         })
       }),
     ).pipe(Layer.provide(BunServices.layer))

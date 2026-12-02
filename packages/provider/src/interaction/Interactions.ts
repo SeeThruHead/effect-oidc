@@ -64,6 +64,7 @@ export type Shown = {
   readonly request: AuthorizationRequest
   readonly question: Question
   readonly details: ReadonlyArray<string>
+  readonly expiresAt: DateTime.Utc
 }
 
 type Opened = Omit<Shown, "details"> & {
@@ -162,6 +163,7 @@ export class Interactions extends Context.Service<
           return yield* new InteractionGone(startOf(client))
 
         const opened: Opened = {
+          expiresAt: interaction.expiresAt,
           client,
           request,
           performed,
@@ -213,10 +215,10 @@ export class Interactions extends Context.Service<
       })
 
       const show = Effect.fn("Interactions.show")(function* (visit: Visit) {
-        const { client, question, request } = yield* look(visit)
+        const { client, expiresAt, question, request } = yield* look(visit)
         const details = yield* extensions.describe(request.extensions)
 
-        return { client, question, request, details }
+        return { client, question, request, details, expiresAt }
       }, asInteractionError)
 
       const signIn = Effect.fn("Interactions.signIn")(

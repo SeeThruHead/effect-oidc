@@ -40,6 +40,7 @@ export const passingTables: ReadonlyArray<string> = [
   "federated-tokens",
   "grants",
   "held-sign-ins",
+  "interaction-steps",
   "interactions",
   "logouts",
   "mail-lookups",

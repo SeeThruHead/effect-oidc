@@ -16,6 +16,7 @@ import {
 } from "effect"
 import { Username } from "../users/User.ts"
 import { readBranding, type Branding } from "./BrandingSettings.ts"
+import { readFrontEnd } from "./FrontEndSettings.ts"
 import { readDirectorySettings, type DirectorySettings } from "./DirectorySettings.ts"
 import { readLocationSettings, type LocationSettings } from "./LocationSettings.ts"
 import { readMailSettings, type MailSettings } from "./MailSettings.ts"
@@ -56,6 +57,7 @@ export class Settings extends Context.Service<
     readonly allowedNetworks: Networks
     readonly trustedProxies: number
     readonly otlp: Option.Option<string>
+    readonly frontEnd: Option.Option<string>
     readonly mail: Option.Option<MailSettings>
     readonly directory: Option.Option<DirectorySettings>
     readonly emailSignIn: boolean
@@ -123,6 +125,7 @@ export class Settings extends Context.Service<
         ).pipe(Config.withDefault([])),
         trustedProxies: yield* readTrustedProxies,
         otlp: yield* Config.option(Config.String("OTEL_EXPORTER_OTLP_ENDPOINT")),
+        frontEnd: yield* readFrontEnd(issuer),
       })
     }),
   )

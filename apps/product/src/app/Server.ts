@@ -73,6 +73,10 @@ import * as PasswordRoutes from "../pages/PasswordRoutes.ts"
 import * as PictureRoutes from "../pages/PictureRoutes.ts"
 import * as ProductPages from "../pages/ProductPages.ts"
 import * as SignInRoutes from "../pages/SignInRoutes.ts"
+import * as StepChecker from "../access/StepChecker.ts"
+import { StepFlow } from "@effect-oidc/provider/steps/StepFlow"
+import * as StepRoutes from "@effect-oidc/provider/steps/StepRoutes"
+import { originsBeside } from "./FrontEndSettings.ts"
 import { Visitors } from "../pages/Visitors.ts"
 import { Passwords } from "../passwords/Passwords.ts"
 import { Sealed } from "../passwords/Sealed.ts"
@@ -279,6 +283,21 @@ const Health = Layer.effectDiscard(
   }),
 ).pipe(Layer.provide(Watch))
 
+const Options = Layer.unwrap(
+  Effect.map(Settings, ({ frontEnd }) =>
+    InteractionRoutes.layerOptions({
+      stateCookie: false,
+      ...Option.match(frontEnd, { onNone: () => ({}), onSome: (href) => ({ frontEnd: href }) }),
+    }),
+  ),
+)
+
+const Steps = Layer.unwrap(
+  Effect.map(Settings, ({ frontEnd, issuer }) =>
+    StepRoutes.layer({ origins: originsBeside(issuer, frontEnd) }),
+  ),
+).pipe(Layer.provide(StepFlow.layer), Layer.provide(StepChecker.layer))
+
 const Home = Layer.effectDiscard(
   Effect.gen(function* () {
     const router = yield* HttpRouter.HttpRouter
@@ -305,6 +324,7 @@ export const layer = Layer.mergeAll(
   AuditExport.layer,
   PictureRoutes.layer,
   Api.layer,
+  Steps,
   JsonRoutes.layer,
   McpTools.layer,
   Health,
@@ -313,7 +333,7 @@ export const layer = Layer.mergeAll(
 ).pipe(
   Layer.provide(Actions.layer),
   Layer.provide(Whereabouts.layer),
-  Layer.provide(InteractionRoutes.layerOptions({ stateCookie: false })),
+  Layer.provide(Options),
   Layer.provideMerge(ProductPages.layer),
   Layer.provideMerge(layerCore),
   Layer.provide(NoPasswords),

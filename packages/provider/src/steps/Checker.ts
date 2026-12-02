@@ -15,7 +15,7 @@ export type Asking = {
 }
 
 export type Checked =
-  | { readonly _tag: "Checked"; readonly verified: Verified }
+  | { readonly _tag: "Checked"; readonly verified: Verified & { readonly asOf?: number } }
   | { readonly _tag: "Pending"; readonly prompt: Prompt; readonly state: Schema.Json }
 
 const refused = (prompt: Prompt): Checked => ({ _tag: "Pending", prompt, state: null })

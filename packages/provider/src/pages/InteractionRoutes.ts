@@ -37,15 +37,20 @@ const secret = { redactedParams: ["id"] }
 
 const form = Effect.flatMap(HttpServerRequest.HttpServerRequest, formOf)
 
+export type FrontEnd = { readonly frontEnd?: string }
+
 export const layerOptions = (
-  settings: { readonly stateCookie: boolean } & CertificateHeader & TrustedProxies,
+  settings: { readonly stateCookie: boolean } & CertificateHeader & TrustedProxies & FrontEnd,
 ) =>
   Layer.effect(
     HttpOptions,
     Effect.map(Pages, (pages) =>
       HttpOptions.of({
         ...settings,
-        interactionUrl: (id) => pathTo(id, ""),
+        interactionUrl: (id) =>
+          settings.frontEnd === undefined
+            ? pathTo(id, "")
+            : `${settings.frontEnd}#interaction=${id}`,
         logoutUrl: (id) => `/logout/${id}`,
         loggedOutPage: pages.loggedOut,
         errorPage: pages.error,

@@ -1,0 +1,163 @@
+import { Issuer } from "@effect-oidc/provider/identifier/Uris"
+import { Checker, type Asking } from "@effect-oidc/provider/steps/Checker"
+import { clientWith } from "@effect-oidc/provider/testing/Samples"
+import { BunServices } from "@effect/platform-bun"
+import { assert, describe, layer } from "@effect/vitest"
+import { Effect, Layer, Option, Redacted, Schema } from "effect"
+import { HttpRouter, HttpServer } from "effect/http"
+import * as StepChecker from "../src/access/StepChecker.ts"
+import { originsBeside } from "../src/app/FrontEndSettings.ts"
+import * as Server from "../src/app/Server.ts"
+import { Settings } from "../src/app/Settings.ts"
+import { NewPassword, Passwords } from "../src/passwords/Passwords.ts"
+import { Users } from "../src/users/Users.ts"
+import { profile } from "./Domain.ts"
+import * as Product from "./Product.ts"
+
+const decodePassword = Schema.decodeEffect(NewPassword)
+
+const RIGHT = "the right password, long"
+
+const asking: Asking = {
+  app: clientWith(),
+  loginHint: Option.none(),
+  address: Option.some("192.0.2.9"),
+}
+
+const tried = (username: string, password: string, code?: string) =>
+  Effect.flatMap(Checker, (checker) =>
+    checker.answer(asking, null, {
+      _tag: "Password",
+      username,
+      password: Redacted.make(password),
+      ...(code === undefined ? {} : { code: Redacted.make(code) }),
+    }),
+  )
+
+const frontEndOf = (issuer: string, frontEnd: string) =>
+  Effect.provide(
+    Settings,
+    Product.configured({ OIDC_ISSUER: issuer, OIDC_FRONT_END: frontEnd }),
+  ).pipe(
+    Effect.map(({ frontEnd: kept }) => Option.getOrNull(kept)),
+    Effect.catchTag("SettingsInvalid", ({ setting }) => Effect.succeed(setting)),
+  )
+
+const WithPasswords = StepChecker.layer.pipe(
+  Layer.provideMerge(Product.layerWith({ OIDC_PASSWORDS: "true" })),
+)
+
+describe("signing in to the product through the API", () => {
+  layer(WithPasswords)("with passwords", (it) => {
+    it.effect(
+      "checks the password, with a code where one is given, and says what did not match",
+      () =>
+        Effect.gen(function* () {
+          const users = yield* Users
+          const passwords = yield* Passwords
+          const checker = yield* Checker
+          const ada = yield* users.create(profile("api-ada"))
+          const password = yield* Effect.orDie(decodePassword(RIGHT))
+          yield* passwords.set(ada.id, password)
+          const begun = yield* checker.begin(asking)
+          const right = yield* tried("api-ada", RIGHT)
+          const withCode = yield* tried("api-ada", RIGHT, "123456")
+          const wrong = yield* tried("api-ada", "not it at all")
+          const other = yield* checker.answer(asking, null, { _tag: "PasskeyOptions" })
+
+          assert.deepStrictEqual(begun, { _tag: "SignIn", methods: ["password", "code"] })
+          assert.deepStrictEqual(
+            [right, withCode].map((each) => (each._tag === "Checked" ? each.verified.account : "")),
+            [ada.id, ada.id],
+          )
+          assert.include(JSON.stringify(wrong), "not_matched")
+          assert.include(JSON.stringify(other), "not_allowed")
+        }),
+    )
+  })
+
+  layer(StepChecker.layer.pipe(Layer.provideMerge(Product.layer)))("without passwords", (it) => {
+    it.effect("offers no way to sign in by password", () =>
+      Effect.gen(function* () {
+        const checker = yield* Checker
+
+        assert.deepStrictEqual(yield* checker.begin(asking), { _tag: "SignIn", methods: [] })
+      }),
+    )
+  })
+})
+
+describe("a front end of the product's own", () => {
+  layer(BunServices.layer)("set by OIDC_FRONT_END", (it) => {
+    it.effect(
+      "sits on the issuer's host, or beside it under the same domain, and nowhere else",
+      () =>
+        Effect.gen(function* () {
+          const issuer = "https://id.example.com"
+          const placed = yield* Effect.forEach(
+            [
+              [issuer, "https://id.example.com/ui/"],
+              [issuer, "https://login.example.com/"],
+              [issuer, "https://login.other.com/"],
+              [issuer, "http://login.example.com/"],
+              [issuer, "https://login.example.com/#x"],
+              [issuer, "nonsense"],
+              ["https://example.com", "https://login.example.com/"],
+            ] as const,
+            ([own, frontEnd]) => frontEndOf(own, frontEnd),
+          )
+
+          assert.deepStrictEqual(placed, [
+            "https://id.example.com/ui/",
+            "https://login.example.com/",
+            "OIDC_FRONT_END",
+            "OIDC_FRONT_END",
+            "OIDC_FRONT_END",
+            "OIDC_FRONT_END",
+            "OIDC_FRONT_END",
+          ])
+        }),
+    )
+
+    it.effect("is let in by the API only where it is not the issuer's own origin", () =>
+      Effect.sync(() => {
+        const issuer = Issuer.make("https://id.example.com")
+
+        assert.deepStrictEqual(
+          [
+            originsBeside(issuer, Option.some("https://login.example.com/")),
+            originsBeside(issuer, Option.some("https://id.example.com/ui/")),
+            originsBeside(issuer, Option.none()),
+          ],
+          [["https://login.example.com"], [], []],
+        )
+      }),
+    )
+  })
+})
+
+layer(
+  Product.configured({ OIDC_FRONT_END: "https://id.example/ui/" }).pipe(
+    Layer.provideMerge(BunServices.layer),
+  ),
+)("the product with a front end of its own", (it) => {
+  it.effect("sends people to it, and serves the API it talks to", () =>
+    Effect.gen(function* () {
+      const settings = yield* Settings
+      const { handler } = HttpRouter.toWebHandler(
+        Server.layer.pipe(
+          Layer.provide(Layer.succeed(Settings, settings)),
+          Layer.provide(BunServices.layer),
+          Layer.provide(HttpServer.layerServices),
+        ),
+        { disableLogger: true },
+      )
+      const described = yield* Effect.promise(() =>
+        handler(new Request(`${Product.origin}/api/v1/openapi.json`)),
+      )
+
+      assert.strictEqual(described.status, 200)
+      assert.deepStrictEqual(Option.getOrNull(settings.frontEnd), "https://id.example/ui/")
+    }),
+  )
+})

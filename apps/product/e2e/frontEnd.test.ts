@@ -108,7 +108,7 @@ const frontEndAt = (name: string, slug: string, address: string) => {
         yield* backInTheApp(page)
         const replayed = yield* replay(page, response.url(), id)
 
-        assert.strictEqual(offered, "You are signed in")
+        assert.strictEqual(offered, "You are signed in as A B")
         assert.strictEqual(replayed, 410)
       }),
     )

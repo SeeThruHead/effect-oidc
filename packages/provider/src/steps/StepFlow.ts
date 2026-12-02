@@ -2,6 +2,7 @@ import { Array, Context, Effect, Layer, Option, Schema } from "effect"
 import type { Client } from "../client/Client.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import type { Answer as Reply } from "../endpoint/Endpoint.ts"
+import { AccountProvider } from "../account/AccountProvider.ts"
 import { AccountId, Scope } from "../identifier/Ids.ts"
 import { WebUrl } from "../identifier/Uris.ts"
 import {
@@ -52,6 +53,8 @@ type Common = {
   readonly uiLocales: ReadonlyArray<string>
 }
 
+type Named = { readonly name?: string }
+
 export type Asked = {
   readonly visit: Visit
   readonly address: Option.Option<string>
@@ -98,7 +101,30 @@ const askingOf = ({ address, agent }: Asked, { client, request }: Shown): Asking
   address,
 })
 
-const promptStep = (common: Common, shown: Shown, prompt: Prompt): Step => {
+const whoOf = ({ question }: Shown): AccountId | undefined => {
+  if (question._tag === "Consent") return question.account
+
+  return question.current
+}
+
+const NameClaims = Schema.Struct({
+  name: Schema.optionalKey(Schema.String),
+  preferred_username: Schema.optionalKey(Schema.String),
+})
+
+const decodeNames = Schema.decodeUnknownOption(NameClaims)
+
+const nameIn = (claims: unknown): Named =>
+  Option.match(decodeNames(claims), {
+    onNone: () => ({}),
+    onSome: ({ name, preferred_username }) => {
+      const shown = name ?? preferred_username
+
+      return shown === undefined ? {} : { name: shown }
+    },
+  })
+
+const promptStep = (common: Common, shown: Shown, prompt: Prompt, named: Named): Step => {
   if (prompt._tag !== "SignIn") return { ...common, ...prompt }
   const again = shown.question._tag === "Login" ? shown.question.current : undefined
   const { loginHint } = shown.request
@@ -108,23 +134,24 @@ const promptStep = (common: Common, shown: Shown, prompt: Prompt): Step => {
     ...prompt,
     reason: reasonOf(shown),
     ...(loginHint ? { loginHint } : {}),
-    ...(again ? { again } : {}),
+    ...(again ? { again, ...named } : {}),
   }
 }
 
-const questionStep = (common: Common, shown: Shown, state: State): Step => {
+const questionStep = (common: Common, shown: Shown, state: State, named: Named): Step => {
   const { question } = shown
   if (question._tag === "Consent")
     return {
       ...common,
       _tag: "Consent",
       account: question.account,
+      ...named,
       scopes: shown.request.scopes,
       details: shown.details,
     }
-  if (state.checking !== undefined) return promptStep(common, shown, state.checking.prompt)
+  if (state.checking !== undefined) return promptStep(common, shown, state.checking.prompt, named)
   if (question._tag === "Account")
-    return { ...common, _tag: "ChooseAccount", current: question.current }
+    return { ...common, _tag: "ChooseAccount", current: question.current, ...named }
 
   return { _tag: "Gone" }
 }
@@ -162,6 +189,7 @@ export class StepFlow extends Context.Service<
       const checker = yield* Checker
       const secrets = yield* Secrets
       const table = yield* Table.make("interaction-steps", State)
+      const accounts = yield* AccountProvider
 
       const keyOf = (visit: Visit) => secrets.hash(visit.interaction)
 
@@ -174,7 +202,18 @@ export class StepFlow extends Context.Service<
         return saved
       })
 
-      const stepOf = (visit: Visit, shown: Shown, state: State): Step => {
+      const namedFor = Effect.fnUntraced(function* (shown: Shown) {
+        const who = whoOf(shown)
+        if (who === undefined) return {}
+        const found = yield* accounts.find(who)
+
+        return Option.match(found, {
+          onNone: (): Named => ({}),
+          onSome: ({ claims }) => nameIn(claims),
+        })
+      })
+
+      const stepOf = (visit: Visit, shown: Shown, state: State, named: Named): Step => {
         if (state.decided !== undefined)
           return {
             _tag: "Continue",
@@ -187,7 +226,7 @@ export class StepFlow extends Context.Service<
           uiLocales: localesOf(shown),
         }
 
-        return questionStep(common, shown, state)
+        return questionStep(common, shown, state, named)
       }
 
       const begin = Effect.fnUntraced(function* (asked: Asked, shown: Shown) {
@@ -240,8 +279,9 @@ export class StepFlow extends Context.Service<
       const current = Effect.fn("StepFlow.current")(function* (asked: Asked) {
         const shown = yield* interactions.show(asked.visit)
         const state = yield* stateOf(asked, shown)
+        const named = yield* namedFor(shown)
 
-        return stepOf(asked.visit, shown, state)
+        return stepOf(asked.visit, shown, state, named)
       }, Effect.mapError(settle))
 
       const answer = Effect.fn("StepFlow.answer")(function* (
@@ -251,12 +291,13 @@ export class StepFlow extends Context.Service<
       ) {
         const shown = yield* interactions.show(asked.visit)
         const state = yield* stateOf(asked, shown)
+        const named = yield* namedFor(shown)
         if (state.step !== step || state.decided !== undefined)
-          return stepOf(asked.visit, shown, state)
+          return stepOf(asked.visit, shown, state, named)
 
         const next = yield* decide(asked, shown, state, given)
 
-        return stepOf(asked.visit, shown, next)
+        return stepOf(asked.visit, shown, next, named)
       }, Effect.mapError(settle))
 
       const run = (visit: Visit, decided: Decided) => {

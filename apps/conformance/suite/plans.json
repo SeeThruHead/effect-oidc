@@ -1,5 +1,6 @@
 [
   { "name": "basic", "features": "" },
+  { "name": "basic-themed", "features": "themed" },
   { "name": "implicit", "features": "dynamic" },
   { "name": "hybrid", "features": "dynamic" },
   { "name": "config", "features": "" },

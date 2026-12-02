@@ -56,6 +56,7 @@ const forAdmins: ReadonlyArray<Tab> = [
   { href: "/admin/apis", text: "APIs" },
   { href: "/admin/directory", text: "Directory" },
   { href: "/admin/keys", text: "Keys" },
+  { href: "/admin/theme", text: "Theme" },
   { href: "/admin/audit", text: "Audit log" },
 ]
 

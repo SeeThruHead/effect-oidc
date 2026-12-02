@@ -8,6 +8,7 @@ import { type Method, UnlistedMethods } from "../client/ClientAuthentication.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Table from "../storage/Table.ts"
+import { orServerError } from "../endpoint/OAuthError.ts"
 import { Context, Array, DateTime, Effect, Option, Schema } from "effect"
 
 export const FederatedIdentity = Schema.Struct({
@@ -90,7 +91,10 @@ export class FederatedCredentials extends Context.Service<FederatedCredentials, 
 
           return single_use === undefined || (yield* isFirstUse(client, token))
         },
-        Effect.catch((error) => Effect.as(Effect.logDebug(error), false)),
+        Effect.catchTag(["ClientJwtInvalid", "SchemaError"], (error) =>
+          Effect.as(Effect.logDebug(error), false),
+        ),
+        orServerError,
       )
 
       const method: Method = {

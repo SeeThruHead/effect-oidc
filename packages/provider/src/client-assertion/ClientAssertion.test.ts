@@ -206,11 +206,11 @@ layer(live())("an app that signs an assertion", (it) => {
     }),
   )
 
-  it.effect("is not believed while it cannot be remembered", () =>
+  it.effect("is an outage, not a refusal, while it cannot be remembered", () =>
     Effect.gen(function* () {
-      const believed = yield* Failing.during("insert client-assertions", tried({ b: 1 }))
+      const error = yield* Effect.flip(Failing.during("insert client-assertions", tried({ b: 1 })))
 
-      assert.isFalse(believed)
+      assert.strictEqual(error._tag, "ServerError")
     }),
   )
 

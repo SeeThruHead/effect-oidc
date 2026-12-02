@@ -26,7 +26,7 @@ const isPrivateUseScheme = (url: URL): boolean => url.protocol.includes(".")
 const isRedirectUri = (value: string): boolean => {
   const url = parsed(value)
   if (url === undefined || value.includes("#")) return false
-  if (!isPrintable(value)) return false
+  if (!isPrintable(value) || value.includes("*")) return false
 
   return isWebUrl(value) || isPrivateUseScheme(url)
 }

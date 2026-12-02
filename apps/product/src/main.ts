@@ -1,4 +1,5 @@
 import * as QuietTracer from "@effect-oidc/provider/http/QuietTracer"
+import * as Rising from "@effect-oidc/provider/http/Rising"
 import { BunCrypto, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
 import { Console, Effect, Layer, Option } from "effect"
 import { Argument, Command } from "effect/cli"
@@ -34,14 +35,21 @@ const Telemetry = Layer.unwrap(
   ),
 )
 
-const Listening = Layer.unwrap(
-  Effect.map(Settings, ({ port }) =>
-    HttpRouter.serve(Server.layer).pipe(Layer.provide(BunHttpServer.layer({ port }))),
-  ),
-)
+const isTemporary = (tag: string): boolean =>
+  tag === "SqlError" || tag === "RecordsError" || tag.endsWith("Unavailable")
+
+const listening = Effect.gen(function* () {
+  const { port } = yield* Settings
+  const serving = Rising.serve({
+    site: HttpRouter.toHttpEffect(Server.layer),
+    isLasting: ({ _tag }) => !isTemporary(_tag),
+  })
+
+  return yield* Effect.provide(serving, BunHttpServer.layer({ port }))
+})
 
 const serve = Command.make("serve", {}, () =>
-  Layer.launch(Listening.pipe(Layer.provide(Telemetry), Layer.provide(Settings.layer))),
+  listening.pipe(Effect.scoped, Effect.provide(Telemetry.pipe(Layer.provideMerge(Settings.layer)))),
 ).pipe(Command.withDescription("Run the server"))
 
 const importFrom = Command.make(

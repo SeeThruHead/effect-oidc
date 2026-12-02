@@ -15,14 +15,14 @@ export const origin = "https://id.example"
 
 type Configuration = Readonly<Record<string, string>>
 
-const configured = (changes: Configuration) =>
+export const configured = (changes: Configuration) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const files = yield* FileSystem.FileSystem
       const directory = yield* files.makeTempDirectoryScoped()
       yield* files.writeFileString(
         `${directory}/wrapping-key`,
-        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
       )
 
       return Settings.layer.pipe(

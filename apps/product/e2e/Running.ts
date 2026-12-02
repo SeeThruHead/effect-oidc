@@ -68,7 +68,7 @@ export class Running extends Context.Service<
         const directory = yield* files.makeTempDirectoryScoped()
         yield* files.writeFileString(
           `${directory}/wrapping-key`,
-          "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
         )
         yield* files.writeFileString(
           `${directory}/logo.svg`,

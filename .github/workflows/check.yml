@@ -56,6 +56,9 @@ jobs:
         run: |
           docker build -q -f apps/product/Dockerfile -t effect-oidc-product:ci .
           bash apps/product/smoke.sh effect-oidc-product:ci
+      - name: The product's image waits for its store, and comes back after it
+        if: ${{ !cancelled() }}
+        run: bash apps/product/boot.sh effect-oidc-product:ci
       - name: The documentation's image builds and answers
         if: ${{ !cancelled() }}
         run: |

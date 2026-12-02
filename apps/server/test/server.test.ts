@@ -59,7 +59,7 @@ const writeConfig = Effect.fnUntraced(function* (change: (text: string) => strin
   yield* files.writeFileString(`${directory}/secret`, "the-secret\n")
   yield* files.writeFileString(
     `${directory}/wrapping-key`,
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n",
+    "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n",
   )
 
   return ConfigProvider.layer(
@@ -281,6 +281,11 @@ describe("settings that cannot be used", () => {
     ["YAML that is not YAML", () => "issuer: ["],
     ["a network that is not one", (text: string) => `${text}\nallowed_networks: [lan]\n`],
     ["another database", (text: string) => text.replace("sqlite:", "oracle:")],
+    ["an issuer without https", (text: string) => text.replace("https://id", "http://id")],
+    [
+      "a redirect URI with a wildcard",
+      (text: string) => text.replace("app.example/c", "*.example/c"),
+    ],
     ["a client with a bad redirect URI", (text: string) => text.replace(callback, "/relative")],
   ] as const)("%s stop the server at the start", ([, change]) =>
     Effect.map(buildFailure(change), (error) => assert.include(String(error), "SettingsInvalid")),

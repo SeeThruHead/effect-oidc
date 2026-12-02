@@ -15,6 +15,7 @@
 | clickjacking, injected scripts                 | pages may not be framed and run only their own scripts; `pages` escapes what it shows                                                                                                               |
 | a page's form sent elsewhere                   | a form may go to this provider, and where it ends at an app, over https or the app's own scheme; browsers check every redirect after a form, so the app's own addresses cannot be listed one by one |
 | forged `Host` and forwarded headers            | every address is made from the issuer                                                                                                                                                               |
+| settings that are not safe                     | the images do not start on an issuer without https (but on localhost), a redirect URI with a wildcard, or a wrapping key that is not random                                                         |
 | an app's address that leads into your network  | server-to-server calls reach public addresses only, connect to the address checked, and are not redirected                                                                                          |
 | an ID token used as an access token, or a hint | each kind of JWT has its own `typ`, and it is checked                                                                                                                                               |
 

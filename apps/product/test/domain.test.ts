@@ -3,8 +3,7 @@ import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
 import { Client } from "@effect-oidc/provider/client/Client"
 import { AccountId, ClientId } from "@effect-oidc/provider/identifier/Ids"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { BunServices } from "@effect/platform-bun"
-import { ConfigProvider, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Duration, Effect, Option, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { mayUse } from "../src/access/ClientAccess.ts"
 import { Settings } from "../src/app/Settings.ts"
@@ -14,6 +13,7 @@ import { LinkToken, OneTimeLinks } from "../src/links/OneTimeLinks.ts"
 import { Email, GroupId, Username, displayName } from "../src/users/User.ts"
 import { Users } from "../src/users/Users.ts"
 import * as Domain from "./Domain.ts"
+import * as Product from "./Product.ts"
 
 const { profile, whileDown } = Domain
 
@@ -21,21 +21,7 @@ const tagOf = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<
   Effect.map(Effect.flip(effect), (error) => error._tag)
 
 const settingsWith = (changes: Readonly<Record<string, string>>) =>
-  Effect.provide(
-    Settings,
-    Settings.layer.pipe(
-      Layer.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromUnknown({
-            OIDC_ISSUER: "https://id.example",
-            OIDC_WRAPPING_KEY_FILE: import.meta.filename,
-            ...changes,
-          }),
-        ),
-      ),
-      Layer.provide(BunServices.layer),
-    ),
-  )
+  Effect.provide(Settings, Product.configured(changes))
 
 layer(Domain.layer)("the product's records", (test) => {
   describe("users", () => {
@@ -208,6 +194,16 @@ layer(Domain.layer)("the product's records", (test) => {
           [none, two, both].map(({ trustedProxies }) => trustedProxies),
           [0, 2, 1],
         )
+      }),
+    )
+
+    test.effect("and a key that is not a random one stops it from starting", () =>
+      Effect.gen(function* () {
+        const error = yield* Effect.flip(
+          settingsWith({ OIDC_WRAPPING_KEY_FILE: import.meta.filename }),
+        )
+
+        assert.include(error.message, "wrapping-key command")
       }),
     )
 

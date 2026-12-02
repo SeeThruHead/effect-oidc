@@ -1,0 +1,442 @@
+import { BunCrypto } from "@effect/platform-bun"
+import { assert, describe, layer } from "@effect/vitest"
+import { Context, DateTime, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
+import { answer as reply } from "../endpoint/Endpoint.ts"
+import { BrowserToken, InteractionId, Scope } from "../identifier/Ids.ts"
+import { WebUrl } from "../identifier/Uris.ts"
+import {
+  InteractionGone,
+  Interactions,
+  SignInHeld,
+  type Shown,
+  type Visit,
+} from "../interaction/Interactions.ts"
+import type { Question } from "../interaction/Interaction.ts"
+import * as Failing from "../testing/Failing.ts"
+import * as Foundation from "../testing/Foundation.ts"
+import { ada, callback, clientWith, issuer, scopesNamed } from "../testing/Samples.ts"
+import { Checker, CheckerError } from "./Checker.ts"
+import { Step, type Answer, type StepId } from "./Step.ts"
+import { StepFlow, type Asked } from "./StepFlow.ts"
+
+const expiresAt = DateTime.makeUnsafe(600_000)
+
+const branded = clientWith({
+  metadata: {
+    logo_uri: "https://app.example/logo.png",
+    policy_uri: "https://app.example/policy",
+    tos_uri: "https://app.example/terms",
+  },
+})
+
+const shownWith = (
+  question: Question,
+  request: Partial<Shown["request"]> = {},
+  client = clientWith(),
+): Shown => ({
+  client,
+  question,
+  details: ["Pay 5"],
+  expiresAt,
+  request: {
+    client: client.id,
+    responseType: "code",
+    target: { client: client.id, redirectUri: callback, mode: "query" },
+    scopes: scopesNamed("openid email"),
+    prompts: [],
+    ...request,
+  },
+})
+
+class Seen extends Context.Service<
+  Seen,
+  {
+    readonly shown: Ref.Ref<Option.Option<Shown>>
+    readonly ran: Ref.Ref<ReadonlyArray<string>>
+    readonly checked: Ref.Ref<number>
+    readonly held: Ref.Ref<boolean>
+  }
+>()("@effect-oidc/provider/steps/test/Seen") {
+  static readonly layer = Layer.effect(
+    Seen,
+    Effect.gen(function* () {
+      return Seen.of({
+        shown: yield* Ref.make(Option.none<Shown>()),
+        ran: yield* Ref.make<ReadonlyArray<string>>([]),
+        checked: yield* Ref.make(0),
+        held: yield* Ref.make(false),
+      })
+    }),
+  )
+}
+
+const Faked = Layer.effect(
+  Interactions,
+  Effect.gen(function* () {
+    const { held, ran, shown } = yield* Seen
+    const show = (visit: Visit) =>
+      Effect.flatMap(Ref.get(shown), (current) =>
+        Option.isSome(current) && Option.isSome(visit.browser)
+          ? Effect.succeed(current.value)
+          : Effect.fail(new InteractionGone({})),
+      )
+    const record = (what: string) =>
+      Effect.as(
+        Ref.update(ran, (all) => [...all, what]),
+        reply({ _tag: "Redirect", location: "/done" }),
+      )
+
+    return Interactions.of({
+      show,
+      signIn: (_, { account }) =>
+        Effect.flatMap(Ref.get(held), (isHeld) =>
+          isHeld ? Effect.fail(new SignInHeld({ app: "App" })) : record(`signIn ${account}`),
+        ),
+      keepAccount: () => record("keep"),
+      consent: (_, scopes) => record(`consent ${scopes.join(" ")}`),
+      deny: () => record("deny"),
+    })
+  }),
+)
+
+const Checking = Layer.effect(
+  Checker,
+  Effect.gen(function* () {
+    const { checked } = yield* Seen
+
+    return Checker.of({
+      begin: () => Effect.succeed({ _tag: "SignIn", methods: ["password", "passkey"] }),
+      answer: Effect.fnUntraced(function* (_, state, given) {
+        yield* Ref.update(checked, (count) => count + 1)
+        if (given._tag === "Code" && state === "half")
+          return { _tag: "Checked" as const, verified: { account: ada.id } }
+        if (given._tag !== "Password") return yield* new CheckerError({ cause: "not a password" })
+        const password = Redacted.value(given.password)
+        if (password === "right")
+          return { _tag: "Checked" as const, verified: { account: ada.id, amr: ["pwd"] } }
+        if (password === "two")
+          return {
+            _tag: "Pending" as const,
+            prompt: { _tag: "SecondFactor" as const, methods: ["code" as const] },
+            state: "half",
+          }
+
+        return {
+          _tag: "Pending" as const,
+          prompt: {
+            _tag: "SignIn" as const,
+            methods: ["password" as const],
+            problem: { code: "not_matched" as const, words: "no" },
+          },
+          state: null,
+        }
+      }),
+    })
+  }),
+)
+
+const Live = StepFlow.layer.pipe(
+  Layer.provide([Faked, Checking]),
+  Layer.provideMerge(Seen.layer),
+  Layer.provideMerge(Foundation.layer()),
+  Layer.provide(BunCrypto.layer),
+)
+
+const askedAt = (name: string): Asked => ({
+  visit: {
+    interaction: InteractionId.make(name.padEnd(43, "x")),
+    browser: Option.some(BrowserToken.make("b".repeat(43))),
+    session: Option.none(),
+  },
+  address: Option.none(),
+})
+
+const showing = Effect.fnUntraced(function* (shown: Shown) {
+  const seen = yield* Seen
+  yield* Ref.set(seen.shown, Option.some(shown))
+  yield* Ref.set(seen.ran, [])
+  yield* Ref.set(seen.held, false)
+})
+
+const password = (text: string): Answer => ({
+  _tag: "Password",
+  username: "ada",
+  password: Redacted.make(text),
+})
+
+const idOf = (step: Step): StepId => {
+  if (step._tag === "Continue" || step._tag === "Gone" || step._tag === "Failed")
+    throw new Error(`no id on ${step._tag}`)
+
+  return step.id
+}
+
+const ran = Effect.flatMap(Seen, ({ ran: all }) => Ref.get(all))
+
+layer(Live)("a sign-in, step by step", (it) => {
+  it.effect("asks for a sign-in, with what the app and the request said", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      yield* showing(
+        shownWith({ _tag: "Login" }, { uiLocales: "fr  en", loginHint: "ada" }, branded),
+      )
+      const asked = askedAt("first")
+      const first = yield* flow.current(asked)
+      const again = yield* flow.current(asked)
+
+      assert.deepStrictEqual(first, {
+        _tag: "SignIn",
+        id: idOf(first),
+        app: {
+          name: branded.name,
+          logo: WebUrl.make("https://app.example/logo.png"),
+          policy: WebUrl.make("https://app.example/policy"),
+          terms: WebUrl.make("https://app.example/terms"),
+        },
+        expiresAt,
+        uiLocales: ["fr", "en"],
+        methods: ["password", "passkey"],
+        reason: "first",
+        loginHint: "ada",
+      })
+      assert.strictEqual(idOf(again), idOf(first))
+    }),
+  )
+
+  it.effect("says what did not match, then goes on to finish at the provider, once", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      yield* showing(shownWith({ _tag: "Login" }))
+      const asked = askedAt("wrong")
+      const first = yield* flow.current(asked)
+      const wrong = yield* flow.answer(asked, idOf(first), password("nope"))
+      const right = yield* flow.answer(asked, idOf(wrong), password("right"))
+      const finished = yield* flow.finish(asked.visit)
+      const twice = yield* Effect.flip(flow.finish(asked.visit))
+
+      assert.include(wrong, { _tag: "SignIn" })
+      assert.notStrictEqual(idOf(wrong), idOf(first))
+      assert.deepStrictEqual(wrong._tag === "SignIn" ? wrong.problem : undefined, {
+        code: "not_matched",
+        words: "no",
+      })
+      assert.deepStrictEqual(right, {
+        _tag: "Continue",
+        location: `${issuer}/interaction/${asked.visit.interaction}/continue`,
+      })
+      assert.deepStrictEqual(finished.reply, { _tag: "Redirect", location: "/done" })
+      assert.deepStrictEqual(yield* ran, [`signIn ${ada.id}`])
+      assert.strictEqual(twice._tag, "InteractionGone")
+    }),
+  )
+
+  it.effect("answers an old step with the one it is on, and does nothing twice", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      const { checked } = yield* Seen
+      yield* showing(shownWith({ _tag: "Login" }))
+      const asked = askedAt("stale")
+      const first = yield* flow.current(asked)
+      const wrong = yield* flow.answer(asked, idOf(first), password("nope"))
+      const before = yield* Ref.get(checked)
+      const replayed = yield* flow.answer(asked, idOf(first), password("right"))
+      const right = yield* flow.answer(asked, idOf(wrong), password("right"))
+      const late = yield* flow.answer(asked, idOf(wrong), password("right"))
+
+      assert.deepStrictEqual(replayed, wrong)
+      assert.strictEqual(right._tag, "Continue")
+      assert.deepStrictEqual(late, right)
+      assert.strictEqual(yield* Ref.get(checked), before + 1)
+    }),
+  )
+
+  it.effect("asks for a second factor where the checker wants one", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      yield* showing(shownWith({ _tag: "Login" }))
+      const asked = askedAt("second")
+      const first = yield* flow.current(asked)
+      const half = yield* flow.answer(asked, idOf(first), password("two"))
+      const done = yield* flow.answer(asked, idOf(half), {
+        _tag: "Code",
+        code: Redacted.make("123456"),
+      })
+
+      assert.include(half, { _tag: "SecondFactor" })
+      assert.deepStrictEqual(half._tag === "SecondFactor" ? half.methods : [], ["code"])
+      assert.strictEqual(done._tag, "Continue")
+    }),
+  )
+
+  it.effect("says why it asks again", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      const reasons = yield* Effect.forEach(
+        [
+          shownWith({ _tag: "Login" }, { prompts: ["login"] }),
+          shownWith({ _tag: "Login", current: ada.id }, { maxAge: 60 }),
+          shownWith({ _tag: "Login", current: ada.id }),
+        ],
+        Effect.fnUntraced(function* (shown, index) {
+          yield* showing(shown)
+          const step = yield* flow.current(askedAt(`reason${index}`))
+
+          return step._tag === "SignIn" ? [step.reason, step.again] : []
+        }),
+      )
+
+      assert.deepStrictEqual(reasons, [
+        ["prompt_login", undefined],
+        ["max_age", ada.id],
+        ["again", ada.id],
+      ])
+    }),
+  )
+
+  it.effect("offers to keep the account, or to sign in as another", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      yield* showing(shownWith({ _tag: "Account", current: ada.id }))
+      const keeping = askedAt("keep")
+      const choose = yield* flow.current(keeping)
+      const kept = yield* flow.answer(keeping, idOf(choose), { _tag: "KeepAccount" })
+      yield* flow.finish(keeping.visit)
+      const other = askedAt("other")
+      const offered = yield* flow.current(other)
+      const signIn = yield* flow.answer(other, idOf(offered), { _tag: "OtherAccount" })
+
+      assert.include(choose, { _tag: "ChooseAccount", current: ada.id })
+      assert.strictEqual(kept._tag, "Continue")
+      assert.deepStrictEqual(yield* ran, ["keep"])
+      assert.include(signIn, { _tag: "SignIn" })
+    }),
+  )
+
+  it.effect("is over when what it asks changed under it, or another finished it first", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      const asked = askedAt("changed")
+      yield* showing(shownWith({ _tag: "Account", current: ada.id }))
+      yield* flow.current(asked)
+      yield* showing(shownWith({ _tag: "Login" }))
+      const changed = yield* flow.current(asked)
+      const racing = askedAt("racing")
+      const step = yield* flow.current(racing)
+      yield* flow.answer(racing, idOf(step), { _tag: "Deny" })
+      const lost = yield* Effect.flip(Failing.during("lost", flow.finish(racing.visit)))
+
+      assert.deepStrictEqual(changed, { _tag: "Gone" })
+      assert.strictEqual(lost._tag, "InteractionGone")
+      assert.deepStrictEqual(yield* ran, [])
+    }),
+  )
+
+  it.effect("starts a sign-in again when an account is kept where none is asked", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      yield* showing(shownWith({ _tag: "Login" }))
+      const asked = askedAt("keepless")
+      const first = yield* flow.current(asked)
+      const again = yield* flow.answer(asked, idOf(first), { _tag: "KeepAccount" })
+      const consent = yield* flow.answer(asked, idOf(again), { _tag: "Consent", scopes: [] })
+
+      assert.include(again, { _tag: "SignIn" })
+      assert.notStrictEqual(idOf(again), idOf(first))
+      assert.deepStrictEqual(consent, again)
+    }),
+  )
+
+  it.effect("asks for consent, and keeps only real scopes of those given", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      const unbranded = clientWith({ metadata: { logo_uri: "not an address" } })
+      yield* showing(shownWith({ _tag: "Consent", account: ada.id }, {}, unbranded))
+      const asked = askedAt("consent")
+      const step = yield* flow.current(asked)
+      const ignored = yield* flow.answer(asked, idOf(step), password("right"))
+      const given = yield* flow.answer(asked, idOf(step), {
+        _tag: "Consent",
+        scopes: ["openid", "not a scope"],
+      })
+      yield* flow.finish(asked.visit)
+
+      assert.deepStrictEqual(step, {
+        _tag: "Consent",
+        id: idOf(step),
+        app: { name: clientWith().name },
+        expiresAt,
+        uiLocales: [],
+        account: ada.id,
+        scopes: [Scope.make("openid"), Scope.make("email")],
+        details: ["Pay 5"],
+      })
+      assert.deepStrictEqual(ignored, step)
+      assert.strictEqual(given._tag, "Continue")
+      assert.deepStrictEqual(yield* ran, ["consent openid"])
+    }),
+  )
+
+  it.effect("can be declined at any step", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      yield* showing(shownWith({ _tag: "Login" }))
+      const asked = askedAt("deny")
+      const step = yield* flow.current(asked)
+      yield* flow.answer(asked, idOf(step), { _tag: "Deny" })
+      yield* flow.finish(asked.visit)
+
+      assert.deepStrictEqual(yield* ran, ["deny"])
+    }),
+  )
+
+  it.effect("finishes nothing that was not decided, and passes on a held sign-in", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      const { held } = yield* Seen
+      yield* showing(shownWith({ _tag: "Login" }))
+      const asked = askedAt("held")
+      const undecided = yield* Effect.flip(flow.finish(asked.visit))
+      const step = yield* flow.current(asked)
+      yield* flow.answer(asked, idOf(step), password("right"))
+      yield* Ref.set(held, true)
+      const waiting = yield* Effect.flip(flow.finish(asked.visit))
+
+      assert.strictEqual(undecided._tag, "InteractionGone")
+      assert.strictEqual(waiting._tag, "SignInHeld")
+    }),
+  )
+
+  it.effect("is gone for another browser, and unavailable when the checker fails", () =>
+    Effect.gen(function* () {
+      const flow = yield* StepFlow
+      yield* showing(shownWith({ _tag: "Login" }))
+      const asked = askedAt("broken")
+      const stranger = { ...asked, visit: { ...asked.visit, browser: Option.none() } }
+      const gone = yield* Effect.flip(flow.current(stranger))
+      const step = yield* flow.current(asked)
+      const failed = yield* Effect.flip(
+        flow.answer(asked, idOf(step), { _tag: "Recovery", code: Redacted.make("x") }),
+      )
+
+      assert.strictEqual(gone._tag, "InteractionGone")
+      assert.strictEqual(failed._tag, "StepsUnavailable")
+    }),
+  )
+})
+
+describe("a step", () => {
+  layer(Live)("as JSON", (it) => {
+    it.effect("is what the schema says, for a front end to switch over", () =>
+      Effect.gen(function* () {
+        const flow = yield* StepFlow
+        yield* showing(shownWith({ _tag: "Login" }))
+        const step = yield* flow.current(askedAt("json"))
+        const json = yield* Schema.encodeEffect(Schema.toCodecJson(Step))(step)
+        const back = yield* Schema.decodeEffect(Schema.toCodecJson(Step))(json)
+
+        assert.deepStrictEqual(back, step)
+        assert.include(JSON.stringify(json), '"expiresAt":"1970-01-01T00:10:00.000Z"')
+      }),
+    )
+  })
+})

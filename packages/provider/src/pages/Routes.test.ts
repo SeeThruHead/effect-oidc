@@ -1,5 +1,5 @@
 import { assert, describe, layer } from "@effect/vitest"
-import { Context, Effect, Layer, Option, Redacted, Ref } from "effect"
+import { Context, DateTime, Effect, Layer, Option, Redacted, Ref } from "effect"
 import { ApprovalGone, Backchannel, BackchannelUnavailable } from "../approval/Backchannel.ts"
 import { DeviceCodeUnknown, Devices } from "../device/Devices.ts"
 import { answer } from "../endpoint/Endpoint.ts"
@@ -44,6 +44,7 @@ const shownAs = (interaction: string): Shown => {
       ...(interaction.startsWith("h") ? { loginHint: "grace" } : {}),
     },
     details: ["Pay 5"],
+    expiresAt: DateTime.makeUnsafe(0),
   }
   if (interaction.startsWith("a"))
     return { ...base, question: { _tag: "Account", current: ada.id } }

@@ -213,6 +213,7 @@ layer(Live)("an interaction", (it) => {
         question: consent,
         request,
         details: ["Pay 5"],
+        expiresAt: DateTime.add(yield* DateTime.now, { hours: 1 }),
       })
       assert.deepStrictEqual(again, shown)
     }),

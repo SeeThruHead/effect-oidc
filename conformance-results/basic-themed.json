@@ -1,8 +1,9 @@
 {
   "plan": "oidcc-basic-certification-test-plan",
   "suite": "release-v5.3.5",
-  "commit": "b9e3d6c6a30d9b20810babdce99d376ff7e87c3a-dirty",
-  "date": "2026-12-02T01:50:34.572Z",
+  "commit": "fada92ae7d44771a62e87cec95473757eb586a96",
+  "date": "2026-12-02T01:55:36.411Z",
+  "run": "https://github.com/SeeThruHead/effect-oidc/actions/runs/46790947922",
   "modules": [
     {
       "module": "oidcc-server",

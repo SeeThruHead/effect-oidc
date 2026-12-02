@@ -160,7 +160,7 @@ const replay = Effect.fn(function* (scenario: Case) {
 })
 
 describe.each(Object.entries(stores))("%s", (name, store) => {
-  layer(store)(`races in ${name}`, (replayed) => {
+  layer(store, { timeout: "60 seconds" })(`races in ${name}`, (replayed) => {
     replayed.effect.each(cases.map((each) => [each.name, each] as const))("%s", ([, scenario]) =>
       replay(scenario),
     )

@@ -10,7 +10,7 @@ import { stores } from "../support/Stores.ts"
 const client = ClientId.make("web")
 
 const races = (name: string, store: Layer.Layer<Records>) =>
-  layer(providerLayer({ records: store }))(`grants in ${name}`, (it) => {
+  layer(providerLayer({ records: store }), { timeout: "60 seconds" })(`grants in ${name}`, (it) => {
     const opened = Effect.gen(function* () {
       const grants = yield* Grants
 

@@ -36,3 +36,41 @@ jobs:
       - name: Stop Postgres
         if: always()
         run: docker rm -f "$PG_CONTAINER" > /dev/null 2>&1 || true
+  apps:
+    runs-on: sthdev
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: https://github.com/oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Client certificates behind Caddy and Traefik
+        run: cd apps/interop && heavy bun run proxies
+      - name: The product in a real browser with a virtual authenticator
+        if: ${{ !cancelled() }}
+        run: cd apps/product && heavy bun run test:e2e
+      - name: The plain image builds and runs
+        if: ${{ !cancelled() }}
+        run: |
+          tag="effect-oidc:ci-${{ github.run_id }}"
+          heavy docker build -q -f apps/server/Dockerfile -t "$tag" .
+          docker run --rm "$tag" wrapping-key > /dev/null
+          docker rmi "$tag" > /dev/null
+      - name: The product's image builds, starts, answers, backs up and restores
+        if: ${{ !cancelled() }}
+        run: |
+          heavy docker build -q -f apps/product/Dockerfile -t "effect-oidc-product:ci-${{ github.run_id }}" .
+          heavy bash apps/product/smoke.sh "effect-oidc-product:ci-${{ github.run_id }}"
+      - name: The product's image waits for its store, and comes back after it
+        if: ${{ !cancelled() }}
+        run: heavy bash apps/product/boot.sh "effect-oidc-product:ci-${{ github.run_id }}"
+      - name: The documentation's image builds and answers
+        if: ${{ !cancelled() }}
+        run: |
+          heavy docker build -q -f apps/docs/Dockerfile -t "effect-oidc-docs:ci-${{ github.run_id }}" .
+          bash apps/docs/smoke.sh "effect-oidc-docs:ci-${{ github.run_id }}"
+      - name: Remove this run's images
+        if: always()
+        run: docker rmi -f "effect-oidc-product:ci-${{ github.run_id }}" "effect-oidc-docs:ci-${{ github.run_id }}" > /dev/null 2>&1 || true

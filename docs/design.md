@@ -387,7 +387,8 @@ New: `account/Endings`, `client-certificates/Certificates`, `feature/Features`,
 Naming follows Effect-TS/effect #9884 (`Pkce`, `Oidc`, `layer` and `make`, `Redacted` secrets, reasons as literals),
 which #11247 (`effect/oauth`) has replaced. The client in #11247 is the other half of an end-to-end test in
 `apps/interop`, which is skipped until that is released: to run it against a checkout, set `EFFECT_OAUTH` to its
-`packages/effect/src/oauth/index.ts`. Nothing here depends on it.
+`packages/effect/src/oauth/index.ts`, and that test run loads all of Effect from the checkout, so its client and this
+provider share one copy. Nothing here depends on it.
 
 ## Extensions and milestones
 

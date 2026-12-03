@@ -1,25 +1,35 @@
-import { dirname, relative, resolve } from "node:path"
+import { existsSync } from "node:fs"
+import { dirname } from "node:path"
 import { defineConfig, type Plugin } from "vitest/config"
 
-const checkout = dirname(dirname(Bun.env["EFFECT_OAUTH"] ?? "/none/oauth/index.ts"))
+const oauth = Bun.env["EFFECT_OAUTH"]
 
-const isInside = (path: string): boolean => !path.startsWith("..")
+const checkout = dirname(dirname(oauth ?? "/none/oauth/index.ts"))
 
-const onInstalledEffect: Plugin = {
-  name: "effect-oauth-on-installed-effect",
+const fileOf = (module: string): string => {
+  const file = `${checkout}/${module}.ts`
+
+  return existsSync(file) ? file : `${checkout}/${module}/index.ts`
+}
+
+const effectFromCheckout: Plugin = {
+  name: "effect-from-the-checkout",
   enforce: "pre",
-  resolveId(source, importer = "") {
-    if (!source.startsWith("..")) return null
-    const module = relative(checkout, resolve(dirname(importer), source))
-    if (!isInside(relative(checkout, importer)) || !isInside(module)) return null
-    if (module.startsWith("oauth/")) return null
+  resolveId(source) {
+    if (source === "effect") return `${checkout}/index.ts`
+    if (!source.startsWith("effect/")) return null
 
-    return this.resolve(`effect/${module.replace(/\.ts$/, "")}`, import.meta.filename)
+    return fileOf(source.slice("effect/".length))
   },
 }
 
 export default defineConfig({
-  plugins: [onInstalledEffect],
+  plugins: oauth === undefined ? [] : [effectFromCheckout],
   resolve: { dedupe: ["effect"] },
-  test: { name: "interop", include: ["test/**/*.test.ts"], testTimeout: 30_000 },
+  test: {
+    name: "interop",
+    include: ["test/**/*.test.ts"],
+    testTimeout: 30_000,
+    ...(oauth === undefined ? {} : { server: { deps: { inline: [/@effect\//] } } }),
+  },
 })

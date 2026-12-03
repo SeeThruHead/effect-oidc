@@ -51,16 +51,15 @@ jobs:
       - name: Every plan has a result
         if: ${{ !cancelled() }}
         run: bun run suite:summary && cat ../../conformance-results/README.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v3
         if: ${{ !cancelled() }}
         with:
           name: conformance-results
           path: |
             conformance-results/*.json
             conformance-results/README.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v3
         if: failure()
         with:
           name: op-log
           path: apps/conformance/.data/op.log
-          include-hidden-files: true

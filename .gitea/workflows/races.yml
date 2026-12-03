@@ -1,0 +1,34 @@
+name: races
+on:
+  push:
+    branches: [main]
+    paths: ["specs/**", ".gitea/workflows/races.yml"]
+  pull_request:
+    paths: ["specs/**", ".gitea/workflows/races.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lean:
+    runs-on: boat
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lean, the version of specs/races/lean-toolchain
+        env:
+          SHA256: 7289597a44543246c9227b8cae501767e095ce17f6d448b95fc4a8dc97268f6d
+        run: |
+          version="$(cut -d: -f2 specs/races/lean-toolchain)"
+          name="lean-${version#v}-linux"
+          dir="$(mktemp -d)"
+          curl -fsSL -o "$dir/lean.tar.zst" "https://github.com/leanprover/lean4/releases/download/$version/$name.tar.zst"
+          echo "$SHA256  $dir/lean.tar.zst" | sha256sum -c
+          tar -xf "$dir/lean.tar.zst" -C "$dir"
+          echo "LEAN=$dir/$name/bin/lean" >> "$GITHUB_ENV"
+      - name: Every theorem holds, and the races replayed are the ones it exports
+        run: |
+          sh specs/check.sh
+          git diff --exit-code specs

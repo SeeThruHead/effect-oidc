@@ -1,0 +1,38 @@
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: sthdev
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: https://github.com/oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Postgres 18 on a free port, for this job only
+        run: |
+          name="effect-oidc-ci-${{ github.run_id }}"
+          docker run -d --rm --name "$name" -e POSTGRES_PASSWORD=postgres -p 127.0.0.1::5432 \
+            --health-cmd pg_isready --health-interval 2s --health-retries 30 postgres:18 > /dev/null
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' "$name")" = healthy ]; do sleep 1; done
+          port="$(docker port "$name" 5432/tcp | head -1 | cut -d: -f2)"
+          echo "PG_CONTAINER=$name" >> "$GITHUB_ENV"
+          echo "POSTGRES_URL=postgres://postgres:postgres@127.0.0.1:$port/postgres" >> "$GITHUB_ENV"
+      - name: Types, lint, format, tests, coverage, proofs and replayed races
+        run: heavy bun run check
+      - name: Stop Postgres
+        if: always()
+        run: docker rm -f "$PG_CONTAINER" > /dev/null 2>&1 || true

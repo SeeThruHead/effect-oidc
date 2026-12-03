@@ -1,0 +1,66 @@
+name: conformance
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/provider/**"
+      - "packages/ber/**"
+      - "packages/x509/**"
+      - "apps/conformance/**"
+      - "bun.lock"
+      - ".gitea/workflows/conformance.yml"
+      - "!**/*.test.ts"
+      - "!**/*.md"
+  pull_request:
+    paths:
+      - "apps/conformance/**"
+      - ".gitea/workflows/conformance.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    runs-on: sthdev
+    timeout-minutes: 90
+    env:
+      COMPOSE_PROJECT_NAME: effect-oidc-conformance-ci
+      SUITE_PORT: "28443"
+      OP_PORT: "29443"
+    defaults:
+      run:
+        working-directory: apps/conformance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: https://github.com/oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - name: Install
+        working-directory: .
+        run: bun install --frozen-lockfile
+      - name: Only results of this run
+        working-directory: .
+        run: rm -f conformance-results/*.json conformance-results/README.md
+      - name: Every plan in the OpenID Foundation's suite, one after another
+        run: heavy bun run suite:all
+      - name: Stop
+        if: always()
+        run: bun run suite:down
+      - name: Every plan has a result
+        if: ${{ !cancelled() }}
+        run: bun run suite:summary && cat ../../conformance-results/README.md
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: conformance-results
+          path: |
+            conformance-results/*.json
+            conformance-results/README.md
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: op-log
+          path: apps/conformance/.data/op.log
+          include-hidden-files: true

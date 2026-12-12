@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
-import { all, any, decide, holds, not, on, type Condition, type Decision } from "./Rule.ts"
+import { all, any, Condition, decide, holds, not, on, type Decision } from "./Rule.ts"
 
 type Facts = {
   readonly open: boolean
@@ -52,11 +52,7 @@ describe("a condition", () => {
   })
 
   it("adds to a number", () => {
-    const next: Condition = {
-      _tag: "Equal",
-      left: facts.plus("count", 1),
-      right: facts.number("limit"),
-    }
+    const next = Condition.Equal({ left: facts.plus("count", 1), right: facts.number("limit") })
 
     assert.isTrue(holds(next, given))
     assert.isFalse(holds(next, { ...given, count: 2 }))

@@ -1,9 +1,9 @@
-import type {
-  Assignment,
-  Clause,
+import {
   Condition,
-  Decision,
   NumberTerm,
+  type Assignment,
+  type Clause,
+  type Decision,
 } from "@effect-oidc/provider/rule/Rule"
 import { Array, Predicate, Record } from "effect"
 
@@ -22,25 +22,16 @@ const numberTerms = (term: NumberTerm): ReadonlyArray<readonly [string, Sort]> =
   [term.name, "Int"],
 ]
 
-const sortsIn = (condition: Condition): ReadonlyArray<readonly [string, Sort]> => {
-  switch (condition._tag) {
-    case "Flag":
-      return [[condition.name, "Bool"]]
-    case "Not":
-      return sortsIn(condition.condition)
-    case "All":
-    case "Any":
-      return condition.conditions.flatMap(sortsIn)
-    case "Same":
-      return [
-        [condition.left, "Text"],
-        [condition.right, "Text"],
-      ]
-    case "Equal":
-    case "Less":
-      return [...numberTerms(condition.left), ...numberTerms(condition.right)]
-  }
-}
+const sortsIn = (condition: Condition): ReadonlyArray<readonly [string, Sort]> =>
+  Condition.$match(condition, {
+    Flag: ({ name }) => [[name, "Bool"] as const],
+    Not: (each) => sortsIn(each.condition),
+    All: ({ conditions }) => conditions.flatMap(sortsIn),
+    Any: ({ conditions }) => conditions.flatMap(sortsIn),
+    Same: ({ left, right }) => [[left, "Text"] as const, [right, "Text"] as const],
+    Equal: ({ left, right }) => [...numberTerms(left), ...numberTerms(right)],
+    Less: ({ left, right }) => [...numberTerms(left), ...numberTerms(right)],
+  })
 
 const sortsInAssignments = (
   set: Readonly<Record<string, Assignment>>,
@@ -77,27 +68,21 @@ export const instantiate = <Outcome extends string>(
 ): Instance<Outcome> => {
   const sorts = sortsOf(decision)
   const fact = (name: string): string => given[name] ?? `|${label}.${name}|`
-  const number = (term: NumberTerm): string =>
-    term._tag === "Number" ? fact(term.name) : `(+ ${fact(term.name)} ${term.amount})`
+  const number = NumberTerm.$match({
+    Number: ({ name }) => fact(name),
+    Plus: ({ name, amount }) => `(+ ${fact(name)} ${amount})`,
+  })
 
-  const condition = (each: Condition): string => {
-    switch (each._tag) {
-      case "Flag":
-        return fact(each.name)
-      case "Not":
-        return negate(condition(each.condition))
-      case "All":
-        return both(...each.conditions.map(condition))
-      case "Any":
-        return `(or false ${each.conditions.map(condition).join(" ")})`
-      case "Same":
-        return same(fact(each.left), fact(each.right))
-      case "Equal":
-        return same(number(each.left), number(each.right))
-      case "Less":
-        return `(< ${number(each.left)} ${number(each.right)})`
-    }
-  }
+  const condition = (each: Condition): string =>
+    Condition.$match(each, {
+      Flag: ({ name }) => fact(name),
+      Not: (negated) => negate(condition(negated.condition)),
+      All: ({ conditions }) => both(...conditions.map(condition)),
+      Any: ({ conditions }) => `(or false ${conditions.map(condition).join(" ")})`,
+      Same: ({ left, right }) => same(fact(left), fact(right)),
+      Equal: ({ left, right }) => same(number(left), number(right)),
+      Less: ({ left, right }) => `(< ${number(left)} ${number(right)})`,
+    })
 
   const assigned = (set: Readonly<Record<string, Assignment>>, name: string): string => {
     const assignment = set[name]

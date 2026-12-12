@@ -1,6 +1,6 @@
 import { SqliteClient } from "@effect/sql-sqlite-bun"
 import { Digest } from "effect/crypto"
-import { Effect, FileSystem, Layer } from "effect"
+import { Effect, FileSystem, Layer, type Schema } from "effect"
 import { Hex } from "effect/encoding"
 import { SqlClient } from "effect/sql"
 import { PocketIdDatabase } from "../src/pocketid/PocketIdDatabase.ts"
@@ -52,7 +52,7 @@ const publicKey = Uint8Array.from([
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text)
 
-const blob = (value: unknown): Uint8Array => bytes(JSON.stringify(value))
+const blob = (value: Schema.Json): Uint8Array => bytes(JSON.stringify(value))
 
 export const bcryptSecret = "the-old-bcrypt-secret"
 

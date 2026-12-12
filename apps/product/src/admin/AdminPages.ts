@@ -2,9 +2,9 @@ import { escape } from "@effect-oidc/provider/http/Html"
 import type { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import { DateTime, type Schema } from "effect"
 import type { Api } from "../apis/Apis.ts"
-import type { AuditEntry, AuditEvent } from "../audit/AuditLog.ts"
+import { AuditEvent, type AuditEntry } from "../audit/AuditLog.ts"
 import type { Whereabouts } from "../audit/Whereabouts.ts"
-import type { ClientView } from "../clients/Clients.ts"
+import { isOpenToEveryone, type ClientView } from "../clients/Clients.ts"
 import type { Group } from "../groups/Groups.ts"
 import * as Layout from "../pages/Layout.ts"
 import { displayName, type User } from "../users/User.ts"
@@ -258,7 +258,7 @@ const appFields = (fields: Fields, { apis, groups }: Among): string =>
   ].join("")
 
 const accessText = ({ settings }: ClientView): string =>
-  settings.access._tag === "Everyone" ? "everyone" : `${settings.access.groups.length} groups`
+  isOpenToEveryone(settings.access) ? "everyone" : `${settings.access.groups.length} groups`
 
 export const appsPage = (
   view: Shown & Among & { readonly apps: ReadonlyArray<ClientView> },
@@ -338,56 +338,31 @@ export const appPage = (
   )
 }
 
-export const eventText = (event: AuditEvent): string => {
-  switch (event._tag) {
-    case "SignedIn":
-      return `signed in with ${event.method}`
-    case "SignInFailed":
-      return `failed to sign in with ${event.reason}`
-    case "AppAuthorized":
-      return `signed in to ${event.client}`
-    case "AppRefused":
-      return `was kept out of ${event.client}`
-    case "PasskeyAdded":
-      return `added the passkey ${event.name}`
-    case "PasskeyRemoved":
-      return `removed the passkey ${event.name}`
-    case "LinkMade":
-      return `was given a ${event.purpose} link`
-    case "LinkUsed":
-      return `used a ${event.purpose} link`
-    case "SignedOutEverywhere":
-      return "was signed out everywhere"
-    case "AccountChanged":
-      return `was changed by ${event.by}`
-    case "AccountSynced":
-      return "was changed by the directory"
-    case "SignedUp":
-      return "signed up"
-    case "SignUpLinkChanged":
-      return "made or withdrew a sign-up link"
-    case "KeyRotated":
-      return `rotated the ${event.algorithm} signing key`
-    case "ApiKeyMade":
-      return `made the API key ${event.name}`
-    case "ApiKeyRemoved":
-      return `removed the API key ${event.name}`
-    case "PasswordSet":
-      return "set a password"
-    case "PasswordRemoved":
-      return "removed their password"
-    case "CodeSet":
-      return "set up one-time codes"
-    case "CodeRemoved":
-      return "turned one-time codes off"
-    case "AppChanged":
-      return `changed the app ${event.client}`
-    case "GroupChanged":
-      return `changed the group ${event.group}`
-    case "ApiChanged":
-      return `changed the API ${event.api}`
-  }
-}
+export const eventText = AuditEvent.match({
+  SignedIn: ({ method }) => `signed in with ${method}`,
+  SignInFailed: ({ reason }) => `failed to sign in with ${reason}`,
+  AppAuthorized: ({ client }) => `signed in to ${client}`,
+  AppRefused: ({ client }) => `was kept out of ${client}`,
+  PasskeyAdded: ({ name }) => `added the passkey ${name}`,
+  PasskeyRemoved: ({ name }) => `removed the passkey ${name}`,
+  LinkMade: ({ purpose }) => `was given a ${purpose} link`,
+  LinkUsed: ({ purpose }) => `used a ${purpose} link`,
+  SignedOutEverywhere: () => "was signed out everywhere",
+  AccountChanged: ({ by }) => `was changed by ${by}`,
+  AccountSynced: () => "was changed by the directory",
+  SignedUp: () => "signed up",
+  SignUpLinkChanged: () => "made or withdrew a sign-up link",
+  KeyRotated: ({ algorithm }) => `rotated the ${algorithm} signing key`,
+  ApiKeyMade: ({ name }) => `made the API key ${name}`,
+  ApiKeyRemoved: ({ name }) => `removed the API key ${name}`,
+  PasswordSet: () => "set a password",
+  PasswordRemoved: () => "removed their password",
+  CodeSet: () => "set up one-time codes",
+  CodeRemoved: () => "turned one-time codes off",
+  AppChanged: ({ client }) => `changed the app ${client}`,
+  GroupChanged: ({ group }) => `changed the group ${group}`,
+  ApiChanged: ({ api }) => `changed the API ${api}`,
+})
 
 export const auditRows = (
   entries: ReadonlyArray<AuditEntry>,

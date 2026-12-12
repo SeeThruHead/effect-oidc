@@ -1,3 +1,4 @@
+import { Reply, SessionChange } from "@effect-oidc/provider/endpoint/Endpoint"
 import { GrantId, SessionId } from "@effect-oidc/provider/identifier/Ids"
 import { formOf, respond } from "@effect-oidc/provider/http/HttpEndpoints"
 import { HttpOptions } from "@effect-oidc/provider/http/HttpOptions"
@@ -15,7 +16,7 @@ import { shownOncePage } from "../admin/AdminPages.ts"
 import { valueOf } from "../admin/Forms.ts"
 import { Refused } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
-import { AuditLog } from "../audit/AuditLog.ts"
+import { AuditEvent, AuditLog } from "../audit/AuditLog.ts"
 import { makeWhereabouts } from "../audit/Whereabouts.ts"
 import { LinkToken, OneTimeLinks } from "../links/OneTimeLinks.ts"
 import { Passwords } from "../passwords/Passwords.ts"
@@ -113,7 +114,7 @@ export const layer = Layer.effectDiscard(
       if (Option.isNone(enabled)) return yield* new SignedOut()
 
       const from = yield* seen
-      yield* signInLog.record({ _tag: "LinkUsed", purpose }, account, from)
+      yield* signInLog.record(AuditEvent.cases.LinkUsed.make({ purpose }), account, from)
 
       return yield* startOwnSession({ account, amr: USED_LINK, asOf })
     })
@@ -176,7 +177,7 @@ export const layer = Layer.effectDiscard(
 
       const { name } = added.value
       const from = yield* seen
-      yield* auditLog.append({ _tag: "PasskeyAdded", name }, user.id, from)
+      yield* auditLog.append(AuditEvent.cases.PasskeyAdded.make({ name }), user.id, from)
 
       return back
     })
@@ -256,7 +257,13 @@ export const layer = Layer.effectDiscard(
       const from = yield* seen
       const frames = yield* self.signOutEverywhere(user, from)
 
-      return respond({ reply: { _tag: "LoggedOut", frames }, session: { _tag: "End" } }, options)
+      return respond(
+        {
+          reply: Reply.cases.LoggedOut.make({ frames }),
+          session: SessionChange.cases.End.make({}),
+        },
+        options,
+      )
     })
 
     yield* router.add("GET", "/link/:token", route(showLink), secret)

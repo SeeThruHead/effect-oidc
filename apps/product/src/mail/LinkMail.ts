@@ -7,7 +7,7 @@ import { HeaderText, MailAddress, type Mail } from "@effect-oidc/smtp/Mail"
 import { Mailer } from "@effect-oidc/smtp/Mailer"
 import { Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { Settings } from "../app/Settings.ts"
-import { AuditLog, fromInside } from "../audit/AuditLog.ts"
+import { AuditEvent, AuditLog, fromInside } from "../audit/AuditLog.ts"
 import { OneTimeLinks } from "../links/OneTimeLinks.ts"
 import { Email, displayName, type User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
@@ -129,7 +129,7 @@ export class LinkMail extends Context.Service<
             subject: HeaderText.make(`Sign in to ${appName}`),
             text: textFor({ user, appName, url, purpose }),
           })
-          yield* audit.append({ _tag: "LinkMade", purpose }, user.id, fromInside)
+          yield* audit.append(AuditEvent.cases.LinkMade.make({ purpose }), user.id, fromInside)
         })
 
         const deliver = Effect.fn("LinkMail.deliver")(

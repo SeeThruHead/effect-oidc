@@ -35,7 +35,8 @@ const opened = Effect.fnUntraced(function* (
   layerFor: typeof Locations.layerDbIp,
 ) {
   const files = yield* FileSystem.FileSystem
-  const invalid = (cause: unknown) => new SettingsInvalid({ setting, cause })
+  const invalid = (cause: Readonly<Record<"_tag", string>>) =>
+    new SettingsInvalid({ setting, cause })
   const bytes = yield* Effect.mapError(files.readFile(path), invalid)
   const services = yield* Effect.mapError(Layer.build(layerFor(bytes)), invalid)
 

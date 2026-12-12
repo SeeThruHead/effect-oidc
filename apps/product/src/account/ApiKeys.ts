@@ -30,7 +30,8 @@ export class ApiKeysUnavailable extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("ApiKeysUnavailable", { cause: Schema.Defect() }) {}
 
-const unavailable = Effect.mapError((cause: unknown) => new ApiKeysUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new ApiKeysUnavailable({ cause }))
 
 const tagFor = (account: AccountId): string => `account:${account}`
 

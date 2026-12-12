@@ -3,7 +3,7 @@ import { RedirectUri, WebUrl } from "@effect-oidc/provider/identifier/Uris"
 import { FederatedIdentity } from "@effect-oidc/provider/federated-credentials/FederatedCredentials"
 import { Array, DateTime, HashMap, Option, Result, Schema } from "effect"
 import { Base64Url, Hex } from "effect/encoding"
-import { ClientSettings } from "../clients/Clients.ts"
+import { ClientAccess, ClientSettings } from "../clients/Clients.ts"
 import { BcryptHash, HeldSecret } from "../clients/HeldSecret.ts"
 import { Email, Profile, type GroupId } from "../users/User.ts"
 import type {
@@ -94,13 +94,15 @@ const accessOf = (
   { allowedGroups }: Contents,
   client: PocketClient,
   known: KnownGroups,
-): ClientSettings["access"] => {
+): ClientAccess => {
   const named = allowedGroups
     .filter(({ oidc_client_id }) => oidc_client_id === client.id)
     .map(({ user_group_id }) => user_group_id)
   const isRestricted = client.is_group_restricted ?? named.length > 0
 
-  return isRestricted ? { _tag: "Groups", groups: groupsAmong(known, named) } : { _tag: "Everyone" }
+  return isRestricted
+    ? ClientAccess.cases.Groups.make({ groups: groupsAmong(known, named) })
+    : ClientAccess.cases.Everyone.make({})
 }
 
 const isExactUri = (uri: string): boolean => isRedirectUri(uri) && !uri.includes("*")

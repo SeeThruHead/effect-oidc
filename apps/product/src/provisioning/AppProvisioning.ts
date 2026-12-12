@@ -24,7 +24,7 @@ import {
 } from "effect"
 import { mayUse } from "../access/ClientAccess.ts"
 import { Refused } from "../api/Contract.ts"
-import { AuditLog, fromInside } from "../audit/AuditLog.ts"
+import { AuditEvent, AuditLog, fromInside } from "../audit/AuditLog.ts"
 import { Clients } from "../clients/Clients.ts"
 import { Groups, type Group } from "../groups/Groups.ts"
 import { Sealed, SealedBytes } from "../passwords/Sealed.ts"
@@ -70,9 +70,10 @@ export class ProvisioningUnavailable extends Schema.TaggedError<
 
 const isRefused = Schema.is(Refused)
 
-const settle = Effect.mapError((error: unknown) =>
-  isRefused(error) ? error : new ProvisioningUnavailable({ cause: error }),
-)
+const settle = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (error) =>
+    isRefused(error) ? error : new ProvisioningUnavailable({ cause: error }),
+  )
 
 const viewOf = ({ endpoint, last }: Target): TargetView => ({
   endpoint,
@@ -148,7 +149,7 @@ export class AppProvisioning extends Context.Service<
       const put = (target: Target) => table.put(target.client, target, { tags: [ALL] })
 
       const record = (by: AccountId, client: ClientId) =>
-        audit.append({ _tag: "AppChanged", client }, by, fromInside)
+        audit.append(AuditEvent.cases.AppChanged.make({ client }), by, fromInside)
 
       const tokenFor = Effect.fnUntraced(function* (
         known: Option.Option<Target>,

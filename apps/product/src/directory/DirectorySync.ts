@@ -3,7 +3,7 @@ import { Directory } from "@effect-oidc/ldap/Directory"
 import { Context, Effect, Layer, Option, Schedule, Schema, Semaphore } from "effect"
 import { SignOut } from "../access/SignOut.ts"
 import type { DirectorySettings } from "../app/DirectorySettings.ts"
-import { AuditLog, fromInside } from "../audit/AuditLog.ts"
+import { AuditEvent, AuditLog, fromInside } from "../audit/AuditLog.ts"
 import { Groups } from "../groups/Groups.ts"
 import { Users } from "../users/Users.ts"
 import {
@@ -15,8 +15,9 @@ import {
   profileFor,
   type Here,
   type Plan,
+  Step,
   type Snapshot,
-  type Step,
+  type StepOf,
 } from "./DirectoryPlan.ts"
 import { searchesFor, snapshotFrom } from "./DirectorySnapshot.ts"
 
@@ -108,48 +109,60 @@ export class DirectorySync extends Context.Service<
         })
 
         const changed = (account: PersonLink["account"]) =>
-          audit.append({ _tag: "AccountSynced" }, account, fromInside)
+          audit.append(AuditEvent.cases.AccountSynced.make({}), account, fromInside)
 
-        const apply = Effect.fnUntraced(function* (step: Step, here: Here) {
-          switch (step._tag) {
-            case "AddGroup": {
-              const made = yield* groups.create(step.group.name, {})
+        const addGroup = Effect.fnUntraced(function* ({ group }: StepOf<"AddGroup">) {
+          const made = yield* groups.create(group.name, {})
 
-              return yield* keepGroup({ directory: step.group.id, group: made.id })
-            }
-            case "RenameGroup":
-              return yield* groups.update({ ...step.group, name: step.name })
-            case "AddPerson": {
-              const { person } = step
-              const user = yield* users.create({
-                ...person.details,
-                admin: Option.getOrElse(person.isAdmin, () => false),
-                disabled: false,
-                groups: groupsFor(here, { groups: [] }, person),
-                claims: {},
-              })
-              yield* keepPerson({ directory: person.id, account: user.id, isAway: false })
-
-              return yield* changed(user.id)
-            }
-            case "UpdatePerson": {
-              const { person, user } = step
-              const updated = yield* users.update(user.id, profileFor(here, user, person))
-              yield* updated.disabled ? signOut.disabled(user.id) : signOut.fromLostApps(updated)
-              yield* keepPerson({ directory: person.id, account: user.id, isAway: false })
-
-              return yield* changed(user.id)
-            }
-            case "DisablePerson": {
-              const { link, user } = step
-              yield* users.update(user.id, { ...user, disabled: true })
-              yield* signOut.disabled(user.id)
-              yield* keepPerson({ ...link, isAway: !user.disabled })
-
-              return yield* changed(user.id)
-            }
-          }
+          return yield* keepGroup({ directory: group.id, group: made.id })
         })
+
+        const addPerson = Effect.fnUntraced(function* (
+          { person }: StepOf<"AddPerson">,
+          here: Here,
+        ) {
+          const user = yield* users.create({
+            ...person.details,
+            admin: Option.getOrElse(person.isAdmin, () => false),
+            disabled: false,
+            groups: groupsFor(here, { groups: [] }, person),
+            claims: {},
+          })
+          yield* keepPerson({ directory: person.id, account: user.id, isAway: false })
+
+          return yield* changed(user.id)
+        })
+
+        const updatePerson = Effect.fnUntraced(function* (
+          { person, user }: StepOf<"UpdatePerson">,
+          here: Here,
+        ) {
+          const updated = yield* users.update(user.id, profileFor(here, user, person))
+          yield* updated.disabled ? signOut.disabled(user.id) : signOut.fromLostApps(updated)
+          yield* keepPerson({ directory: person.id, account: user.id, isAway: false })
+
+          return yield* changed(user.id)
+        })
+
+        const disablePerson = Effect.fnUntraced(function* ({
+          link,
+          user,
+        }: StepOf<"DisablePerson">) {
+          yield* users.update(user.id, { ...user, disabled: true })
+          yield* signOut.disabled(user.id)
+          yield* keepPerson({ ...link, isAway: !user.disabled })
+
+          return yield* changed(user.id)
+        })
+
+        const apply = (step: Step, here: Here) =>
+          Step.$match(step, {
+            AddGroup: addGroup,
+            RenameGroup: ({ group, name }) => groups.update({ ...group, name }),
+            AddPerson: (adding) => addPerson(adding, here),
+            UpdatePerson: (updating) => updatePerson(updating, here),
+            DisablePerson: disablePerson,
+          })
 
         const applyAll = Effect.fnUntraced(function* (steps: ReadonlyArray<Step>, here: Here) {
           const failures = yield* Effect.forEach(steps, (step) =>

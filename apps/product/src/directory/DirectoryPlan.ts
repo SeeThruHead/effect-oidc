@@ -1,5 +1,5 @@
 import { AccountId } from "@effect-oidc/provider/identifier/Ids"
-import { Array, HashMap, Option, Schema } from "effect"
+import { Array, Data, HashMap, Option, Predicate, Schema } from "effect"
 import type { Group, GroupName } from "../groups/Groups.ts"
 import { GroupId, type Profile, type User } from "../users/User.ts"
 
@@ -38,12 +38,21 @@ export type Here = {
   readonly groupLinks: ReadonlyArray<GroupLink>
 }
 
-export type Step =
-  | { readonly _tag: "AddGroup"; readonly group: DirectoryGroup }
-  | { readonly _tag: "RenameGroup"; readonly group: Group; readonly name: GroupName }
-  | { readonly _tag: "AddPerson"; readonly person: DirectoryPerson }
-  | { readonly _tag: "UpdatePerson"; readonly person: DirectoryPerson; readonly user: User }
-  | { readonly _tag: "DisablePerson"; readonly user: User; readonly link: PersonLink }
+export type Step = Data.TaggedEnum<{
+  AddGroup: { readonly group: DirectoryGroup }
+  RenameGroup: { readonly group: Group; readonly name: GroupName }
+  AddPerson: { readonly person: DirectoryPerson }
+  UpdatePerson: { readonly person: DirectoryPerson; readonly user: User }
+  DisablePerson: { readonly user: User; readonly link: PersonLink }
+}>
+
+export const Step = Data.taggedEnum<Step>()
+
+export type StepOf<Tag extends Step["_tag"]> = Data.TaggedEnum.Value<Step, Tag>
+
+const isUpdate = Step.$is("UpdatePerson")
+
+const changesSomeone = Predicate.or(Step.$is("DisablePerson"), isUpdate)
 
 export type Plan = { readonly steps: ReadonlyArray<Step>; readonly notes: ReadonlyArray<string> }
 
@@ -79,11 +88,11 @@ const groupStep =
       onNone: () =>
         here.groups.some(({ name }) => name === group.name)
           ? noting(`group ${group.name} is left alone: a local group has that name`)
-          : doing({ _tag: "AddGroup", group }),
+          : doing(Step.AddGroup({ group })),
       onSome: (known) =>
         known.name === group.name
           ? nothing
-          : doing({ _tag: "RenameGroup", group: known, name: group.name }),
+          : doing(Step.RenameGroup({ group: known, name: group.name })),
     })
 
 const clashes = (
@@ -152,9 +161,9 @@ const personStep =
           ? noting(
               `${person.details.username} is left alone: a local account has that username or email`,
             )
-          : doing({ _tag: "AddPerson", person }),
+          : doing(Step.AddPerson({ person })),
       onSome: (user) =>
-        isUnchanged(here, user, person) ? nothing : doing({ _tag: "UpdatePerson", person, user }),
+        isUnchanged(here, user, person) ? nothing : doing(Step.UpdatePerson({ person, user })),
     })
 
 const missingStep =
@@ -164,7 +173,7 @@ const missingStep =
 
     return Option.match(userOf(here, link.directory), {
       onNone: () => nothing,
-      onSome: (user) => doing({ _tag: "DisablePerson", user, link }),
+      onSome: (user) => doing(Step.DisablePerson({ user, link })),
     })
   }
 
@@ -172,12 +181,12 @@ const isWorkingAdmin = ({ admin, disabled }: Pick<Profile, "admin" | "disabled">
   admin && !disabled
 
 const keepsAdmin = (here: Here, step: Step): boolean =>
-  step._tag === "UpdatePerson" && isWorkingAdmin(profileFor(here, step.user, step.person))
+  isUpdate(step) && isWorkingAdmin(profileFor(here, step.user, step.person))
 
 const losesAdmin =
   (here: Here) =>
   (step: Step): boolean => {
-    if (step._tag !== "DisablePerson" && step._tag !== "UpdatePerson") return false
+    if (!changesSomeone(step)) return false
 
     return isWorkingAdmin(step.user) && !keepsAdmin(here, step)
   }
@@ -210,17 +219,10 @@ export const plan = (here: Here, snapshot: Snapshot): Plan => {
   return guarded(here, decided)
 }
 
-export const stepText = (step: Step): string => {
-  switch (step._tag) {
-    case "AddGroup":
-      return `add the group ${step.group.name}`
-    case "RenameGroup":
-      return `rename the group ${step.group.name} to ${step.name}`
-    case "AddPerson":
-      return `add ${step.person.details.username}`
-    case "UpdatePerson":
-      return `update ${step.user.username}`
-    case "DisablePerson":
-      return `disable ${step.user.username}, who is no longer in the directory`
-  }
-}
+export const stepText = Step.$match({
+  AddGroup: ({ group }) => `add the group ${group.name}`,
+  RenameGroup: ({ group, name }) => `rename the group ${group.name} to ${name}`,
+  AddPerson: ({ person }) => `add ${person.details.username}`,
+  UpdatePerson: ({ user }) => `update ${user.username}`,
+  DisablePerson: ({ user }) => `disable ${user.username}, who is no longer in the directory`,
+})

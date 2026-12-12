@@ -27,7 +27,8 @@ export class GroupNameTaken extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("GroupNameTaken", {}) {}
 
-const unavailable = Effect.mapError((cause: unknown) => new GroupsUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new GroupsUnavailable({ cause }))
 
 export class Groups extends Context.Service<
   Groups,

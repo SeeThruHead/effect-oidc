@@ -14,7 +14,8 @@ export class SignOutFailed extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("SignOutFailed", { cause: Schema.Defect() }) {}
 
-const failing = Effect.mapError((cause: unknown) => new SignOutFailed({ cause }))
+const failing = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new SignOutFailed({ cause }))
 
 export class SignOut extends Context.Service<
   SignOut,

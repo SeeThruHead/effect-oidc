@@ -43,9 +43,10 @@ export class LinksUnavailable extends Schema.TaggedError<
 
 const isGone = Schema.is(LinkGone)
 
-const settle = Effect.mapError((error: unknown) =>
-  isGone(error) ? error : new LinksUnavailable({ cause: error }),
-)
+const settle = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (error) =>
+    isGone(error) ? error : new LinksUnavailable({ cause: error }),
+  )
 
 export class OneTimeLinks extends Context.Service<
   OneTimeLinks,

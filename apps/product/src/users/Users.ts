@@ -31,11 +31,13 @@ const Holder = Schema.Struct({ id: AccountId })
 
 const isKnown = Schema.is(Schema.Union([NameTaken, NoSuchUser]))
 
-const settle = Effect.mapError((error: unknown) =>
-  isKnown(error) ? error : new UsersUnavailable({ cause: error }),
-)
+const settle = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (error) =>
+    isKnown(error) ? error : new UsersUnavailable({ cause: error }),
+  )
 
-const unavailable = Effect.mapError((cause: unknown) => new UsersUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new UsersUnavailable({ cause }))
 
 const usernameKey = (username: Username): string => `username ${username}`
 

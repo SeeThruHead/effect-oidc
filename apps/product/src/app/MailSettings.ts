@@ -1,5 +1,5 @@
 import { MailAddress, type HeaderText } from "@effect-oidc/smtp/Mail"
-import type { Security } from "@effect-oidc/smtp/Mailer"
+import { Security } from "@effect-oidc/smtp/Mailer"
 import { Config, Effect, FileSystem, Option, Redacted, Schema } from "effect"
 import { SettingsInvalid } from "./SettingsInvalid.ts"
 
@@ -39,15 +39,15 @@ const securityFor = Effect.fnUntraced(function* (
     onNone: () => ({}),
     onSome: (value) => ({ login: value }),
   })
-  if (protection === "starttls") return { _tag: "StartTls", servername, ...withLogin } as const
-  if (protection === "implicit") return { _tag: "Implicit", servername, ...withLogin } as const
+  if (protection === "starttls") return Security.cases.StartTls.make({ servername, ...withLogin })
+  if (protection === "implicit") return Security.cases.Implicit.make({ servername, ...withLogin })
   if (Option.isSome(login))
     return yield* new SettingsInvalid({
       setting: "OIDC_SMTP_SECURITY",
       cause: "a password is never sent without TLS",
     })
 
-  return { _tag: "Plain" } as const
+  return Security.cases.Plain.make({})
 })
 
 export const readMailSettings = Effect.fn("MailSettings.read")(function* (appName: HeaderText) {

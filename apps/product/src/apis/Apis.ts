@@ -41,7 +41,8 @@ type Change = {
   readonly problem: Option.Option<string>
 }
 
-const unavailable = Effect.mapError((cause: unknown) => new ApisUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new ApisUnavailable({ cause }))
 
 const others = (apis: ReadonlyArray<Api>, id: ApiId): ReadonlyArray<Api> =>
   apis.filter((api) => api.id !== id)

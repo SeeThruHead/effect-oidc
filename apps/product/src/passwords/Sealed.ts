@@ -11,7 +11,8 @@ export class SealFailed extends Schema.TaggedError<SealFailed, { readonly brand:
   { cause: Schema.Defect() },
 ) {}
 
-const failed = Effect.mapError((cause: unknown) => new SealFailed({ cause }))
+const failed = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new SealFailed({ cause }))
 
 export class Sealed extends Context.Service<
   Sealed,

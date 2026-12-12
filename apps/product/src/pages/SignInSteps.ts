@@ -1,3 +1,4 @@
+import { Reply, SessionChange } from "@effect-oidc/provider/endpoint/Endpoint"
 import type { SignIn } from "@effect-oidc/provider/grant/Grant"
 import { InteractionId } from "@effect-oidc/provider/identifier/Ids"
 import type { Shown, Visit } from "@effect-oidc/provider/interaction/Interactions"
@@ -43,8 +44,8 @@ export const makeStartOwnSession = Effect.gen(function* () {
 
     return respond(
       {
-        reply: { _tag: "Redirect", location: "/account" },
-        session: { _tag: "Start", session: started.token, id: started.session.id },
+        reply: Reply.cases.Redirect.make({ location: "/account" }),
+        session: SessionChange.cases.Start.make({ session: started.token, id: started.session.id }),
       },
       options,
     )

@@ -1,6 +1,6 @@
 import { Endings } from "@effect-oidc/provider/account/Endings"
 import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
-import { Client } from "@effect-oidc/provider/client/Client"
+import { Authentication, Client } from "@effect-oidc/provider/client/Client"
 import { AccountId, ClientId } from "@effect-oidc/provider/identifier/Ids"
 import { assert, describe, it, layer } from "@effect/vitest"
 import { Duration, Effect, Option, Schema } from "effect"
@@ -319,7 +319,7 @@ const clientWith = (metadata: Schema.JsonObject) =>
     id: ClientId.make("app"),
     name: "App",
     application: "Native",
-    authentication: { _tag: "Public" },
+    authentication: Authentication.cases.Public.make({}),
     redirectUris: [],
     grantTypes: [],
     responseTypes: [],

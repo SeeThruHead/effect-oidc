@@ -13,7 +13,7 @@ import { SignInLog } from "../access/SignInLog.ts"
 import { valueOf } from "../admin/Forms.ts"
 import { NotAllowed } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
-import { AuditLog, type Seen } from "../audit/AuditLog.ts"
+import { AuditEvent, AuditLog, type Seen } from "../audit/AuditLog.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
 import { Passwords, type Attempt } from "../passwords/Passwords.ts"
 import * as PasskeyScript from "./PasskeyScript.ts"
@@ -65,9 +65,10 @@ export const layer = Layer.effectDiscard(
     const tried = Effect.fnUntraced(function* (attempt: Attempt, from: Seen) {
       const verified = yield* passwords.check(attempt)
       yield* Option.match(verified, {
-        onNone: () => audit.append({ _tag: "SignInFailed", reason: "password" }, undefined, from),
+        onNone: () =>
+          audit.append(AuditEvent.cases.SignInFailed.make({ reason: "password" }), undefined, from),
         onSome: ({ user }) =>
-          signInLog.record({ _tag: "SignedIn", method: "password" }, user.id, from),
+          signInLog.record(AuditEvent.cases.SignedIn.make({ method: "password" }), user.id, from),
       })
 
       return verified

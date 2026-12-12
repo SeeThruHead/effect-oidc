@@ -8,7 +8,7 @@ const refusals: Readonly<Record<string, string>> = {
   NoSuchClient: "this app is gone",
 }
 
-const reasonOf = (error: { readonly _tag: string }): string | undefined => {
+const reasonOf = (error: Readonly<Record<"_tag", string>>): string | undefined => {
   if (Predicate.hasProperty(error, "reason") && Predicate.isString(error.reason))
     return error.reason
 
@@ -17,7 +17,9 @@ const reasonOf = (error: { readonly _tag: string }): string | undefined => {
 
 const isRefused = Schema.is(Refused)
 
-const answerFor = (error: { readonly _tag: string }): Refused | Unavailable => {
+const isUnavailable = Schema.is(Unavailable)
+
+const answerFor = (error: Readonly<Record<"_tag", string>>): Refused | Unavailable => {
   if (isRefused(error)) return error
   const reason = reasonOf(error)
 
@@ -29,7 +31,7 @@ export const answering = <A, E extends { readonly _tag: string }, R>(
 ) =>
   effect.pipe(
     Effect.tapError((error) =>
-      answerFor(error)._tag === "Unavailable" ? Effect.logError(error) : Effect.void,
+      isUnavailable(answerFor(error)) ? Effect.logError(error) : Effect.void,
     ),
     Effect.mapError(answerFor),
   )

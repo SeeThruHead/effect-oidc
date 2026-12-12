@@ -8,7 +8,7 @@ import { SelfService } from "../account/SelfService.ts"
 import { valueOf } from "../admin/Forms.ts"
 import { NotAllowed, Refused } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
-import { AuditLog, type AuditEvent } from "../audit/AuditLog.ts"
+import { AuditEvent, AuditLog } from "../audit/AuditLog.ts"
 import { NewPassword, Passwords, type Enrolment } from "../passwords/Passwords.ts"
 import type { User } from "../users/User.ts"
 import type { Frame } from "./Layout.ts"
@@ -71,7 +71,7 @@ export const layer = Layer.effectDiscard(
         () => new Refused({ reason: "a password has 12 to 256 characters" }),
       )
       yield* passwords.set(user.id, password)
-      yield* changed({ _tag: "PasswordSet" }, person)
+      yield* changed(AuditEvent.cases.PasswordSet.make({}), person)
 
       return back
     })
@@ -84,7 +84,7 @@ export const layer = Layer.effectDiscard(
         return yield* new Refused({ reason: "add a passkey before removing your password" })
 
       yield* passwords.remove(user.id)
-      yield* changed({ _tag: "PasswordRemoved" }, person)
+      yield* changed(AuditEvent.cases.PasswordRemoved.make({}), person)
 
       return back
     })
@@ -115,7 +115,7 @@ export const layer = Layer.effectDiscard(
 
         return showCode(user, enrolment, "That code did not match. Scan or type the new key.")
       }
-      yield* changed({ _tag: "CodeSet" }, person)
+      yield* changed(AuditEvent.cases.CodeSet.make({}), person)
 
       return Problems.html(recoveryPage(frame(user), codes.value), 200)
     })
@@ -123,7 +123,7 @@ export const layer = Layer.effectDiscard(
     const removeCode = Effect.gen(function* () {
       const person = yield* me
       yield* passwords.removeCode(person.user.id)
-      yield* changed({ _tag: "CodeRemoved" }, person)
+      yield* changed(AuditEvent.cases.CodeRemoved.make({}), person)
 
       return back
     })

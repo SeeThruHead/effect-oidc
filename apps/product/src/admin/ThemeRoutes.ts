@@ -1,4 +1,4 @@
-import { Client } from "@effect-oidc/provider/client/Client"
+import { Authentication, Client } from "@effect-oidc/provider/client/Client"
 import { ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import type { Pages } from "@effect-oidc/provider/pages/Pages"
 import * as Problems from "@effect-oidc/provider/pages/Problems"
@@ -31,7 +31,7 @@ const sampleFor = (name: string) =>
     id: ClientId.make("preview"),
     name,
     application: "Web",
-    authentication: { _tag: "Public" },
+    authentication: Authentication.cases.Public.make({}),
     redirectUris: [],
     grantTypes: ["authorization_code"],
     responseTypes: ["code"],

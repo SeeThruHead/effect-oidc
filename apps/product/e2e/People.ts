@@ -6,7 +6,7 @@ import { act, origin, Running } from "./Running.ts"
 
 const Made = Schema.Struct({ id: Schema.String })
 
-export const asAdmin = Effect.fnUntraced(function* (action: string, input: unknown) {
+export const asAdmin = Effect.fnUntraced(function* (action: string, input: Schema.Json) {
   const { adminToken } = yield* Running
   const token = yield* adminToken
   const reply = yield* HttpClientRequest.post(`${origin}/api/v1/${action}`).pipe(

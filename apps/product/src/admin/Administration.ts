@@ -7,7 +7,7 @@ import { answering } from "../api/Answering.ts"
 import { Refused, type Unavailable } from "../api/Contract.ts"
 import { Apis, type Api, type ApiDetails, type ApiId } from "../apis/Apis.ts"
 import { Settings } from "../app/Settings.ts"
-import { AuditLog, fromInside, type AuditEvent } from "../audit/AuditLog.ts"
+import { AuditEvent, AuditLog, fromInside } from "../audit/AuditLog.ts"
 import {
   Clients,
   type ClientError,
@@ -97,7 +97,7 @@ export class Administration extends Context.Service<
         profile: Profile,
       ) {
         const user = yield* users.create(profile)
-        yield* record({ _tag: "AccountChanged", by }, user.id)
+        yield* record(AuditEvent.cases.AccountChanged.make({ by }), user.id)
 
         return user
       }, answering)
@@ -110,7 +110,7 @@ export class Administration extends Context.Service<
         if (!profile.admin || profile.disabled) yield* keepsAnAdmin(id)
         const user = yield* users.update(id, profile)
         yield* profile.disabled ? signOuts.disabled(id) : signOuts.fromLostApps(user)
-        yield* record({ _tag: "AccountChanged", by }, id)
+        yield* record(AuditEvent.cases.AccountChanged.make({ by }), id)
 
         return user
       }, answering)
@@ -127,13 +127,13 @@ export class Administration extends Context.Service<
         yield* passwords.remove(id)
         yield* pictures.remove(id)
         yield* users.remove(id)
-        yield* record({ _tag: "AccountChanged", by }, id)
+        yield* record(AuditEvent.cases.AccountChanged.make({ by }), id)
       }, answering)
 
       const invite = Effect.fn("Administration.invite")(function* (id: AccountId) {
         const user = yield* existing(id)
         const token = yield* links.make(user.id, "invite", INVITE_LIFETIME)
-        yield* record({ _tag: "LinkMade", purpose: "invite" }, user.id)
+        yield* record(AuditEvent.cases.LinkMade.make({ purpose: "invite" }), user.id)
 
         return Redacted.make(`${issuer}/link/${token}`)
       }, answering)
@@ -149,7 +149,7 @@ export class Administration extends Context.Service<
 
       const signOut = Effect.fn("Administration.signOut")(function* (id: AccountId) {
         yield* signOuts.everywhere(id)
-        yield* record({ _tag: "SignedOutEverywhere" }, id)
+        yield* record(AuditEvent.cases.SignedOutEverywhere.make({}), id)
       }, answering)
 
       const previewClaims = Effect.fn("Administration.previewClaims")(function* (id: AccountId) {
@@ -162,7 +162,7 @@ export class Administration extends Context.Service<
       }, answering)
 
       const recordGroup = (by: AccountId, group: GroupId) =>
-        record({ _tag: "GroupChanged", group }, by)
+        record(AuditEvent.cases.GroupChanged.make({ group }), by)
 
       const createGroup = Effect.fn("Administration.createGroup")(function* (
         by: AccountId,
@@ -204,14 +204,14 @@ export class Administration extends Context.Service<
         by: AccountId,
         api: ApiId,
         change: Effect.Effect<A, E>,
-      ) => answering(Effect.tap(change, record({ _tag: "ApiChanged", api }, by)))
+      ) => answering(Effect.tap(change, record(AuditEvent.cases.ApiChanged.make({ api }), by)))
 
       const createApi = Effect.fn("Administration.createApi")(function* (
         by: AccountId,
         details: ApiDetails,
       ) {
         const api = yield* apis.create(details)
-        yield* record({ _tag: "ApiChanged", api: api.id }, by)
+        yield* record(AuditEvent.cases.ApiChanged.make({ api: api.id }), by)
 
         return api
       }, answering)
@@ -220,14 +220,14 @@ export class Administration extends Context.Service<
         by: AccountId,
         client: ClientId,
         change: Effect.Effect<A, ClientError>,
-      ) => answering(Effect.tap(change, record({ _tag: "AppChanged", client }, by)))
+      ) => answering(Effect.tap(change, record(AuditEvent.cases.AppChanged.make({ client }), by)))
 
       const createClient = Effect.fn("Administration.createClient")(function* (
         by: AccountId,
         settings: ClientSettings,
       ) {
         const made = yield* clients.create(settings)
-        yield* record({ _tag: "AppChanged", client: made.view.id }, by)
+        yield* record(AuditEvent.cases.AppChanged.make({ client: made.view.id }), by)
 
         return made
       }, answering)

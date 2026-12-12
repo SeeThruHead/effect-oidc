@@ -1,18 +1,19 @@
 import type { AccountId } from "@effect-oidc/provider/identifier/Ids"
-import { Context, Effect, Layer } from "effect"
+import { Context, Effect, Layer, type Data } from "effect"
 import {
+  AuditEvent,
   AuditLog,
   type AuditEntry,
-  type AuditEvent,
   type AuditUnavailable,
   type Seen,
 } from "../audit/AuditLog.ts"
 import { Notices } from "../mail/Notices.ts"
 
-type Arriving = Extract<AuditEvent, { readonly _tag: "LinkUsed" | "SignedIn" }>
+type Arriving = Data.TaggedEnum.Value<AuditEvent, "LinkUsed" | "SignedIn">
 
-const isArrival = ({ event }: AuditEntry): boolean =>
-  event._tag === "SignedIn" || event._tag === "LinkUsed"
+const isArrivalEvent = AuditEvent.isAnyOf(["SignedIn", "LinkUsed"])
+
+const isArrival = ({ event }: AuditEntry): boolean => isArrivalEvent(event)
 
 const isSameBrowser =
   (seen: Seen) =>

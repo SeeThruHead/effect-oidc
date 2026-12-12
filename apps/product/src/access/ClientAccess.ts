@@ -13,7 +13,7 @@ import {
 } from "@effect-oidc/provider/endpoint/OAuthError"
 import { Effect, Layer, Option, Schema } from "effect"
 import { Settings } from "../app/Settings.ts"
-import { AuditLog, fromInside } from "../audit/AuditLog.ts"
+import { AuditEvent, AuditLog, fromInside } from "../audit/AuditLog.ts"
 import { GroupId, type User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
 
@@ -48,7 +48,11 @@ export const layer = Layer.effectDiscard(
     const audit = yield* AuditLog
 
     const refuse = Effect.fnUntraced(function* (client: Client, account: User["id"]) {
-      yield* audit.append({ _tag: "AppRefused", client: client.id }, account, fromInside)
+      yield* audit.append(
+        AuditEvent.cases.AppRefused.make({ client: client.id }),
+        account,
+        fromInside,
+      )
 
       return yield* denied
     })
@@ -80,7 +84,11 @@ export const layer = Layer.effectDiscard(
       ),
       AuthorizationFields.entry("audit", ({ client, session }) =>
         audit
-          .append({ _tag: "AppAuthorized", client: client.id }, session.signIn.account, fromInside)
+          .append(
+            AuditEvent.cases.AppAuthorized.make({ client: client.id }),
+            session.signIn.account,
+            fromInside,
+          )
           .pipe(
             Effect.catch((error) => Effect.logError(error)),
             Effect.as({}),

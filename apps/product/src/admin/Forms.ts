@@ -2,7 +2,7 @@ import { FederatedIdentity } from "@effect-oidc/provider/federated-credentials/F
 import { Array, Effect, Schema } from "effect"
 import { Refused } from "../api/Contract.ts"
 import { ApiDetails } from "../apis/Apis.ts"
-import { ClientSettings } from "../clients/Clients.ts"
+import { ClientSettings, isOpenToEveryone } from "../clients/Clients.ts"
 import { Group, type GroupName } from "../groups/Groups.ts"
 import { Profile, type GroupId } from "../users/User.ts"
 
@@ -126,7 +126,7 @@ const decodeFederated = Schema.decodeEffect(Federated)
 const encodeFederated = Schema.encodeSync(Federated)
 
 const groupsIn = ({ access }: ClientSettings): ReadonlyArray<GroupId> =>
-  access._tag === "Groups" ? access.groups : []
+  isOpenToEveryone(access) ? [] : access.groups
 
 export const settingsFields = (settings: ClientSettings): Fields => [
   ["name", settings.name],

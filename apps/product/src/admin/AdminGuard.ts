@@ -7,7 +7,7 @@ import { Settings } from "../app/Settings.ts"
 import type { Frame } from "../pages/Layout.ts"
 import { Visitors } from "../pages/Visitors.ts"
 
-type Failure = { readonly _tag: string; readonly message: string }
+type Failure = Readonly<Record<"_tag" | "message", string>>
 
 type Handler<E, R> = Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>
 

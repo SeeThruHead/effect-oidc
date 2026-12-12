@@ -1,4 +1,4 @@
-import type { BindPassword, Security } from "@effect-oidc/ldap/Directory"
+import { Security, type BindPassword } from "@effect-oidc/ldap/Directory"
 import { FilterText } from "@effect-oidc/ldap/Filter"
 import { Config, Duration, Effect, FileSystem, Option, Schema } from "effect"
 import { GroupName } from "../groups/Groups.ts"
@@ -43,9 +43,10 @@ const filter = (name: string, usual: string) =>
   Config.schema(FilterText, name).pipe(Config.withDefault(FilterText.make(usual)))
 
 const securityFor = (protection: typeof Protection.Type, servername: string): Security => {
-  if (protection === "none") return { _tag: "Plain" }
+  if (protection === "none") return Security.cases.Plain.make({})
+  if (protection === "implicit") return Security.cases.Implicit.make({ servername })
 
-  return { _tag: protection === "implicit" ? "Implicit" : "StartTls", servername }
+  return Security.cases.StartTls.make({ servername })
 }
 
 const readPassword = Effect.gen(function* () {

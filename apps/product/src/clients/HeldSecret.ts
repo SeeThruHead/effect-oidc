@@ -1,4 +1,4 @@
-import type { Client } from "@effect-oidc/provider/client/Client"
+import { isConfidentialClient, type Client } from "@effect-oidc/provider/client/Client"
 import { SecretHash } from "@effect-oidc/provider/identifier/Ids"
 import { Effect, Option, Redacted, Schema } from "effect"
 
@@ -24,7 +24,7 @@ const bcryptOf = (client: Client): ReadonlyArray<BcryptHash> =>
   })
 
 const sha256Of = ({ authentication }: Client): ReadonlyArray<SecretHash> =>
-  authentication._tag === "Confidential" ? authentication.secrets : []
+  isConfidentialClient(authentication) ? authentication.secrets : []
 
 export const heldBy = (client: Client): ReadonlyArray<HeldSecret> => [
   ...sha256Of(client).map((hash) => HeldSecret.cases.Sha256.make({ hash })),
@@ -32,10 +32,10 @@ export const heldBy = (client: Client): ReadonlyArray<HeldSecret> => [
 ]
 
 export const sha256In = (held: ReadonlyArray<HeldSecret>): ReadonlyArray<SecretHash> =>
-  held.flatMap((secret) => (secret._tag === "Sha256" ? [secret.hash] : []))
+  held.filter(HeldSecret.isAnyOf(["Sha256"])).map(({ hash }) => hash)
 
 export const bcryptIn = (held: ReadonlyArray<HeldSecret>): ReadonlyArray<BcryptHash> =>
-  held.flatMap((secret) => (secret._tag === "Bcrypt" ? [secret.hash] : []))
+  held.filter(HeldSecret.isAnyOf(["Bcrypt"])).map(({ hash }) => hash)
 
 class BcryptFailed extends Schema.TaggedError<BcryptFailed, { readonly brand: unique symbol }>()(
   "BcryptFailed",

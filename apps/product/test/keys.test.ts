@@ -1,6 +1,6 @@
 import * as Features from "@effect-oidc/provider/feature/Features"
 import { AuthorizationFields } from "@effect-oidc/provider/authorization/Authorization"
-import { Client } from "@effect-oidc/provider/client/Client"
+import { Authentication, Client } from "@effect-oidc/provider/client/Client"
 import { ClientId } from "@effect-oidc/provider/identifier/Ids"
 import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
@@ -33,7 +33,7 @@ const app = Client.make({
   id: ClientId.make("app"),
   name: "App",
   application: "Native",
-  authentication: { _tag: "Public" },
+  authentication: Authentication.cases.Public.make({}),
   redirectUris: [RedirectUri.make("com.example.app:/cb")],
   grantTypes: [],
   responseTypes: [],

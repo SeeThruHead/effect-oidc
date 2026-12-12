@@ -3,7 +3,7 @@ import * as BrowserCookies from "@effect-oidc/provider/http/BrowserCookies"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Cookies, type Headers } from "effect/http"
 import { ApiKeys } from "../account/ApiKeys.ts"
-import { Visitors } from "../pages/Visitors.ts"
+import { SignedOut, Visitors } from "../pages/Visitors.ts"
 import { Users } from "../users/Users.ts"
 import {
   AdminsOnly,
@@ -18,9 +18,10 @@ const BEARER = /^bearer (\S+)$/i
 
 const decodeSession = Schema.decodeUnknownOption(SessionToken)
 
-const asAnswer = Effect.mapError((error: { readonly _tag: string }) =>
-  error._tag === "SignedOut" ? new NotSignedIn() : new Unavailable(),
-)
+const isSignedOut = Schema.is(SignedOut)
+
+const asAnswer = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (error) => (isSignedOut(error) ? new NotSignedIn() : new Unavailable()))
 
 const makeGuard = Effect.gen(function* () {
   const keys = yield* ApiKeys

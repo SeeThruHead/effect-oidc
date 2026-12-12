@@ -18,7 +18,7 @@ import {
 import { mayUse } from "../access/ClientAccess.ts"
 import { Clients } from "../clients/Clients.ts"
 import { SignOut } from "../access/SignOut.ts"
-import { AuditLog, type AuditEntry, type Seen } from "../audit/AuditLog.ts"
+import { AuditEvent, AuditLog, type AuditEntry, type Seen } from "../audit/AuditLog.ts"
 import type { User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
 import { ApiKeys, type ApiKey, type ApiKeyId, type ApiKeyName } from "./ApiKeys.ts"
@@ -84,7 +84,11 @@ export class SelfService extends Context.Service<
 
         yield* keys.remove(me.id, id)
         yield* signOuts.changedCredentials(me.id, session)
-        yield* auditLog.append({ _tag: "PasskeyRemoved", name: removed?.name ?? id }, me.id, seen)
+        yield* auditLog.append(
+          AuditEvent.cases.PasskeyRemoved.make({ name: removed?.name ?? id }),
+          me.id,
+          seen,
+        )
       }, answering)
 
       const sessions = Effect.fn("SelfService.sessions")(function* ({ session, user }: Person) {
@@ -110,7 +114,7 @@ export class SelfService extends Context.Service<
         seen: Seen,
       ) {
         const frames = yield* signOuts.everywhere(me.id)
-        yield* auditLog.append({ _tag: "SignedOutEverywhere" }, me.id, seen)
+        yield* auditLog.append(AuditEvent.cases.SignedOutEverywhere.make({}), me.id, seen)
 
         return frames
       }, answering)
@@ -164,7 +168,7 @@ export class SelfService extends Context.Service<
       ) {
         const lifetime = Option.map(Option.fromUndefinedOr(days), Duration.days)
         const key = yield* apiKeys.make(me.id, name, lifetime)
-        yield* auditLog.append({ _tag: "ApiKeyMade", name }, me.id, seen)
+        yield* auditLog.append(AuditEvent.cases.ApiKeyMade.make({ name }), me.id, seen)
 
         return key
       }, answering)
@@ -179,7 +183,11 @@ export class SelfService extends Context.Service<
         if (named === undefined) return yield* new Refused({ reason: "this is not yours" })
 
         yield* apiKeys.remove(me.id, id)
-        yield* auditLog.append({ _tag: "ApiKeyRemoved", name: named.name }, me.id, seen)
+        yield* auditLog.append(
+          AuditEvent.cases.ApiKeyRemoved.make({ name: named.name }),
+          me.id,
+          seen,
+        )
       }, answering)
 
       return SelfService.of({

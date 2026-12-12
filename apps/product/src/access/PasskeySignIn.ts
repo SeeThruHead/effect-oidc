@@ -1,7 +1,7 @@
 import { Endings } from "@effect-oidc/provider/account/Endings"
 import { Passkeys, SignInAnswer } from "@effect-oidc/passkeys/Passkeys"
 import { Context, Effect, Layer, Option, Schema } from "effect"
-import { AuditLog, type Seen } from "../audit/AuditLog.ts"
+import { AuditEvent, AuditLog, type Seen } from "../audit/AuditLog.ts"
 import type { User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
 import { SignInLog } from "./SignInLog.ts"
@@ -57,7 +57,11 @@ export class PasskeySignIn extends Context.Service<
         function* (answer: string, seen: Seen) {
           const holder = yield* find(answer)
           if (Option.isNone(holder))
-            yield* audit.append({ _tag: "SignInFailed", reason: "passkey" }, undefined, seen)
+            yield* audit.append(
+              AuditEvent.cases.SignInFailed.make({ reason: "passkey" }),
+              undefined,
+              seen,
+            )
 
           return holder
         },
@@ -66,7 +70,11 @@ export class PasskeySignIn extends Context.Service<
 
       const recordFor = Effect.fn("PasskeySignIn.recordFor")(
         function* (user: User, seen: Seen) {
-          yield* signInLog.record({ _tag: "SignedIn", method: "passkey" }, user.id, seen)
+          yield* signInLog.record(
+            AuditEvent.cases.SignedIn.make({ method: "passkey" }),
+            user.id,
+            seen,
+          )
         },
         Effect.mapError((cause) => new PasskeySignInFailed({ cause })),
       )

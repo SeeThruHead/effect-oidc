@@ -49,7 +49,8 @@ export type Themes = {
 
 const unthemed = (theme: Theme): Themes => ({ theme, apps: {}, stylesheet: Option.none() })
 
-const refuse = (cause: unknown) => new SettingsInvalid({ setting: SETTING, cause })
+const refuse = (cause: Readonly<Record<"_tag", string>>) =>
+  new SettingsInvalid({ setting: SETTING, cause })
 
 const applied = Effect.fnUntraced(function* (base: Theme, file: ForApp) {
   const light = yield* decodePalette({ ...base.palette.light, ...file.light })
@@ -80,7 +81,10 @@ export const readThemes = Effect.fnUntraced(function* (base: Theme) {
   const json = yield* readOptional(`${directory.value}/theme.json`)
   const stylesheet = yield* readOptional(`${directory.value}/theme.css`)
   if (Option.exists(stylesheet, (bytes) => bytes.length > MAXIMUM_STYLESHEET))
-    return yield* refuse("theme.css must be 200 KB or smaller")
+    return yield* new SettingsInvalid({
+      setting: SETTING,
+      cause: "theme.css must be 200 KB or smaller",
+    })
   const text = Option.getOrElse(
     Option.map(json, (bytes) => new TextDecoder().decode(bytes)),
     () => "{}",

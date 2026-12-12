@@ -7,7 +7,7 @@ import {
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Jwk } from "effect/jose"
 import { Refused } from "../api/Contract.ts"
-import { AuditLog, fromInside, type AuditUnavailable } from "../audit/AuditLog.ts"
+import { AuditEvent, AuditLog, fromInside, type AuditUnavailable } from "../audit/AuditLog.ts"
 
 export const KeyState = Schema.Literals(["next", "signing", "retired"])
 export type KeyState = typeof KeyState.Type
@@ -72,7 +72,7 @@ export class SigningKeys extends Context.Service<
           return yield* new Refused({ reason: "the next key is already announced" })
 
         yield* keys.rotate(algorithm)
-        yield* audit.append({ _tag: "KeyRotated", algorithm }, by, fromInside)
+        yield* audit.append(AuditEvent.cases.KeyRotated.make({ algorithm }), by, fromInside)
       })
 
       return SigningKeys.of({ list, rotate })

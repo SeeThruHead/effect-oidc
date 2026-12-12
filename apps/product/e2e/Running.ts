@@ -1,4 +1,4 @@
-import { Client } from "@effect-oidc/provider/client/Client"
+import { Authentication, Client } from "@effect-oidc/provider/client/Client"
 import { ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import * as Table from "@effect-oidc/provider/storage/Table"
 import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
@@ -21,7 +21,7 @@ const app = Client.make({
   id: ClientId.make("app"),
   name: "Sprocket",
   application: "Native",
-  authentication: { _tag: "Public" },
+  authentication: Authentication.cases.Public.make({}),
   redirectUris: [RedirectUri.make(callback)],
   grantTypes: ["authorization_code"],
   responseTypes: ["code"],

@@ -28,7 +28,8 @@ export class PicturesUnavailable extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("PicturesUnavailable", { cause: Schema.Defect() }) {}
 
-const unavailable = Effect.mapError((cause: unknown) => new PicturesUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new PicturesUnavailable({ cause }))
 
 const opening = (bytes: Uint8Array): string => Hex.encode(bytes.slice(0, 12))
 

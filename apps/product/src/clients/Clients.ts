@@ -1,5 +1,5 @@
 import * as Features from "@effect-oidc/provider/feature/Features"
-import { Client } from "@effect-oidc/provider/client/Client"
+import { isPublicClient, Client } from "@effect-oidc/provider/client/Client"
 import { SecretChecks, EITHER_SECRET } from "@effect-oidc/provider/client/ClientAuthentication"
 import { ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import { ProviderConfig } from "@effect-oidc/provider/configuration/ProviderConfig"
@@ -21,6 +21,14 @@ const SECRETS_KEPT = 2
 const MINUTE = 60
 
 const DAY = 86_400
+
+export const ClientAccess = Schema.TaggedUnion({
+  Everyone: {},
+  Groups: { groups: Schema.Array(GroupId) },
+})
+export type ClientAccess = typeof ClientAccess.Type
+
+export const isOpenToEveryone = ClientAccess.isAnyOf(["Everyone"])
 
 export const ClientSettings = Schema.Struct({
   name: Schema.NonEmptyString.check(Schema.isMaxLength(100)),
@@ -46,7 +54,7 @@ export const ClientSettings = Schema.Struct({
   machine: Schema.optionalKey(Schema.Literal(true)),
   readableTokens: Schema.optionalKey(Schema.Literal(true)),
   apiScopes: Schema.optionalKey(Schema.NonEmptyArray(Scope)),
-  access: Schema.TaggedUnion({ Everyone: {}, Groups: { groups: Schema.Array(GroupId) } }),
+  access: ClientAccess,
 })
 export type ClientSettings = typeof ClientSettings.Type
 
@@ -91,11 +99,14 @@ const encodeSettings = Schema.encodeEffect(Schema.toCodecJson(ClientSettings))
 
 const encodeFederated = Schema.encodeEffect(Schema.toCodecJson(Schema.Array(FederatedIdentity)))
 
+const isRefused = Schema.is(ClientRefused)
+
 const isKnown = Schema.is(Schema.Union([ClientRefused, NoSuchClient]))
 
-const settle = Effect.mapError((error: unknown) =>
-  isKnown(error) ? error : new ClientsUnavailable({ cause: error }),
-)
+const settle = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (error) =>
+    isKnown(error) ? error : new ClientsUnavailable({ cause: error }),
+  )
 
 const metadataFor = (settings: ClientSettings) => ({
   client_name: settings.name,
@@ -119,7 +130,7 @@ const metadataFor = (settings: ClientSettings) => ({
   ...(settings.refreshDays === undefined
     ? {}
     : { refresh_token_lifetime: settings.refreshDays * DAY }),
-  ...(settings.access._tag === "Everyone" ? {} : { allowed_groups: settings.access.groups }),
+  ...(isOpenToEveryone(settings.access) ? {} : { allowed_groups: settings.access.groups }),
   ...(settings.backchannelLogoutUri === undefined
     ? {}
     : { backchannel_logout_uri: settings.backchannelLogoutUri }),
@@ -141,7 +152,7 @@ const viewOf = (client: Client): Option.Option<ClientView> =>
   }))
 
 const acceptingEither = (client: Client): Client =>
-  client.authentication._tag === "Public"
+  isPublicClient(client.authentication)
     ? client
     : { ...client, authentication: { ...client.authentication, method: EITHER_SECRET } }
 
@@ -232,7 +243,7 @@ export class Clients extends Context.Service<
           }
         },
         Effect.mapError((error) =>
-          error._tag === "ClientRefused" ? error : new ClientsUnavailable({ cause: error }),
+          isRefused(error) ? error : new ClientsUnavailable({ cause: error }),
         ),
       )
 

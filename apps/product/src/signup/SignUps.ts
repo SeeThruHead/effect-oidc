@@ -6,7 +6,7 @@ import { Tries } from "@effect-oidc/provider/tries/Tries"
 import { Context, DateTime, Duration, Effect, Layer, Option, Order, Schema } from "effect"
 import { Refused } from "../api/Contract.ts"
 import { Settings } from "../app/Settings.ts"
-import { AuditLog, fromInside, type Seen } from "../audit/AuditLog.ts"
+import { AuditEvent, AuditLog, fromInside, type Seen } from "../audit/AuditLog.ts"
 import { LinkToken } from "../links/OneTimeLinks.ts"
 import { GroupId, Profile, type User } from "../users/User.ts"
 import { Users } from "../users/Users.ts"
@@ -49,9 +49,10 @@ export type SignUpError = Refused | SignUpsUnavailable
 
 const isRefused = Schema.is(Refused)
 
-const settle = Effect.mapError((error: unknown) =>
-  isRefused(error) ? error : new SignUpsUnavailable({ cause: error }),
-)
+const settle = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (error) =>
+    isRefused(error) ? error : new SignUpsUnavailable({ cause: error }),
+  )
 
 const gone = new Refused({ reason: "this sign-up link was used up or has run out" })
 
@@ -108,7 +109,7 @@ export class SignUps extends Context.Service<
             groups,
             claims: {},
           })
-          yield* audit.append({ _tag: "SignedUp" }, user.id, seen)
+          yield* audit.append(AuditEvent.cases.SignedUp.make({}), user.id, seen)
 
           return user
         },
@@ -127,7 +128,7 @@ export class SignUps extends Context.Service<
           expiresAt,
         }
         yield* table.insert(hash, link, { expiresAt, tags: [ALL] })
-        yield* audit.append({ _tag: "SignUpLinkChanged" }, by, fromInside)
+        yield* audit.append(AuditEvent.cases.SignUpLinkChanged.make({}), by, fromInside)
 
         return token
       }, settle)
@@ -174,7 +175,9 @@ export class SignUps extends Context.Service<
         ),
         withdraw: (by, id) =>
           table.remove(id).pipe(
-            Effect.andThen(audit.append({ _tag: "SignUpLinkChanged" }, by, fromInside)),
+            Effect.andThen(
+              audit.append(AuditEvent.cases.SignUpLinkChanged.make({}), by, fromInside),
+            ),
             Effect.mapError((cause) => new SignUpsUnavailable({ cause })),
           ),
         byLink,

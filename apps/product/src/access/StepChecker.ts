@@ -1,13 +1,8 @@
 import { Passkeys } from "@effect-oidc/passkeys/Passkeys"
-import {
-  Checker,
-  CheckerError,
-  type Asking,
-  type Checked,
-} from "@effect-oidc/provider/steps/Checker"
-import type { Answer, Method, Prompt } from "@effect-oidc/provider/steps/Step"
-import { Effect, Layer, Option, Redacted, Schema } from "effect"
-import { AuditLog, type Seen } from "../audit/AuditLog.ts"
+import { Checked, Checker, CheckerError, type Asking } from "@effect-oidc/provider/steps/Checker"
+import { Answer, Prompt, type Method } from "@effect-oidc/provider/steps/Step"
+import { Data, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { AuditEvent, AuditLog, type Seen } from "../audit/AuditLog.ts"
 import { Settings } from "../app/Settings.ts"
 import { LinkMail } from "../mail/LinkMail.ts"
 import { Passwords } from "../passwords/Passwords.ts"
@@ -23,14 +18,25 @@ const decodeNewcomer = Schema.decodeUnknownOption(Newcomer)
 
 const NOT_RECOGNISED = "That passkey was not recognised. Try another one."
 
-const pending = (prompt: Prompt): Checked => ({ _tag: "Pending", prompt, state: null })
+type Verified = Data.TaggedEnum.Value<Checked, "Checked">["verified"]
 
-const signedIn = (
-  verified: Extract<Checked, { readonly _tag: "Checked" }>["verified"],
-): Checked => ({
-  _tag: "Checked",
-  verified,
-})
+type PasswordAnswer = typeof Answer.cases.Password.Type
+
+type SignUpAnswer = typeof Answer.cases.SignUp.Type
+
+const pending = (prompt: Prompt): Checked => Checked.Pending({ prompt, state: null })
+
+const signedIn = (verified: Verified): Checked => Checked.Checked({ verified })
+
+const isPasskeyOptions = Answer.isAnyOf(["PasskeyOptions"])
+
+const isPasskey = Answer.isAnyOf(["Passkey"])
+
+const isPassword = Answer.isAnyOf(["Password"])
+
+const isSignUp = Answer.isAnyOf(["SignUp"])
+
+const isEmailLink = Answer.isAnyOf(["EmailLink"])
 
 const codeOf = (code: Redacted.Redacted | undefined): string =>
   code === undefined ? "" : Redacted.value(code)
@@ -60,14 +66,11 @@ export const layer = Layer.effect(
       ...(byEmail ? (["email_link"] as const) : []),
       ...(signUps.isOpen ? (["sign_up"] as const) : []),
     ]
-    const signIn: Prompt = { _tag: "SignIn", methods }
+    const signIn = Prompt.cases.SignIn.make({ methods })
     const refused = (code: "not_matched" | "not_allowed", words: string) =>
       pending({ ...signIn, problem: { code, words } })
 
-    const withPassword = Effect.fnUntraced(function* (
-      asking: Asking,
-      given: Extract<Answer, { readonly _tag: "Password" }>,
-    ) {
+    const withPassword = Effect.fnUntraced(function* (asking: Asking, given: PasswordAnswer) {
       const seen = seenOf(asking)
       const checked = yield* passwords.check({
         address: asking.address,
@@ -76,13 +79,17 @@ export const layer = Layer.effect(
         code: codeOf(given.code),
       })
       if (Option.isNone(checked)) {
-        yield* audit.append({ _tag: "SignInFailed", reason: "password" }, undefined, seen)
+        yield* audit.append(
+          AuditEvent.cases.SignInFailed.make({ reason: "password" }),
+          undefined,
+          seen,
+        )
 
         return refused("not_matched", NO_MATCH)
       }
 
       const { amr, asOf, user } = checked.value
-      yield* signInLog.record({ _tag: "SignedIn", method: "password" }, user.id, seen)
+      yield* signInLog.record(AuditEvent.cases.SignedIn.make({ method: "password" }), user.id, seen)
 
       return signedIn({ account: user.id, amr, asOf })
     })
@@ -98,10 +105,7 @@ export const layer = Layer.effect(
       return signedIn({ account: user.id, amr: USED_PASSKEY, asOf })
     })
 
-    const signUp = Effect.fnUntraced(function* (
-      asking: Asking,
-      given: Extract<Answer, { readonly _tag: "SignUp" }>,
-    ) {
+    const signUp = Effect.fnUntraced(function* (asking: Asking, given: SignUpAnswer) {
       const newcomer = decodeNewcomer({
         username: given.username.trim().toLowerCase(),
         firstName: given.firstName.trim(),
@@ -115,19 +119,19 @@ export const layer = Layer.effect(
     })
 
     const challenge = Effect.map(passkeys.startSignIn, (options): Checked =>
-      pending({ _tag: "PasskeyChallenge", options }),
+      pending(Prompt.cases.PasskeyChallenge.make({ options })),
     )
 
     const answer = Effect.fn("StepChecker.answer")(
       function* (asking: Asking, _state: Schema.Json, given: Answer) {
-        if (given._tag === "PasskeyOptions") return yield* challenge
-        if (given._tag === "Passkey") return yield* withPasskey(asking, given.assertion)
-        if (given._tag === "Password" && passwords.isOn) return yield* withPassword(asking, given)
-        if (given._tag === "SignUp" && signUps.isOpen) return yield* signUp(asking, given)
-        if (given._tag === "EmailLink" && byEmail) {
+        if (isPasskeyOptions(given)) return yield* challenge
+        if (isPasskey(given)) return yield* withPasskey(asking, given.assertion)
+        if (isPassword(given) && passwords.isOn) return yield* withPassword(asking, given)
+        if (isSignUp(given) && signUps.isOpen) return yield* signUp(asking, given)
+        if (isEmailLink(given) && byEmail) {
           yield* linkMail.ask(given.address, asking.address)
 
-          return pending({ _tag: "LinkSent" })
+          return pending(Prompt.cases.LinkSent.make({}))
         }
 
         return refused("not_allowed", "sign in another way")

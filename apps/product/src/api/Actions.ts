@@ -1,4 +1,4 @@
-import { Array, Context, Effect, Layer, Option, Schema } from "effect"
+import { Array, Context, Effect, Layer, Option, Schema, SchemaAST } from "effect"
 import { Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import * as AccountHandlers from "./AccountHandlers.ts"
@@ -21,15 +21,26 @@ const Failure = Schema.TaggedUnion({
   Interrupt: {},
 })
 
+const Ending = Schema.TaggedUnion({
+  Success: { value: Schema.optionalKey(Schema.Json) },
+  Failure: { cause: Schema.Array(Failure) },
+})
+
+const isFailed = Ending.isAnyOf(["Failure"])
+
 const Message = Schema.TaggedUnion({
-  Exit: {
-    exit: Schema.TaggedUnion({
-      Success: { value: Schema.optionalKey(Schema.Json) },
-      Failure: { cause: Schema.Array(Failure) },
-    }),
-  },
+  Exit: { exit: Ending },
   Chunk: {},
   Defect: {},
+})
+
+const isExit = Message.isAnyOf(["Exit"])
+
+const RpcRequest = Schema.TaggedStruct("Request", {
+  id: Schema.String,
+  tag: Schema.String,
+  payload: Schema.Json,
+  headers: Schema.Array(Schema.Tuple([Schema.String, Schema.String])),
 })
 
 const decodeMessages = Schema.decodeEffect(Schema.fromJsonString(Schema.Array(Message)))
@@ -78,7 +89,7 @@ export type AnyRpc = typeof ProductRpcs extends { readonly requests: ReadonlyMap
   ? R
   : never
 
-const isWithoutInput = ({ payloadSchema }: AnyRpc): boolean => payloadSchema.ast._tag === "Void"
+const isWithoutInput = ({ payloadSchema }: AnyRpc): boolean => SchemaAST.isVoid(payloadSchema.ast)
 
 const decodeObjectSchema = Schema.decodeUnknownSync(ObjectSchema)
 
@@ -104,7 +115,7 @@ const actionFor = (rpc: AnyRpc): Action => ({
   tool: rpc._tag.replaceAll(".", "_"),
   isReading: READING.test(rpc._tag),
   takesInput: !isWithoutInput(rpc),
-  returnsNothing: rpc.successSchema.ast._tag === "Void",
+  returnsNothing: SchemaAST.isVoid(rpc.successSchema.ast),
   input: inputOf(rpc),
   accepts: acceptsFor(rpc),
 })
@@ -115,17 +126,28 @@ export const actions: ReadonlyArray<Action> = rpcs.map(actionFor)
 
 const unexpected = new ActionFailed({ code: "Unavailable", reason: "try again in a moment" })
 
-const errorIn = (failure: typeof Failure.Type) =>
-  failure._tag === "Fail" ? decodeError(failure.error) : Option.none()
+type Answered = NotAllowed | NotSignedIn | Refused | Unavailable
 
-const reasonOf = (error: NotAllowed | NotSignedIn | Refused | Unavailable): string =>
-  error._tag === "NotSignedIn" ? "sign in, or send an API key" : error.message
+const undecoded = (): Option.Option<Answered> => Option.none()
+
+const errorIn = Failure.match({
+  Fail: ({ error }) => decodeError(error),
+  Die: undecoded,
+  Interrupt: undecoded,
+})
+
+const isNotSignedIn = Schema.is(NotSignedIn)
+
+const isUnavailable = Schema.is(Unavailable)
+
+const reasonOf = (error: Answered): string =>
+  isNotSignedIn(error) ? "sign in, or send an API key" : error.message
 
 const failureOf = (cause: ReadonlyArray<typeof Failure.Type>): ActionFailed =>
   Option.match(Array.head(Array.getSomes(cause.map(errorIn))), {
     onNone: () => unexpected,
     onSome: (error) =>
-      error._tag === "Unavailable"
+      isUnavailable(error)
         ? unexpected
         : new ActionFailed({ code: error._tag, reason: reasonOf(error) }),
   })
@@ -175,15 +197,15 @@ export class Actions extends Context.Service<
             return yield* new ActionFailed({ code: "BadInput", reason: "check what was sent" })
 
           const payload = takesInput ? input : null
-          const message = { _tag: "Request", id: ID, tag, payload, headers: [] }
+          const message = RpcRequest.make({ id: ID, tag, payload, headers: [] })
           const body = yield* encodeJson(message)
           const text = yield* ask(body, Headers.remove(headers, "content-length"))
           const messages = yield* decodeMessages(text)
-          const exit = Array.findFirst(messages, (each) => each._tag === "Exit")
+          const exit = Array.findFirst(messages, isExit)
           if (Option.isNone(exit)) return yield* unexpected
 
           const ended = exit.value.exit
-          if (ended._tag === "Failure") return yield* failureOf(ended.cause)
+          if (isFailed(ended)) return yield* failureOf(ended.cause)
 
           return ended.value ?? null
         },

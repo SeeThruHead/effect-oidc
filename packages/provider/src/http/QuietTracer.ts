@@ -38,7 +38,7 @@ const reasonOf = (cause: Cause.Cause<unknown>): string => {
   const [reason] = cause.reasons
   if (reason === undefined) return "Unknown"
 
-  return reason._tag === "Fail" ? nameOf(reason.error) : reason._tag
+  return Cause.isFailReason(reason) ? nameOf(reason.error) : reason._tag
 }
 
 const quietly = (exit: Exit.Exit<unknown, unknown>): Exit.Exit<unknown, unknown> =>

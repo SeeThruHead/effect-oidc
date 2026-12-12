@@ -2,7 +2,7 @@ import * as Features from "../feature/Features.ts"
 import type { Feature } from "../feature/Feature.ts"
 import * as Assertions from "../client-documents/Assertions.ts"
 import * as ClientJwt from "../client-documents/ClientJwt.ts"
-import type { Client } from "../client/Client.ts"
+import { isConfidentialClient, type Client } from "../client/Client.ts"
 import { type Method, AuthenticationMethods } from "../client/ClientAuthentication.ts"
 import * as Endpoint from "../endpoint/Endpoint.ts"
 import { orServerError } from "../endpoint/OAuthError.ts"
@@ -54,7 +54,7 @@ const isTimely = (now: number, assertion: Assertion): boolean =>
   assertion.exp <= now + LONGEST_SECONDS && Assertions.isCurrent(now, assertion)
 
 const isOurs = (client: Client): boolean =>
-  client.authentication._tag === "Confidential" && client.authentication.method === NAME
+  isConfidentialClient(client.authentication) && client.authentication.method === NAME
 
 export type Options = {
   readonly algorithms?: Algorithms

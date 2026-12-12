@@ -24,7 +24,8 @@ const isEnded = ({ id, signIn }: Session, { sessions, times }: Ending): boolean 
 
 export type Started = { readonly session: Session; readonly token: SessionToken }
 
-const unavailable = Effect.mapError((cause: unknown) => new SessionsUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new SessionsUnavailable({ cause }))
 
 export class Sessions extends Context.Service<
   Sessions,

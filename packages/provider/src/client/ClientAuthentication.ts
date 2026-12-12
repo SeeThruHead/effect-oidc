@@ -1,6 +1,6 @@
 import { Array, Context, Effect, Layer, Option, Redacted, Result, Schema } from "effect"
 import { Base64 } from "effect/encoding"
-import type { Client } from "./Client.ts"
+import { isConfidentialClient, isPublicClient, type Client } from "./Client.ts"
 import { ClientRegistry } from "./ClientRegistry.ts"
 import { ClientId } from "../identifier/Ids.ts"
 import {
@@ -61,7 +61,7 @@ const postedCredentials = (parameters: Parameters): Option.Option<Credentials> =
   })
 
 const uses = (client: Client, method: string): boolean => {
-  if (client.authentication._tag === "Public") return false
+  if (isPublicClient(client.authentication)) return false
 
   return [method, EITHER_SECRET].includes(client.authentication.method)
 }
@@ -95,7 +95,7 @@ export class ClientAuthentication extends Context.Service<
       const isHashed: SecretCheck = Effect.fnUntraced(function* ({ authentication }, secret) {
         const hash = yield* secrets.hash(Redacted.value(secret))
 
-        return authentication._tag === "Confidential" && authentication.secrets.includes(hash)
+        return isConfidentialClient(authentication) && authentication.secrets.includes(hash)
       })
 
       const secretMethod = (
@@ -120,7 +120,7 @@ export class ClientAuthentication extends Context.Service<
         claim: ({ parameters }) =>
           Option.map(Option.fromUndefinedOr(parameters["client_id"]), (client) => ({
             client,
-            verify: (found) => Effect.succeed(found.authentication._tag === "Public"),
+            verify: (found) => Effect.succeed(isPublicClient(found.authentication)),
           })),
       }
 

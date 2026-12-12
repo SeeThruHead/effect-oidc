@@ -4,7 +4,7 @@ import type { AuthorizationRequest } from "../authorization/AuthorizationRequest
 import { allowsGrant, type Client } from "../client/Client.ts"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
 import { Continuations } from "../authorization/Continuations.ts"
-import type { Answer } from "../endpoint/Endpoint.ts"
+import { Reply, type Answer } from "../endpoint/Endpoint.ts"
 import {
   BrowserToken,
   SecretHash,
@@ -78,11 +78,13 @@ export type Started = {
 
 const isUnknown = Schema.is(DeviceCodeUnknown)
 
-const unavailable = Effect.mapError((cause: unknown) => new DevicesUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new DevicesUnavailable({ cause }))
 
-const settle = Effect.mapError((error: unknown) =>
-  isUnknown(error) ? error : new DevicesUnavailable({ cause: error }),
-)
+const settle = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (error) =>
+    isUnknown(error) ? error : new DevicesUnavailable({ cause: error }),
+  )
 
 const decodeUserCode = Schema.decodeOption(UserCode)
 
@@ -233,10 +235,8 @@ export class Devices extends Context.Service<
         return { ...answered, browser }
       }, settle)
 
-      const ending = (result: "allowed" | "denied" | "late") => ({
-        _tag: "Redirect" as const,
-        location: `${verificationUri}/${result}`,
-      })
+      const ending = (result: "allowed" | "denied" | "late") =>
+        Reply.cases.Redirect.make({ location: `${verificationUri}/${result}` })
 
       yield* Features.add([
         Continuations.entry(CONTINUATION, {

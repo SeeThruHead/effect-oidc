@@ -3,7 +3,7 @@ import { assert, describe, layer } from "@effect/vitest"
 import { Effect, Layer, Option, Redacted, Result, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { ResponseTypes, type ResponseType } from "../authorization/ResponseType.ts"
-import { Client } from "../client/Client.ts"
+import { Authentication, Client } from "../client/Client.ts"
 import { AuthenticationMethods, ClientAuthentication } from "../client/ClientAuthentication.ts"
 import { ClientDocuments } from "../client-documents/ClientDocuments.ts"
 import { Endpoints, type Call } from "../endpoint/Endpoint.ts"
@@ -116,11 +116,10 @@ layer(live(open))("an app that registers itself", (it) => {
         id: ClientId.make(told.client_id),
         name: "app.example",
         application: "Web",
-        authentication: {
-          _tag: "Confidential",
+        authentication: Authentication.cases.Confidential.make({
           method: "client_secret_basic",
           secrets: [secret],
-        },
+        }),
         redirectUris: [callback],
         grantTypes: ["authorization_code"],
         responseTypes: ["code"],

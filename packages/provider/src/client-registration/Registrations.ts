@@ -61,7 +61,7 @@ const FETCHED = [
   "sector_identifier_uri",
 ]
 
-const isFetchable = (address: unknown, mayFetch: (url: URL) => boolean): boolean =>
+const isFetchable = (address: Schema.Json, mayFetch: (url: URL) => boolean): boolean =>
   Predicate.isString(address) && URL.canParse(address) && mayFetch(new URL(address))
 
 const isWithin = (asked: ReadonlyArray<string>, offered: ReadonlyArray<string>): boolean =>

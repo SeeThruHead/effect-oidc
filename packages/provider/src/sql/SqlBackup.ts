@@ -84,8 +84,10 @@ const recordIn = (rows: Array.NonEmptyReadonlyArray<Row>): BackedUp => {
   }
 }
 
-const failing = (operation: string) =>
-  Effect.mapError((cause: unknown) => new RecordsError({ operation, cause }))
+const failing =
+  (operation: string) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.mapError(effect, (cause) => new RecordsError({ operation, cause }))
 
 const isRefusal = Schema.is(BackupRefused)
 

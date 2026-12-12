@@ -1,4 +1,4 @@
-import type { Client } from "../client/Client.ts"
+import { isConfidentialClient, type Client } from "../client/Client.ts"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
 import { Duration, Effect, Layer, Option, Schema } from "effect"
 import type { Jwk } from "effect/jose"
@@ -26,7 +26,7 @@ const profileOf = (client: Client): Option.Option<Profile> =>
   Option.map(decodeProfile(client.metadata), (settings) => settings.security_profile)
 
 const proves = ({ authentication }: Client): boolean =>
-  authentication._tag === "Confidential" && methods.includes(authentication.method)
+  isConfidentialClient(authentication) && methods.includes(authentication.method)
 
 const binding = ({ metadata }: Client) =>
   Option.isSome(decodeCertificateBound(metadata)) ? {} : { dpop_bound_access_tokens: true }

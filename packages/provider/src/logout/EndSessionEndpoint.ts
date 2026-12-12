@@ -62,16 +62,17 @@ const withState = (uri: string, state: string | undefined): string => {
 }
 
 const loggedOut = (frames: Frames, next: string | undefined): Endpoint.Answer => ({
-  session: { _tag: "End" },
+  session: Endpoint.SessionChange.cases.End.make({}),
   reply:
     next !== undefined && frames.length === 0
-      ? { _tag: "Redirect", location: next }
-      : { _tag: "LoggedOut", frames, ...(next === undefined ? {} : { next }) },
+      ? Endpoint.Reply.cases.Redirect.make({ location: next })
+      : Endpoint.Reply.cases.LoggedOut.make({ frames, ...(next === undefined ? {} : { next }) }),
 })
 
-const asConfirmationError = Effect.mapError((error: unknown) =>
-  isGone(error) ? error : new LogoutUnavailable({ cause: error }),
-)
+const asConfirmationError = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (error) =>
+    isGone(error) ? error : new LogoutUnavailable({ cause: error }),
+  )
 
 const isAbout = (session: Session, hint: Option.Option<VerifiedHint>): boolean =>
   Option.exists(
@@ -166,7 +167,7 @@ export class EndSessionEndpoint extends Context.Service<
         )
 
         return {
-          ...Endpoint.answer({ _tag: "ConfirmLogout", interaction: id }),
+          ...Endpoint.answer(Endpoint.Reply.cases.ConfirmLogout.make({ interaction: id })),
           browser,
         }
       })

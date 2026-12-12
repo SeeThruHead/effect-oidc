@@ -1,7 +1,7 @@
 import * as Features from "../feature/Features.ts"
 import type { Feature } from "../feature/Feature.ts"
 import type { ClaimSet } from "../account/Claims.ts"
-import type { Client } from "../client/Client.ts"
+import { isPublicClient, type Client } from "../client/Client.ts"
 import { Bound } from "../token/Confirmations.ts"
 import { Grants, type AccessGrant } from "../grant/Grants.ts"
 import { AccessToken, type Scope } from "../identifier/Ids.ts"
@@ -115,7 +115,7 @@ export class TokenExchangeGrant extends Context.Service<TokenExchangeGrant, Feat
 
       const exchange: GrantType = Effect.fn("TokenExchangeGrant.exchange")(
         function* ({ client, parameters, presented }) {
-          if (client.authentication._tag === "Public")
+          if (isPublicClient(client.authentication))
             return yield* new UnauthorizedClient({ description: "the client must prove who it is" })
           if (parameters["actor_token"] !== undefined)
             return yield* new InvalidRequest({ description: "actor tokens are not supported" })

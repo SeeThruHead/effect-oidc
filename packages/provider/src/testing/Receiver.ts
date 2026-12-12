@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Ref } from "effect"
+import { Context, Effect, Layer, Predicate, Ref } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import * as Reached from "./Reached.ts"
 
@@ -24,8 +24,9 @@ const Web = Layer.effectContext(
     const pages = yield* Ref.make<Readonly<Record<string, string>>>({})
     const client = HttpClient.make(
       Effect.fnUntraced(function* (request, url) {
-        const body =
-          request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : ""
+        const body = Predicate.isTagged(request.body, "Uint8Array")
+          ? new TextDecoder().decode(request.body.body)
+          : ""
         yield* Ref.update(received, (all) => [
           ...all,
           { url: url.href, body, authorization: request.headers["authorization"] ?? "" },

@@ -6,6 +6,7 @@ import * as Endpoint from "../endpoint/Endpoint.ts"
 import { KeyStore } from "../keys/KeyStore.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import {
+  ResponseMode,
   ResponseModes,
   sends,
   type Fields,
@@ -70,11 +71,13 @@ export class SignedResponses extends Context.Service<SignedResponses, Feature>()
           signed(target, fields).pipe(
             Effect.flatMap((response) => send(target, { response })),
             Effect.catch((error) =>
-              Effect.as(Effect.logError(error), {
-                _tag: "Refused" as const,
-                code: "server_error",
-                description: "the answer could not be signed",
-              }),
+              Effect.as(
+                Effect.logError(error),
+                Endpoint.Reply.cases.Refused.make({
+                  code: "server_error",
+                  description: "the answer could not be signed",
+                }),
+              ),
             ),
           )
 
@@ -82,13 +85,13 @@ export class SignedResponses extends Context.Service<SignedResponses, Feature>()
         ...carriers.map(([name, { carrier, send }], index) =>
           ResponseModes.entry(
             `${name}.jwt`,
-            { _tag: "Sends", carrier, send: sending(send) },
+            ResponseMode.Sends({ carrier, send: sending(send) }),
             FIRST + index,
           ),
         ),
         ResponseModes.entry(
           "jwt",
-          { _tag: "StandsFor", mode: (usual) => `${usual}.jwt` },
+          ResponseMode.StandsFor({ mode: (usual) => `${usual}.jwt` }),
           FIRST + carriers.length,
         ),
         Endpoint.Metadata.entry(

@@ -1,3 +1,4 @@
+import { Authentication } from "./Client.ts"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Option, Redacted } from "effect"
@@ -33,7 +34,7 @@ const Registry = Layer.effect(
     const confidential = (id: string, method: string) =>
       clientWith({
         id: ClientId.make(id),
-        authentication: { _tag: "Confidential", method, secrets: [hash] },
+        authentication: Authentication.cases.Confidential.make({ method, secrets: [hash] }),
       })
     const known = [
       confidential("basic", "client_secret_basic"),

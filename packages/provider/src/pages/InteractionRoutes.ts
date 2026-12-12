@@ -1,5 +1,6 @@
 import { InteractionId, Scope } from "../identifier/Ids.ts"
 import { Interactions, type Shown, type Visit } from "../interaction/Interactions.ts"
+import { againOf, isAccount, isConsent } from "../interaction/Interaction.ts"
 import { browserOf, formOf, respond } from "../http/HttpEndpoints.ts"
 import { formsTo, type PagePolicy } from "../http/Replies.ts"
 import { addressOf } from "../http/ClientAddress.ts"
@@ -75,17 +76,16 @@ export const layer = Layer.effectDiscard(
         action: pathTo(visit.interaction, "/sign-in"),
         cancel: pathTo(visit.interaction, "/deny"),
         loginHint: shown.request.loginHint ?? "",
-        again: shown.question._tag === "Login" ? shown.question.current : undefined,
-        keep:
-          shown.question._tag === "Account"
-            ? { account: shown.question.current, action: pathTo(visit.interaction, "/keep") }
-            : undefined,
+        again: againOf(shown.question),
+        keep: isAccount(shown.question)
+          ? { account: shown.question.current, action: pathTo(visit.interaction, "/keep") }
+          : undefined,
         problem,
         locales: localesOf(shown),
       })
 
     const questionPage = (visit: Visit, shown: Shown): string => {
-      if (shown.question._tag !== "Consent") return signInPage(visit, shown, undefined)
+      if (!isConsent(shown.question)) return signInPage(visit, shown, undefined)
 
       return pages.consent({
         client: shown.client,

@@ -1,3 +1,4 @@
+import { Authentication } from "../client/Client.ts"
 import { assert, describe, it } from "@effect/vitest"
 import { Duration, Effect, Layer, Option, type Schema } from "effect"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
@@ -6,11 +7,8 @@ import { RedirectUri } from "../identifier/Uris.ts"
 import { callback, clientWith, publicClient, type ClientFields } from "../testing/Samples.ts"
 import * as SecurityProfile from "./SecurityProfile.ts"
 
-const proving = (method: string): ClientFields["authentication"] => ({
-  _tag: "Confidential",
-  method,
-  secrets: [],
-})
+const proving = (method: string): ClientFields["authentication"] =>
+  Authentication.cases.Confidential.make({ method, secrets: [] })
 
 const held = (metadata: Schema.JsonObject, changes: Partial<ClientFields> = {}) =>
   SecurityProfile.withProfile(

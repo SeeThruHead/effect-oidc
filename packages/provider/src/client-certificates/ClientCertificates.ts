@@ -1,7 +1,7 @@
 import * as Features from "../feature/Features.ts"
 import type { Feature } from "../feature/Feature.ts"
 import { ClientDocuments } from "../client-documents/ClientDocuments.ts"
-import type { Client } from "../client/Client.ts"
+import { isPublicClient, type Client } from "../client/Client.ts"
 import {
   type Method,
   type Presented,
@@ -167,7 +167,7 @@ export class ClientCertificates extends Context.Service<ClientCertificates, Feat
 
         const accepts = Effect.fn("ClientCertificates.accepts")(
           function* (client: Client, header: string) {
-            if (client.authentication._tag === "Public") return true
+            if (isPublicClient(client.authentication)) return true
             if (client.authentication.method !== name) return false
 
             const certificate = yield* certificateIn(header)

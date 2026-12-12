@@ -4,7 +4,7 @@ import type { AuthorizationRequest } from "../authorization/AuthorizationRequest
 import { allowsGrant, type Client } from "../client/Client.ts"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
 import { Continuations } from "../authorization/Continuations.ts"
-import type { Answer } from "../endpoint/Endpoint.ts"
+import { Reply, type Answer } from "../endpoint/Endpoint.ts"
 import {
   BrowserToken,
   SecretHash,
@@ -25,7 +25,7 @@ import * as Table from "../storage/Table.ts"
 import { RedirectUri } from "../identifier/Uris.ts"
 import type { Outcome } from "../polling/Polling.ts"
 import * as Waiting from "../polling/Waiting.ts"
-import { Context, DateTime, Effect, Layer, Option, Schema, type Duration } from "effect"
+import { Cause, Context, DateTime, Effect, Layer, Option, Schema, type Duration } from "effect"
 import { Approvers } from "./Approvers.ts"
 import { Pings } from "./internal/Pings.ts"
 import { Pushes } from "./internal/Pushes.ts"
@@ -81,11 +81,13 @@ const noticeFor = (id: AuthReqId, notice: Notice | undefined) =>
 
 const gone = new ApprovalGone()
 
-const unavailable = Effect.mapError((cause: unknown) => new BackchannelUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new BackchannelUnavailable({ cause }))
 
-const settle = Effect.mapError((error: { readonly _tag: string }) =>
-  error._tag === "NoSuchElementError" ? gone : new BackchannelUnavailable({ cause: error }),
-)
+const settle = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (error) =>
+    Cause.isNoSuchElementError(error) ? gone : new BackchannelUnavailable({ cause: error }),
+  )
 
 export class Backchannel extends Context.Service<
   Backchannel,
@@ -247,10 +249,8 @@ export class Backchannel extends Context.Service<
       const told = (answered: Option.Option<Waiting.Waiting>) =>
         Effect.asVoid(Effect.transposeOption(Option.map(answered, tell)))
 
-      const ending = (result: "allowed" | "denied" | "late") => ({
-        _tag: "Redirect" as const,
-        location: `${approveUri}/done/${result}`,
-      })
+      const ending = (result: "allowed" | "denied" | "late") =>
+        Reply.cases.Redirect.make({ location: `${approveUri}/done/${result}` })
 
       yield* Features.add([
         Continuations.entry(CONTINUATION, {

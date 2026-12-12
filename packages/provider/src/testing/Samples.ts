@@ -1,6 +1,6 @@
 import { DateTime, Option } from "effect"
 import type { Account } from "../account/AccountProvider.ts"
-import { Client } from "../client/Client.ts"
+import { Authentication, Client } from "../client/Client.ts"
 import type { Presented } from "../client/ClientAuthentication.ts"
 import type { Call } from "../endpoint/Endpoint.ts"
 import { Parameters } from "../endpoint/Parameters.ts"
@@ -22,7 +22,10 @@ export const clientWith = (changes: Partial<ClientFields> = {}): Client =>
     id: ClientId.make("web"),
     name: "The web app",
     application: "Web",
-    authentication: { _tag: "Confidential", method: "client_secret_basic", secrets: [] },
+    authentication: Authentication.cases.Confidential.make({
+      method: "client_secret_basic",
+      secrets: [],
+    }),
     redirectUris: [callback],
     grantTypes: ["authorization_code", "refresh_token"],
     responseTypes: ["code"],
@@ -38,7 +41,7 @@ export const publicClient = (changes: Partial<ClientFields> = {}): Client =>
   clientWith({
     id: ClientId.make("native"),
     application: "Native",
-    authentication: { _tag: "Public" },
+    authentication: Authentication.cases.Public.make({}),
     pkce: "Required",
     ...changes,
   })

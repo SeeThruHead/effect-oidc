@@ -8,7 +8,8 @@ export class ClientRegistryError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("ClientRegistryError", { cause: Schema.Defect() }) {}
 
-const asRegistryError = Effect.mapError((cause: unknown) => new ClientRegistryError({ cause }))
+const asRegistryError = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new ClientRegistryError({ cause }))
 
 export class ClientRegistry extends Context.Service<
   ClientRegistry,

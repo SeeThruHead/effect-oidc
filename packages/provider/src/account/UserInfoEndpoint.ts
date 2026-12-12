@@ -1,5 +1,5 @@
 import * as Features from "../feature/Features.ts"
-import { Array, Context, Effect, Layer, Option, Schema } from "effect"
+import { Array, Context, Data, Effect, Layer, Option, Schema } from "effect"
 import { AccountProvider, releasedClaims } from "./AccountProvider.ts"
 import { type ClaimSet, pick, requestedClaims } from "./Claims.ts"
 import type { Client } from "../client/Client.ts"
@@ -28,9 +28,12 @@ export type UserInfoError =
   | InvalidToken
   | MissingToken
 
-export type UserInfo =
-  | { readonly _tag: "Plain"; readonly claims: ClaimSet }
-  | { readonly _tag: "Signed"; readonly token: string }
+export type UserInfo = Data.TaggedEnum<{
+  Plain: { readonly claims: ClaimSet }
+  Signed: { readonly token: string }
+}>
+
+export const UserInfo = Data.taggedEnum<UserInfo>()
 
 type Presented = { readonly scheme: Endpoint.Scheme; readonly token: AccessToken }
 
@@ -72,10 +75,10 @@ export const presentedToken = Effect.fnUntraced(function* (call: Endpoint.Call) 
 const isForUs = (audience: Schema.Json | undefined, issuer: string): boolean =>
   audience === undefined || Array.ensure(audience).includes(issuer)
 
-const answerFor = (info: UserInfo): Endpoint.Answer =>
-  info._tag === "Plain"
-    ? Endpoint.document(info.claims)
-    : Endpoint.answer({ _tag: "Signed", token: info.token })
+const answerFor = UserInfo.$match({
+  Plain: ({ claims }) => Endpoint.document(claims),
+  Signed: ({ token }) => Endpoint.answer(Endpoint.Reply.cases.Signed.make({ token })),
+})
 
 export class UserInfoEndpoint extends Context.Service<
   UserInfoEndpoint,
@@ -100,7 +103,7 @@ export class UserInfoEndpoint extends Context.Service<
 
       const rendered = Effect.fnUntraced(function* (client: Client, claims: ClaimSet) {
         const settings = decodeSettings(client.metadata)
-        if (Option.isNone(settings)) return { _tag: "Plain" as const, claims }
+        if (Option.isNone(settings)) return UserInfo.Plain({ claims })
 
         const token = yield* signer.sign({
           algorithm: settings.value.userinfo_signed_response_alg,
@@ -108,7 +111,7 @@ export class UserInfoEndpoint extends Context.Service<
           claims: { ...claims, iss: config.issuer, aud: client.id },
         })
 
-        return { _tag: "Signed" as const, token }
+        return UserInfo.Signed({ token })
       })
 
       const userInfo = Effect.fn("UserInfoEndpoint.userInfo")(

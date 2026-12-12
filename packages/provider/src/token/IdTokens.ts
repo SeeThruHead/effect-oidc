@@ -25,6 +25,8 @@ export class AccountGone extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("AccountGone", {}) {}
 
+const isAccountGone = Schema.is(AccountGone)
+
 export class IdTokenUnavailable extends Schema.TaggedError<
   IdTokenUnavailable,
   { readonly brand: unique symbol }
@@ -147,7 +149,7 @@ export class IdTokens extends Context.Service<
           })
         },
         Effect.mapError((error) =>
-          error._tag === "AccountGone" ? error : new IdTokenUnavailable({ cause: error }),
+          isAccountGone(error) ? error : new IdTokenUnavailable({ cause: error }),
         ),
       )
 

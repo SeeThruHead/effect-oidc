@@ -3,7 +3,7 @@ import type { Feature } from "../feature/Feature.ts"
 import * as Assertions from "../client-documents/Assertions.ts"
 import * as ClientJwt from "../client-documents/ClientJwt.ts"
 import { KeySource } from "../client-documents/ClientKeys.ts"
-import type { Client } from "../client/Client.ts"
+import { isPublicClient, type Client } from "../client/Client.ts"
 import { type Method, UnlistedMethods } from "../client/ClientAuthentication.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { Secrets } from "../storage/Secrets.ts"
@@ -41,7 +41,7 @@ const decodeToken = Schema.decodeUnknownEffect(
 type Token = Effect.Success<ReturnType<typeof decodeToken>>
 
 const identitiesOf = ({ authentication, metadata }: Client): ReadonlyArray<FederatedIdentity> => {
-  if (authentication._tag === "Public") return []
+  if (isPublicClient(authentication)) return []
 
   return Option.match(decodeIdentities(metadata), {
     onNone: () => [],

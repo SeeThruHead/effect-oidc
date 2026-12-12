@@ -50,14 +50,14 @@ const claimAt =
     return { value: entry, result: { won: true, entry } }
   }
 
-export const make = Effect.fnUntraced(function* <A, E>(options: {
+export const make = Effect.fnUntraced(function* <A, E, Stored>(options: {
   readonly name: string
-  readonly payload: Schema.ConstraintCodec<A, unknown>
+  readonly payload: Schema.ConstraintCodec<A, Stored>
   readonly deliver: (payload: A) => Effect.Effect<void, E>
 }) {
   const { deliver, name } = options
   const secrets = yield* Secrets
-  const table = yield* Table.make<Entry<A>>(
+  const table = yield* Table.make(
     name,
     Schema.Struct({
       id: Schema.String,

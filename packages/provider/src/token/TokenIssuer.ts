@@ -2,7 +2,7 @@ import { Array, Context, DateTime, Duration, Effect, Layer, Option, Schema } fro
 import * as Features from "../feature/Features.ts"
 import { AccessTokenFormats } from "./AccessTokenFormats.ts"
 import type { ClaimSet } from "../account/Claims.ts"
-import type { Client } from "../client/Client.ts"
+import { isPublicClient, type Client } from "../client/Client.ts"
 import { isBoundAsAsked } from "../internal/ClientDemands.ts"
 import { tokenLifetimes } from "../internal/ClientLifetimes.ts"
 import { Confirmations } from "./Confirmations.ts"
@@ -156,7 +156,7 @@ export class TokenIssuer extends Context.Service<
 
         const token = yield* grants.issueRefreshToken(grant, {
           lifetime: tokenLifetimes(client, lifetimes).refreshToken,
-          bound: client.authentication._tag === "Public" ? planned.access.bound : {},
+          bound: isPublicClient(client.authentication) ? planned.access.bound : {},
         })
 
         return { refresh_token: token }

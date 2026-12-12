@@ -5,7 +5,7 @@ import { ClientId } from "../identifier/Ids.ts"
 import { InvalidRequest, InvalidToken, orServerError } from "../endpoint/OAuthError.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { Secrets } from "../storage/Secrets.ts"
-import { Context, DateTime, Effect, Option, Redacted, Schema } from "effect"
+import { Context, Data, DateTime, Effect, Option, Redacted, Schema } from "effect"
 import { Registrations, type Issued, type Registered } from "./Registrations.ts"
 
 const PATH = "/register"
@@ -28,9 +28,14 @@ const bodyOf = Effect.fnUntraced(function* (call: Endpoint.Call) {
   return call.body
 })
 
-export type Access =
-  | { readonly _tag: "Open" }
-  | { readonly _tag: "Token"; readonly token: Redacted.Redacted }
+export type Access = Data.TaggedEnum<{
+  Open: {}
+  Token: { readonly token: Redacted.Redacted }
+}>
+
+export const Access = Data.taggedEnum<Access>()
+
+const isOpen = Access.$is("Open")
 
 const described = (issuer: string, { client, issuedAt, metadata }: Registered) => ({
   ...metadata,
@@ -69,7 +74,7 @@ export class RegistrationEndpoint extends Context.Service<RegistrationEndpoint, 
         })
 
         const checkAccess = Effect.fnUntraced(function* (call: Endpoint.Call) {
-          if (options.access._tag === "Open") return
+          if (isOpen(options.access)) return
 
           const given = yield* isSame(bearerIn(call) ?? "", Redacted.value(options.access.token))
           if (!given) return yield* invalidToken
@@ -82,7 +87,9 @@ export class RegistrationEndpoint extends Context.Service<RegistrationEndpoint, 
           const body = yield* bodyOf(call)
           const issued = yield* registrations.register(body)
 
-          return Endpoint.answer({ _tag: "Created", body: handedOut(issuer, issued) })
+          return Endpoint.answer(
+            Endpoint.Reply.cases.Created.make({ body: handedOut(issuer, issued) }),
+          )
         }, orServerError)
 
         const owned = Effect.fnUntraced(function* (call: Endpoint.Call) {
@@ -107,7 +114,7 @@ export class RegistrationEndpoint extends Context.Service<RegistrationEndpoint, 
           }
           yield* registrations.remove(registered.client)
 
-          return Endpoint.answer({ _tag: "Deleted" })
+          return Endpoint.answer(Endpoint.Reply.cases.Deleted.make({}))
         }, orServerError)
 
         const failed = Endpoint.failed("Bearer")

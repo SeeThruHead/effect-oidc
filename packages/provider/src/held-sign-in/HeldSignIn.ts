@@ -8,9 +8,9 @@ import { SignIn, beganAsOf } from "../grant/Grant.ts"
 import { Sessions } from "../session/Sessions.ts"
 import { SecretHash, SessionId, type BrowserToken, type Subject } from "../identifier/Ids.ts"
 import {
+  Found,
   HolderUnavailable,
   SignInHolders,
-  type Found,
   type SignInHolder,
   type Wanted,
 } from "../interaction/SignInHolders.ts"
@@ -37,7 +37,8 @@ const encodeRequest = Schema.encodeEffect(
   Schema.fromJsonString(Schema.toCodecJson(AuthorizationRequest)),
 )
 
-const unavailable = Effect.mapError((cause: unknown) => new HolderUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new HolderUnavailable({ cause }))
 
 type Asked = Pick<Wanted, "request" | "session"> & {
   readonly id: string
@@ -76,7 +77,7 @@ type Outcome = {
   readonly isItsOwn: boolean
 }
 
-const nothing: Found = { _tag: "Nothing" }
+const nothing = Found.Nothing()
 
 const decided = (held: Held, asked: Asked) => Rule.decide(HeldPolicy.take, factsOf(held, asked))
 
@@ -160,11 +161,10 @@ export class HeldSignIn extends Context.Service<HeldSignIn, Feature>()(
       })
 
       const foundFrom = (key: string, { held, isItsOwn, outcome }: Outcome): Found => {
-        if (outcome === "Contested") return { _tag: "Contested" }
+        if (outcome === "Contested") return Found.Contested()
         if (outcome !== "Taken") return nothing
 
-        return {
-          _tag: "Taken",
+        return Found.Taken({
           signIn: held.signIn,
           isItsOwn,
           confirm: Effect.fn("HeldSignIn.confirm")(function* ({ id }) {
@@ -172,7 +172,7 @@ export class HeldSignIn extends Context.Service<HeldSignIn, Feature>()(
 
             return Option.contains(confirmed, true)
           }, unavailable),
-        }
+        })
       }
 
       const take: SignInHolder["take"] = Effect.fn("HeldSignIn.take")(function* (wanted) {

@@ -1,6 +1,6 @@
 import * as Features from "../feature/Features.ts"
 import type { Feature } from "../feature/Feature.ts"
-import type { Client } from "../client/Client.ts"
+import { isConfidentialClient, type Client } from "../client/Client.ts"
 import { Grants } from "../grant/Grants.ts"
 import { RefreshToken, type Scope } from "../identifier/Ids.ts"
 import { InvalidGrant, InvalidScope, orServerError } from "../endpoint/OAuthError.ts"
@@ -22,7 +22,7 @@ const decodeRotation = Schema.decodeUnknownOption(
 )
 
 const keepsItsToken = (client: Client): boolean =>
-  client.authentication._tag === "Confidential" && Option.isSome(decodeRotation(client.metadata))
+  isConfidentialClient(client.authentication) && Option.isSome(decodeRotation(client.metadata))
 
 const narrowed = Effect.fnUntraced(function* (
   granted: ReadonlyArray<Scope>,

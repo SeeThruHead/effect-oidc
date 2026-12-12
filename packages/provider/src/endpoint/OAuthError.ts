@@ -193,7 +193,7 @@ export const OAuthError = Schema.Union([
   InvalidToken,
   MissingToken,
   InsufficientScope,
-])
+]).pipe(Schema.toTaggedUnion("_tag"))
 export type OAuthError = typeof OAuthError.Type
 
 export type Standing =

@@ -3,11 +3,11 @@ import type { AuthorizationRequest, Prompt } from "./AuthorizationRequest.ts"
 import type { Client } from "../client/Client.ts"
 import { Consents } from "../interaction/Consents.ts"
 import { Continuations } from "./Continuations.ts"
-import { answer, type Answer } from "../endpoint/Endpoint.ts"
+import { answer, Reply, type Answer } from "../endpoint/Endpoint.ts"
 import { worksOffline, type CodeBinding, type Grant } from "../grant/Grant.ts"
 import { Grants } from "../grant/Grants.ts"
 import { BrowserToken, InteractionId } from "../identifier/Ids.ts"
-import { Interaction, LATE, type Performed, type Question } from "../interaction/Interaction.ts"
+import { Interaction, LATE, Question, type Performed } from "../interaction/Interaction.ts"
 import {
   AccessDenied,
   ConsentRequired,
@@ -168,7 +168,7 @@ export class Authorization extends Context.Service<
           { expiresAt: DateTime.addDuration(expiresAt, LATE) },
         )
 
-        return answer({ _tag: "Interact", interaction: id })
+        return answer(Reply.cases.Interact.make({ interaction: id }))
       })
 
       const resume = Effect.fnUntraced(function* (
@@ -307,14 +307,16 @@ export class Authorization extends Context.Service<
           return yield* new LoginRequired({ description: "the user must sign in" })
         if (outcome === "ConsentRequired")
           return yield* new ConsentRequired({ description: "the user must consent" })
-        if (Option.isNone(session)) return yield* ask(attempt, { _tag: "Login" })
+        if (Option.isNone(session)) return yield* ask(attempt, Question.cases.Login.make({}))
 
         const { account } = session.value.signIn
-        if (outcome === "AskLogin") return yield* ask(attempt, { _tag: "Login", current: account })
+        if (outcome === "AskLogin")
+          return yield* ask(attempt, Question.cases.Login.make({ current: account }))
         if (outcome === "AskAccount")
-          return yield* ask(attempt, { _tag: "Account", current: account })
+          return yield* ask(attempt, Question.cases.Account.make({ current: account }))
         yield* checkAccess(attempt, session.value)
-        if (outcome === "AskConsent") return yield* ask(attempt, { _tag: "Consent", account })
+        if (outcome === "AskConsent")
+          return yield* ask(attempt, Question.cases.Consent.make({ account }))
 
         return yield* issue(attempt, session.value)
       })

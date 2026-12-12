@@ -1,6 +1,6 @@
 import * as Features from "../feature/Features.ts"
 import type { Feature } from "../feature/Feature.ts"
-import type { Client } from "../client/Client.ts"
+import { isPublicClient, type Client } from "../client/Client.ts"
 import { Grants } from "../grant/Grants.ts"
 import { InvalidScope, UnauthorizedClient, orServerError } from "../endpoint/OAuthError.ts"
 import * as Parameters from "../endpoint/Parameters.ts"
@@ -48,7 +48,7 @@ export class ClientCredentialsGrant extends Context.Service<ClientCredentialsGra
         parameters,
         presented,
       }) {
-        if (client.authentication._tag === "Public")
+        if (isPublicClient(client.authentication))
           return yield* new UnauthorizedClient({ description: "the client must prove who it is" })
 
         const request = yield* decodeRequest(parameters)

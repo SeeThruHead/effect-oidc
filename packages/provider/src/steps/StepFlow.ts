@@ -3,6 +3,7 @@ import type { Client } from "../client/Client.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import type { Answer as Reply } from "../endpoint/Endpoint.ts"
 import { AccountProvider } from "../account/AccountProvider.ts"
+import type { ClaimSet } from "../account/Claims.ts"
 import { AccountId, Scope } from "../identifier/Ids.ts"
 import { WebUrl } from "../identifier/Uris.ts"
 import {
@@ -14,10 +15,11 @@ import {
   type Shown,
   type Visit,
 } from "../interaction/Interactions.ts"
+import * as Question from "../interaction/Interaction.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Table from "../storage/Table.ts"
-import { Checker, type Asking, type Checked } from "./Checker.ts"
-import { Prompt, StepId, type Answer, type App, type Reason, type Step } from "./Step.ts"
+import { Checked, Checker, type Asking } from "./Checker.ts"
+import { Answer, Prompt, Step, StepId, type App, type Reason } from "./Step.ts"
 
 export class StepsUnavailable extends Schema.TaggedError<
   StepsUnavailable,
@@ -84,12 +86,20 @@ const appOf = ({ metadata, name }: Client): App =>
 
 const reasonOf = ({ question, request }: Shown): Reason => {
   if (request.prompts.includes("login")) return "prompt_login"
-  if (question._tag !== "Login" || question.current === undefined) return "first"
+  if (Question.againOf(question) === undefined) return "first"
 
   return request.maxAge === undefined ? "again" : "max_age"
 }
 
 const isScope = Schema.is(Scope)
+
+const isDeny = Answer.isAnyOf(["Deny"])
+
+const isKeepAccount = Answer.isAnyOf(["KeepAccount"])
+
+const isChoosingAccount = Answer.isAnyOf(["KeepAccount", "OtherAccount"])
+
+const isConsentAnswer = Answer.isAnyOf(["Consent"])
 
 const localesOf = ({ request }: Shown): ReadonlyArray<string> =>
   Array.filter((request.uiLocales ?? "").split(" "), (tag) => tag !== "")
@@ -101,11 +111,7 @@ const askingOf = ({ address, agent }: Asked, { client, request }: Shown): Asking
   address,
 })
 
-const whoOf = ({ question }: Shown): AccountId | undefined => {
-  if (question._tag === "Consent") return question.account
-
-  return question.current
-}
+const whoOf = ({ question }: Shown): AccountId | undefined => Question.accountOf(question)
 
 const NameClaims = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
@@ -114,7 +120,7 @@ const NameClaims = Schema.Struct({
 
 const decodeNames = Schema.decodeUnknownOption(NameClaims)
 
-const nameIn = (claims: unknown): Named =>
+const nameIn = (claims: ClaimSet): Named =>
   Option.match(decodeNames(claims), {
     onNone: () => ({}),
     onSome: ({ name, preferred_username }) => {
@@ -124,9 +130,11 @@ const nameIn = (claims: unknown): Named =>
     },
   })
 
+const isSignIn = Prompt.isAnyOf(["SignIn"])
+
 const promptStep = (common: Common, shown: Shown, prompt: Prompt, named: Named): Step => {
-  if (prompt._tag !== "SignIn") return { ...common, ...prompt }
-  const again = shown.question._tag === "Login" ? shown.question.current : undefined
+  if (!isSignIn(prompt)) return { ...common, ...prompt }
+  const again = Question.againOf(shown.question)
   const { loginHint } = shown.request
 
   return {
@@ -140,26 +148,25 @@ const promptStep = (common: Common, shown: Shown, prompt: Prompt, named: Named):
 
 const questionStep = (common: Common, shown: Shown, state: State, named: Named): Step => {
   const { question } = shown
-  if (question._tag === "Consent")
-    return {
+  if (Question.isConsent(question))
+    return Step.cases.Consent.make({
       ...common,
-      _tag: "Consent",
       account: question.account,
       ...named,
       scopes: shown.request.scopes,
       details: shown.details,
-    }
+    })
   if (state.checking !== undefined) return promptStep(common, shown, state.checking.prompt, named)
-  if (question._tag === "Account")
-    return { ...common, _tag: "ChooseAccount", current: question.current, ...named }
+  if (Question.isAccount(question))
+    return Step.cases.ChooseAccount.make({ ...common, current: question.current, ...named })
 
-  return { _tag: "Gone" }
+  return Step.cases.Gone.make({})
 }
 
-const checkedNext = (result: Checked): Next =>
-  result._tag === "Checked"
-    ? { decided: { _tag: "SignIn", ...result.verified } }
-    : { checking: { prompt: result.prompt, state: result.state } }
+const checkedNext = Checked.$match({
+  Checked: ({ verified }): Next => ({ decided: Decided.cases.SignIn.make(verified) }),
+  Pending: ({ prompt, state }): Next => ({ checking: { prompt, state } }),
+})
 
 const isPassed = Schema.is(
   Schema.Union([InteractionGone, InteractionsUnavailable, StepsUnavailable]),
@@ -167,10 +174,10 @@ const isPassed = Schema.is(
 
 const isHeld = Schema.is(SignInHeld)
 
-const settle = (error: unknown): StepError =>
+const settle = (error: Readonly<Record<"_tag", string>>): StepError =>
   isPassed(error) ? error : new StepsUnavailable({ cause: error })
 
-const settleFinish = (error: unknown): StepError | SignInHeld =>
+const settleFinish = (error: Readonly<Record<"_tag", string>>): StepError | SignInHeld =>
   isHeld(error) ? error : settle(error)
 
 export class StepFlow extends Context.Service<
@@ -215,10 +222,9 @@ export class StepFlow extends Context.Service<
 
       const stepOf = (visit: Visit, shown: Shown, state: State, named: Named): Step => {
         if (state.decided !== undefined)
-          return {
-            _tag: "Continue",
+          return Step.cases.Continue.make({
             location: `${issuer}/interaction/${visit.interaction}/continue`,
-          }
+          })
         const common: Common = {
           id: state.step,
           app: appOf(shown.client),
@@ -239,7 +245,7 @@ export class StepFlow extends Context.Service<
         const key = yield* keyOf(asked.visit)
         const found = yield* table.find(key)
         if (Option.isSome(found)) return found.value
-        if (shown.question._tag === "Login") return yield* begin(asked, shown)
+        if (Question.isLogin(shown.question)) return yield* begin(asked, shown)
 
         return yield* save(asked.visit, shown, {})
       })
@@ -258,21 +264,20 @@ export class StepFlow extends Context.Service<
 
       const decide = (asked: Asked, shown: Shown, state: State, given: Answer) => {
         const { question } = shown
-        if (given._tag === "Deny") return save(asked.visit, shown, { decided: { _tag: "Deny" } })
-        if (question._tag === "Consent") return consentTo(asked, shown, state, given)
-        if (given._tag === "KeepAccount" && question._tag === "Account")
-          return save(asked.visit, shown, { decided: { _tag: "Keep" } })
-        if (given._tag === "OtherAccount" || given._tag === "KeepAccount")
-          return begin(asked, shown)
-        if (given._tag === "Consent") return Effect.succeed(state)
+        if (isDeny(given)) return save(asked.visit, shown, { decided: Decided.cases.Deny.make({}) })
+        if (Question.isConsent(question)) return consentTo(asked, shown, state, given)
+        if (isKeepAccount(given) && Question.isAccount(question))
+          return save(asked.visit, shown, { decided: Decided.cases.Keep.make({}) })
+        if (isChoosingAccount(given)) return begin(asked, shown)
+        if (isConsentAnswer(given)) return Effect.succeed(state)
 
         return check(asked, shown, state, given)
       }
 
       const consentTo = (asked: Asked, shown: Shown, state: State, given: Answer) =>
-        given._tag === "Consent"
+        isConsentAnswer(given)
           ? save(asked.visit, shown, {
-              decided: { _tag: "Consent", scopes: given.scopes.filter(isScope) },
+              decided: Decided.cases.Consent.make({ scopes: given.scopes.filter(isScope) }),
             })
           : Effect.succeed(state)
 
@@ -300,13 +305,13 @@ export class StepFlow extends Context.Service<
         return stepOf(asked.visit, shown, next, named)
       }, Effect.mapError(settle))
 
-      const run = (visit: Visit, decided: Decided) => {
-        if (decided._tag === "SignIn") return interactions.signIn(visit, decided)
-        if (decided._tag === "Keep") return interactions.keepAccount(visit)
-        if (decided._tag === "Consent") return interactions.consent(visit, decided.scopes)
-
-        return interactions.deny(visit)
-      }
+      const run = (visit: Visit, decided: Decided) =>
+        Decided.match(decided, {
+          SignIn: (signIn) => interactions.signIn(visit, signIn),
+          Keep: () => interactions.keepAccount(visit),
+          Consent: ({ scopes }) => interactions.consent(visit, scopes),
+          Deny: () => interactions.deny(visit),
+        })
 
       const finish = Effect.fn("StepFlow.finish")(function* (visit: Visit) {
         yield* interactions.show(visit)

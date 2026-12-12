@@ -1,5 +1,5 @@
-import { Context, Effect, Option, Schema } from "effect"
-import type { Reply } from "../endpoint/Endpoint.ts"
+import { Context, Data, Effect, Option, Schema } from "effect"
+import { Reply } from "../endpoint/Endpoint.ts"
 import { ClientId } from "../identifier/Ids.ts"
 import * as Feature from "../feature/Feature.ts"
 import * as Features from "../feature/Features.ts"
@@ -21,29 +21,33 @@ export type Send = (target: Target, fields: Fields) => Effect.Effect<Reply>
 
 export type UsualMode = "query" | "fragment"
 
-export type ResponseMode =
-  | { readonly _tag: "Sends"; readonly carrier: "body" | "fragment" | "query"; readonly send: Send }
-  | { readonly _tag: "StandsFor"; readonly mode: (usual: UsualMode) => string }
+export type ResponseMode = Data.TaggedEnum<{
+  Sends: { readonly carrier: "body" | "fragment" | "query"; readonly send: Send }
+  StandsFor: { readonly mode: (usual: UsualMode) => string }
+}>
+
+export const ResponseMode = Data.taggedEnum<ResponseMode>()
 
 const encoded = (fields: Fields): string => new URLSearchParams(fields).toString()
 
 const query: Send = ({ redirectUri }, fields) =>
-  Effect.succeed({
-    _tag: "Redirect",
-    location: `${redirectUri}${redirectUri.includes("?") ? "&" : "?"}${encoded(fields)}`,
-  })
+  Effect.succeed(
+    Reply.cases.Redirect.make({
+      location: `${redirectUri}${redirectUri.includes("?") ? "&" : "?"}${encoded(fields)}`,
+    }),
+  )
 
 const fragment: Send = ({ redirectUri }, fields) =>
-  Effect.succeed({ _tag: "Redirect", location: `${redirectUri}#${encoded(fields)}` })
+  Effect.succeed(Reply.cases.Redirect.make({ location: `${redirectUri}#${encoded(fields)}` }))
 
 const formPost: Send = ({ redirectUri }, fields) =>
-  Effect.succeed({ _tag: "AutoSubmit", action: redirectUri, fields })
+  Effect.succeed(Reply.cases.AutoSubmit.make({ action: redirectUri, fields }))
 
 export const sends = {
-  query: { _tag: "Sends", carrier: "query", send: query },
-  fragment: { _tag: "Sends", carrier: "fragment", send: fragment },
-  form_post: { _tag: "Sends", carrier: "body", send: formPost },
-} as const
+  query: ResponseMode.Sends({ carrier: "query", send: query }),
+  fragment: ResponseMode.Sends({ carrier: "fragment", send: fragment }),
+  form_post: ResponseMode.Sends({ carrier: "body", send: formPost }),
+}
 
 export const defaultMode: UsualMode = "query"
 
@@ -69,11 +73,14 @@ export const resolveMode = Effect.fnUntraced(function* (
 ) {
   const found = yield* modes.find(name)
 
-  return Option.map(found, (mode) => (mode._tag === "StandsFor" ? mode.mode(usual) : name))
+  return Option.map(
+    found,
+    ResponseMode.$match({ Sends: () => name, StandsFor: ({ mode }) => mode(usual) }),
+  )
 })
 
 export const sendingMode = Effect.fnUntraced(function* (modes: View<ResponseMode>, name: string) {
   const found = yield* modes.find(name)
 
-  return Option.filter(found, (mode) => mode._tag === "Sends")
+  return Option.filter(found, ResponseMode.$is("Sends"))
 })

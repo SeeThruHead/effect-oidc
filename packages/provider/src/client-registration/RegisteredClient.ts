@@ -1,4 +1,4 @@
-import { Client, type Authentication } from "../client/Client.ts"
+import { Authentication, Client, isConfidentialClient } from "../client/Client.ts"
 import type { ClientId, Scope, SecretHash } from "../identifier/Ids.ts"
 import { words } from "../internal/SpaceDelimited.ts"
 import type { RedirectUri } from "../identifier/Uris.ts"
@@ -24,7 +24,9 @@ const scopesFor = (metadata: ClientMetadata, known: ReadonlyArray<Scope>): Reado
 }
 
 const authenticationFor = (method: string, secrets: ReadonlyArray<SecretHash>): Authentication =>
-  method === "none" ? { _tag: "Public" } : { _tag: "Confidential", method, secrets }
+  method === "none"
+    ? Authentication.cases.Public.make({})
+    : Authentication.cases.Confidential.make({ method, secrets })
 
 export const clientFrom = (options: {
   readonly id: ClientId
@@ -37,7 +39,7 @@ export const clientFrom = (options: {
   const { given, known, redirectUris } = options.registration
   const application = known.application_type === "native" ? "Native" : "Web"
   const authentication = authenticationFor(methodOf(known), options.secrets)
-  const mayWaive = authentication._tag === "Confidential" && application === "Web"
+  const mayWaive = isConfidentialClient(authentication) && application === "Web"
 
   return Client.make({
     id: options.id,

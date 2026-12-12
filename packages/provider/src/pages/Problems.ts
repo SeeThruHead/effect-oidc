@@ -10,7 +10,7 @@ export const ProblemPage = Schema.Struct({
 })
 export type ProblemPage = typeof ProblemPage.Type
 
-type Problem = { readonly _tag: string; readonly message: string }
+type Problem = Readonly<Record<"_tag" | "message", string>>
 
 const gone: ProblemPage = { code: "interaction_gone", status: 410 }
 

@@ -12,8 +12,10 @@ const decodeRows = Schema.decodeUnknownEffect(Schema.Array(Row))
 
 const encodeValue = Schema.encodeEffect(Schema.fromJsonString(Schema.Json))
 
-const failing = (operation: string) =>
-  Effect.mapError((cause: unknown) => new RecordsError({ operation, cause }))
+const failing =
+  (operation: string) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.mapError(effect, (cause) => new RecordsError({ operation, cause }))
 
 const millis = (expiresAt: DateTime.Utc | undefined): number | null =>
   expiresAt === undefined ? null : DateTime.toEpochMillis(expiresAt)

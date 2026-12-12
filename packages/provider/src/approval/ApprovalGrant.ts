@@ -1,5 +1,5 @@
 import type { Feature } from "../feature/Feature.ts"
-import { allowsGrant, type Client } from "../client/Client.ts"
+import { isConfidentialClient, allowsGrant, type Client } from "../client/Client.ts"
 import * as Features from "../feature/Features.ts"
 import { ClientAuthentication } from "../client/ClientAuthentication.ts"
 import { isBoundAsAsked } from "../internal/ClientDemands.ts"
@@ -25,7 +25,7 @@ import * as Polling from "../polling/Polling.ts"
 import { INTERVAL_SECONDS } from "../polling/Waiting.ts"
 import { Context, Duration, Effect, Layer, Option, Predicate, Schema } from "effect"
 import { Jwt, type Jwk } from "effect/jose"
-import { Approvers, type Hint } from "./Approvers.ts"
+import { Approvers, Hint } from "./Approvers.ts"
 import { AuthReqId, Backchannel, GRANT_TYPE, type Notice } from "./Backchannel.ts"
 import { modeOf } from "./internal/Delivery.ts"
 import { Pings } from "./internal/Pings.ts"
@@ -84,7 +84,7 @@ const noticeFor = Effect.fnUntraced(function* (client: Client, token: string | u
 })
 
 const mayAsk = (client: Client): boolean =>
-  client.authentication._tag === "Confidential" && allowsGrant(client, GRANT_TYPE)
+  isConfidentialClient(client.authentication) && allowsGrant(client, GRANT_TYPE)
 
 const mayBeTold = (client: Client, push: boolean): boolean =>
   modeOf(client) !== "push" || (push && isBoundAsAsked(client, {}))
@@ -181,7 +181,7 @@ const make = Effect.fnUntraced(function* ({ push = false, requestAlgorithms }: O
     if (verified.client !== client.id)
       return yield* new InvalidRequest({ description: "the ID token is another client's" })
 
-    const hint: Hint = { _tag: "Subject", subject: verified.subject }
+    const hint = Hint.Subject({ subject: verified.subject })
 
     return hint
   })
@@ -196,7 +196,7 @@ const make = Effect.fnUntraced(function* ({ push = false, requestAlgorithms }: O
     if (login_hint === undefined)
       return yield* new InvalidRequest({ description: "login_hint_token is not supported" })
 
-    const hint: Hint = { _tag: "Login", text: login_hint }
+    const hint = Hint.Login({ text: login_hint })
 
     return hint
   })

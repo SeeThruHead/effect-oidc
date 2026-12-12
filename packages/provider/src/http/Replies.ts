@@ -1,4 +1,4 @@
-import type { Reply } from "../endpoint/Endpoint.ts"
+import { Reply } from "../endpoint/Endpoint.ts"
 import type { InteractionId } from "../identifier/Ids.ts"
 import { HttpServerResponse, type HttpRouter } from "effect/http"
 import { escape } from "./Html.ts"
@@ -14,7 +14,7 @@ export type Pages = {
   readonly errorPage: (error: { readonly code: string; readonly description: string }) => string
 }
 
-type Failed = Extract<Reply, { readonly _tag: "Failed" }>
+type Failed = typeof Reply.cases.Failed.Type
 
 type Response = HttpServerResponse.HttpServerResponse
 
@@ -64,7 +64,7 @@ export const pageHeaders = ({
 const hidden = ([name, value]: readonly [string, string]): string =>
   `<input type="hidden" name="${escape(name)}" value="${escape(value)}">`
 
-const autoSubmit = ({ action, fields }: Extract<Reply, { readonly _tag: "AutoSubmit" }>): string =>
+const autoSubmit = ({ action, fields }: typeof Reply.cases.AutoSubmit.Type): string =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Continue</title></head><body><form method="post" action="${escape(action)}">${Object.entries(fields).map(hidden).join("")}<noscript><button>Continue</button></noscript></form><script>${Scripts.submit.code}</script></body></html>`
 
 const challenge = ({ code, description, scheme }: Failed): string =>
@@ -92,55 +92,54 @@ export const unreadable: Response = HttpServerResponse.jsonUnsafe(
 
 export const pathOf = (path: string): HttpRouter.PathInput => `/${path.slice(1)}`
 
-export const responseTo = (reply: Reply, pages: Pages): Response => {
-  switch (reply._tag) {
-    case "Document":
-      return HttpServerResponse.jsonUnsafe(reply.body, {
-        headers: reply.caching === "Public" ? published : neverStored,
-      })
-    case "Signed":
-      return HttpServerResponse.text(reply.token, {
+export const responseTo = (reply: Reply, pages: Pages): Response =>
+  Reply.match(reply, {
+    Document: (document) =>
+      HttpServerResponse.jsonUnsafe(document.body, {
+        headers: document.caching === "Public" ? published : neverStored,
+      }),
+    Signed: (signed) =>
+      HttpServerResponse.text(signed.token, {
         contentType: "application/jwt",
         headers: neverStored,
-      })
-    case "Created":
-      return HttpServerResponse.jsonUnsafe(reply.body, { status: 201, headers: neverStored })
-    case "Empty":
-      return HttpServerResponse.empty({ status: 200, headers: neverStored })
-    case "Deleted":
-      return HttpServerResponse.empty({ status: 204, headers: neverStored })
-    case "Redirect":
-      return HttpServerResponse.redirect(reply.location, { status: 303, headers: neverStored })
-    case "AutoSubmit":
-      return HttpServerResponse.text(autoSubmit(reply), {
+      }),
+    Created: (created) =>
+      HttpServerResponse.jsonUnsafe(created.body, { status: 201, headers: neverStored }),
+    Empty: () => HttpServerResponse.empty({ status: 200, headers: neverStored }),
+    Deleted: () => HttpServerResponse.empty({ status: 204, headers: neverStored }),
+    Redirect: (redirect) =>
+      HttpServerResponse.redirect(redirect.location, { status: 303, headers: neverStored }),
+    AutoSubmit: (form) =>
+      HttpServerResponse.text(autoSubmit(form), {
         contentType: "text/html; charset=utf-8",
-        headers: pageHeaders({ script: Scripts.submit.source, forms: formsTo(reply.action) }),
-      })
-    case "Interact":
-      return HttpServerResponse.redirect(pages.interactionUrl(reply.interaction), {
+        headers: pageHeaders({ script: Scripts.submit.source, forms: formsTo(form.action) }),
+      }),
+    Interact: (interact) =>
+      HttpServerResponse.redirect(pages.interactionUrl(interact.interaction), {
         status: 303,
         headers: neverStored,
-      })
-    case "ConfirmLogout":
-      return HttpServerResponse.redirect(pages.logoutUrl(reply.interaction), {
+      }),
+    ConfirmLogout: (confirm) =>
+      HttpServerResponse.redirect(pages.logoutUrl(confirm.interaction), {
         status: 303,
         headers: neverStored,
-      })
-    case "LoggedOut":
-      return HttpServerResponse.text(
-        pages.loggedOutPage({ frames: reply.frames, next: reply.next }),
+      }),
+    LoggedOut: (loggedOut) =>
+      HttpServerResponse.text(
+        pages.loggedOutPage({ frames: loggedOut.frames, next: loggedOut.next }),
         {
           contentType: "text/html; charset=utf-8",
-          headers: pageHeaders({ script: Scripts.leaveOnceLoaded.source, frames: reply.frames }),
+          headers: pageHeaders({
+            script: Scripts.leaveOnceLoaded.source,
+            frames: loggedOut.frames,
+          }),
         },
-      )
-    case "Failed":
-      return failedResponse(reply)
-    case "Refused":
-      return HttpServerResponse.text(pages.errorPage(reply), {
+      ),
+    Failed: failedResponse,
+    Refused: (refused) =>
+      HttpServerResponse.text(pages.errorPage(refused), {
         status: 400,
         contentType: "text/html; charset=utf-8",
         headers: pageHeaders(closedPage),
-      })
-  }
-}
+      }),
+  })

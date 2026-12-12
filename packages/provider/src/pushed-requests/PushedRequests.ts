@@ -133,10 +133,11 @@ export class PushedRequests extends Context.Service<PushedRequests, Feature>()(
             { expiresAt: DateTime.addDuration(expiresAt, lifetimes.interaction) },
           )
 
-          return Endpoint.answer({
-            _tag: "Created",
-            body: { request_uri: `${PUSHED}${secret}`, expires_in: Duration.toSeconds(LIFETIME) },
-          })
+          return Endpoint.answer(
+            Endpoint.Reply.cases.Created.make({
+              body: { request_uri: `${PUSHED}${secret}`, expires_in: Duration.toSeconds(LIFETIME) },
+            }),
+          )
         }, orServerError)
 
         return [

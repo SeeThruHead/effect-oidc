@@ -36,7 +36,8 @@ export class KeysUnavailable extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("KeysUnavailable", { cause: Schema.Defect() }) {}
 
-const unavailable = Effect.mapError((cause: unknown) => new KeysUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new KeysUnavailable({ cause }))
 
 export type Options = Periods & {
   readonly algorithms: ReadonlyArray<Jwk.AsymmetricAlgorithm>

@@ -77,28 +77,34 @@ export type Endpoint = {
   readonly handle: (call: Call) => Effect.Effect<Answer>
 }
 
-export const answer = (reply: Reply): Answer => ({ reply, session: { _tag: "Keep" } })
+export const answer = (reply: Reply): Answer => ({
+  reply,
+  session: SessionChange.cases.Keep.make({}),
+})
 
 export const document = (body: Schema.Json): Answer =>
-  answer({ _tag: "Document", body, caching: "Never" })
+  answer(Reply.cases.Document.make({ body, caching: "Never" }))
 
 export const published = (body: Schema.Json): Answer =>
-  answer({ _tag: "Document", body, caching: "Public" })
+  answer(Reply.cases.Document.make({ body, caching: "Public" }))
 
 export const failed =
   (scheme: Challenge) =>
   (error: OAuthError.OAuthError): Answer =>
-    answer({
-      _tag: "Failed",
-      code: OAuthError.codeOf(error),
-      description: error.description,
-      standing: OAuthError.standingOf(error),
-      scheme,
-      ...("nonce" in error ? { nonce: error.nonce } : {}),
-    })
+    answer(
+      Reply.cases.Failed.make({
+        code: OAuthError.codeOf(error),
+        description: error.description,
+        standing: OAuthError.standingOf(error),
+        scheme,
+        ...("nonce" in error ? { nonce: error.nonce } : {}),
+      }),
+    )
 
 export const refused = (error: OAuthError.OAuthError): Answer =>
-  answer({ _tag: "Refused", code: OAuthError.codeOf(error), description: error.description })
+  answer(
+    Reply.cases.Refused.make({ code: OAuthError.codeOf(error), description: error.description }),
+  )
 
 export const Endpoints = Feature.slot<Endpoint>("Endpoints")
 

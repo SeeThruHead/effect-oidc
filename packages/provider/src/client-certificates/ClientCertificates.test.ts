@@ -3,7 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
 import { Base64, Base64Url } from "effect/encoding"
-import type { Client } from "../client/Client.ts"
+import { Authentication, type Client } from "../client/Client.ts"
 import { AuthenticationMethods } from "../client/ClientAuthentication.ts"
 import { ClientDocuments } from "../client-documents/ClientDocuments.ts"
 import { AccessToken } from "../identifier/Ids.ts"
@@ -71,7 +71,10 @@ const thumbprintOf = Effect.fnUntraced(function* (text: string) {
 })
 
 const proving = (method: string, metadata: Schema.JsonObject): Client =>
-  clientWith({ authentication: { _tag: "Confidential", method, secrets: [] }, metadata })
+  clientWith({
+    authentication: Authentication.cases.Confidential.make({ method, secrets: [] }),
+    metadata,
+  })
 
 const claimed = Effect.fnUntraced(function* (
   method: string,

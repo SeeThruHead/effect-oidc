@@ -32,15 +32,15 @@ export type Table<A> = {
   readonly remove: (key: string) => Effect.Effect<boolean, RecordsError>
 }
 
-export const make = Effect.fnUntraced(function* <A>(
+export const make = Effect.fnUntraced(function* <A, Stored>(
   table: string,
-  schema: Schema.ConstraintCodec<A, unknown>,
+  schema: Schema.ConstraintCodec<A, Stored>,
 ) {
   const records = yield* Records
   const codec = Schema.toCodecJson(schema)
   const encode = Schema.encodeEffect(codec)
   const decode = Schema.decodeUnknownEffect(codec)
-  const read = (value: unknown) => Effect.orDie(decode(value))
+  const read = (value: Schema.Json) => Effect.orDie(decode(value))
 
   const recordOf = Effect.fnUntraced(function* (key: string, value: A, retention: Retention) {
     const written = yield* Effect.orDie(encode(value))
@@ -95,9 +95,9 @@ export const make = Effect.fnUntraced(function* <A>(
   return made
 })
 
-export const makeSecret = Effect.fnUntraced(function* <A>(
+export const makeSecret = Effect.fnUntraced(function* <A, Stored>(
   name: string,
-  schema: Schema.ConstraintCodec<A, unknown>,
+  schema: Schema.ConstraintCodec<A, Stored>,
 ) {
   const secrets = yield* Secrets
   const table = yield* make(name, schema)

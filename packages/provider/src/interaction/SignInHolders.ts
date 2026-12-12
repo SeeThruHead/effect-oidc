@@ -1,4 +1,4 @@
-import { Schema, type Effect, type Option } from "effect"
+import { Data, Schema, type Effect, type Option } from "effect"
 import type { AuthorizationRequest } from "../authorization/AuthorizationRequest.ts"
 import type { Client } from "../client/Client.ts"
 import * as Feature from "../feature/Feature.ts"
@@ -11,14 +11,19 @@ export class HolderUnavailable extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("HolderUnavailable", { cause: Schema.Defect() }) {}
 
-export type Taken = {
-  readonly _tag: "Taken"
-  readonly signIn: SignIn
-  readonly isItsOwn: boolean
-  readonly confirm: (session: Session) => Effect.Effect<boolean, HolderUnavailable>
-}
+export type Found = Data.TaggedEnum<{
+  Taken: {
+    readonly signIn: SignIn
+    readonly isItsOwn: boolean
+    readonly confirm: (session: Session) => Effect.Effect<boolean, HolderUnavailable>
+  }
+  Contested: {}
+  Nothing: {}
+}>
 
-export type Found = Taken | { readonly _tag: "Contested" } | { readonly _tag: "Nothing" }
+export const Found = Data.taggedEnum<Found>()
+
+export type Taken = Data.TaggedEnum.Value<Found, "Taken">
 
 export type Wanted = {
   readonly client: Client

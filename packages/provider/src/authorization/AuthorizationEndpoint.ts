@@ -7,7 +7,7 @@ import { hasSteps } from "../internal/ClientDemands.ts"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
 import * as Endpoint from "../endpoint/Endpoint.ts"
 import { IdTokens } from "../token/IdTokens.ts"
-import { SignInHolders, type Found, type Taken, type Wanted } from "../interaction/SignInHolders.ts"
+import { Found, SignInHolders, type Taken, type Wanted } from "../interaction/SignInHolders.ts"
 import { BrowserToken, ClientId, type SessionToken } from "../identifier/Ids.ts"
 import { nothingPerformed } from "../interaction/Interaction.ts"
 import {
@@ -41,15 +41,12 @@ const unprotected = new ServerError({
 
 type Started = { readonly session: Session; readonly token: SessionToken }
 
-const startOf = ({ session, token }: Started): Endpoint.SessionChange => ({
-  _tag: "Start",
-  session: token,
-  id: session.id,
-})
+const startOf = ({ session, token }: Started): Endpoint.SessionChange =>
+  Endpoint.SessionChange.cases.Start.make({ session: token, id: session.id })
 
-const isTaken = (found: Found): found is Taken => found._tag === "Taken"
+const isTaken = Found.$is("Taken")
 
-const isContested = (found: Found): boolean => found._tag === "Contested"
+const isContested = Found.$is("Contested")
 
 const contested = new LoginRequired({ description: "another sign-in is waiting to go on" })
 

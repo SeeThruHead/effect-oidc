@@ -15,7 +15,8 @@ export type Ending = typeof Ending.Type
 
 const never: Ending = { times: 0, sessions: {} }
 
-const unavailable = Effect.mapError((cause: unknown) => new EndingsUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new EndingsUnavailable({ cause }))
 
 export class Endings extends Context.Service<
   Endings,

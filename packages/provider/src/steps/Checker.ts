@@ -1,7 +1,7 @@
-import { Context, Effect, Layer, Option, Schema } from "effect"
+import { Context, Data, Effect, Layer, Option, Schema } from "effect"
 import type { Client } from "../client/Client.ts"
 import { Authenticator, type Verified } from "../pages/Authenticator.ts"
-import type { Answer, Prompt } from "./Step.ts"
+import { Answer, Prompt } from "./Step.ts"
 
 export class CheckerError extends Schema.TaggedError<
   CheckerError,
@@ -15,11 +15,16 @@ export type Asking = {
   readonly agent: string
 }
 
-export type Checked =
-  | { readonly _tag: "Checked"; readonly verified: Verified & { readonly asOf?: number } }
-  | { readonly _tag: "Pending"; readonly prompt: Prompt; readonly state: Schema.Json }
+export type Checked = Data.TaggedEnum<{
+  Checked: { readonly verified: Verified & { readonly asOf?: number } }
+  Pending: { readonly prompt: Prompt; readonly state: Schema.Json }
+}>
 
-const refused = (prompt: Prompt): Checked => ({ _tag: "Pending", prompt, state: null })
+export const Checked = Data.taggedEnum<Checked>()
+
+const refused = (prompt: Prompt): Checked => Checked.Pending({ prompt, state: null })
+
+const isPassword = Answer.isAnyOf(["Password"])
 
 export class Checker extends Context.Service<
   Checker,
@@ -36,11 +41,11 @@ export class Checker extends Context.Service<
     Checker,
     Effect.gen(function* () {
       const authenticator = yield* Authenticator
-      const signIn: Prompt = { _tag: "SignIn", methods: ["password"] }
+      const signIn = Prompt.cases.SignIn.make({ methods: ["password"] })
 
       const answer = Effect.fnUntraced(
         function* (asking: Asking, _state: Schema.Json, given: Answer) {
-          if (given._tag !== "Password")
+          if (!isPassword(given))
             return refused({
               ...signIn,
               problem: { code: "not_allowed", words: "sign in with a password" },
@@ -58,7 +63,7 @@ export class Checker extends Context.Service<
                 ...signIn,
                 problem: { code: "not_matched", words: "that username or password is not right" },
               }),
-            onSome: (found): Checked => ({ _tag: "Checked", verified: found }),
+            onSome: (found) => Checked.Checked({ verified: found }),
           })
         },
         Effect.mapError((cause) => new CheckerError({ cause })),

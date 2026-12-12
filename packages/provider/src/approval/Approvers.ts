@@ -1,15 +1,18 @@
 import type { Client } from "../client/Client.ts"
 import type { AccountId, Subject } from "../identifier/Ids.ts"
-import { Context, Schema, type Effect, type Option } from "effect"
+import { Context, Data, Schema, type Effect, type Option } from "effect"
 
 export class ApproversUnavailable extends Schema.TaggedError<
   ApproversUnavailable,
   { readonly brand: unique symbol }
 >()("ApproversUnavailable", { cause: Schema.Defect() }) {}
 
-export type Hint =
-  | { readonly _tag: "Login"; readonly text: string }
-  | { readonly _tag: "Subject"; readonly subject: Subject }
+export type Hint = Data.TaggedEnum<{
+  Login: { readonly text: string }
+  Subject: { readonly subject: Subject }
+}>
+
+export const Hint = Data.taggedEnum<Hint>()
 
 export class Approvers extends Context.Service<
   Approvers,

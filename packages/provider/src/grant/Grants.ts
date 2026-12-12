@@ -90,7 +90,8 @@ export type RefreshGrant = {
   readonly expiresAt: DateTime.Utc
 }
 
-const unavailable = Effect.mapError((cause: unknown) => new GrantsUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new GrantsUnavailable({ cause }))
 
 const refusedUnless =
   <Outcome extends string>(wanted: Outcome) =>

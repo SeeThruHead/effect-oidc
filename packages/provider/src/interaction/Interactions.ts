@@ -4,7 +4,7 @@ import type { AuthorizationRequest } from "../authorization/AuthorizationRequest
 import type { Client } from "../client/Client.ts"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
 import { Consents } from "./Consents.ts"
-import { answer, type Answer } from "../endpoint/Endpoint.ts"
+import { answer, Reply, SessionChange, type Answer } from "../endpoint/Endpoint.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { Endings } from "../account/Endings.ts"
 import * as Features from "../feature/Features.ts"
@@ -17,7 +17,14 @@ import {
   type InteractionId,
   type SessionToken,
 } from "../identifier/Ids.ts"
-import { Interaction, type Performed, type Question } from "./Interaction.ts"
+import {
+  accountOf,
+  Interaction,
+  isConsent,
+  isLogin,
+  type Performed,
+  type Question,
+} from "./Interaction.ts"
 import { AccessDenied } from "../endpoint/OAuthError.ts"
 import { RequestExtensions } from "../authorization/RequestExtensions.ts"
 import { Secrets } from "../storage/Secrets.ts"
@@ -90,7 +97,7 @@ const isGone = Schema.is(InteractionGone)
 const found = <A, E>(effect: Effect.Effect<Option.Option<A>, E>) =>
   Effect.flatMap(effect, Option.match({ onNone: () => Effect.fail(gone), onSome: Effect.succeed }))
 
-const asInteraction = (error: { readonly _tag: string }): InteractionError =>
+const asInteraction = (error: Readonly<Record<"_tag", string>>): InteractionError =>
   isGone(error) ? error : new InteractionsUnavailable({ cause: error })
 
 const asInteractionError = Effect.mapError(asInteraction)
@@ -98,8 +105,8 @@ const asInteractionError = Effect.mapError(asInteraction)
 const isHeld = Schema.is(SignInHeld)
 
 const answersAs = (session: Option.Option<Session>, question: Question): boolean => {
-  if (question._tag === "Login") return true
-  const account = question._tag === "Consent" ? question.account : question.current
+  if (isLogin(question)) return true
+  const account = accountOf(question)
 
   return Option.exists(session, (current) => current.signIn.account === account)
 }
@@ -159,7 +166,7 @@ export class Interactions extends Context.Service<
         const isLate = !DateTime.isLessThan(now, interaction.expiresAt)
         const held = yield* holders.all
         const client = yield* found(clients.find(request.client))
-        if (isLate && (held.length === 0 || question._tag === "Consent"))
+        if (isLate && (held.length === 0 || isConsent(question)))
           return yield* new InteractionGone(startOf(client))
 
         const opened: Opened = {
@@ -205,7 +212,7 @@ export class Interactions extends Context.Service<
         const { next } = startOf(client)
         if (next === undefined) return yield* new SignInHeld({ app: client.name })
 
-        return answer({ _tag: "Redirect", location: next })
+        return answer(Reply.cases.Redirect.make({ location: next }))
       })
 
       const dropHeld = Effect.fnUntraced(function* (browser: BrowserToken) {
@@ -241,7 +248,7 @@ export class Interactions extends Context.Service<
 
           return {
             ...answered,
-            session: { _tag: "Start" as const, session: token, id: session.id },
+            session: SessionChange.cases.Start.make({ session: token, id: session.id }),
           }
         },
         Effect.mapError((error) => (isHeld(error) ? error : asInteraction(error))),

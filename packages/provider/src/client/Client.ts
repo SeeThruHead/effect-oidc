@@ -11,13 +11,17 @@ export const Authentication = Schema.TaggedUnion({
 })
 export type Authentication = typeof Authentication.Type
 
+export const isPublicClient = Authentication.isAnyOf(["Public"])
+
+export const isConfidentialClient = Authentication.isAnyOf(["Confidential"])
+
 export const Pkce = Schema.Literals(["Required", "Optional"])
 export type Pkce = typeof Pkce.Type
 
 const mayWaivePkce = (client: {
   readonly authentication: Authentication
   readonly application: "Web" | "Native"
-}): boolean => client.application === "Web" && client.authentication._tag === "Confidential"
+}): boolean => client.application === "Web" && isConfidentialClient(client.authentication)
 
 export const Client = Schema.Struct({
   id: ClientId,

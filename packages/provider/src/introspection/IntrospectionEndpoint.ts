@@ -1,7 +1,7 @@
 import * as Features from "../feature/Features.ts"
 import type { Feature } from "../feature/Feature.ts"
 import type { ClaimSet } from "../account/Claims.ts"
-import type { Client } from "../client/Client.ts"
+import { isPublicClient, type Client } from "../client/Client.ts"
 import { ClientAuthentication } from "../client/ClientAuthentication.ts"
 import { ClientRegistry } from "../client/ClientRegistry.ts"
 import { Confirmations } from "../token/Confirmations.ts"
@@ -107,7 +107,7 @@ export class IntrospectionEndpoint extends Context.Service<IntrospectionEndpoint
         ) {
           const presented = yield* presentedBy(call)
           const client = yield* authentication.authenticate(presented)
-          if (client.authentication._tag === "Public")
+          if (isPublicClient(client.authentication))
             return yield* new UnauthorizedClient({
               description: "public clients may not introspect",
             })

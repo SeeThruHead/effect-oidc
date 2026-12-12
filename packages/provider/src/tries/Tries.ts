@@ -26,7 +26,8 @@ export type Try = { readonly address: Option.Option<string>; readonly account: s
 
 const Counted = Schema.Struct({ count: Schema.Int })
 
-const unavailable = Effect.mapError((cause: unknown) => new TriesUnavailable({ cause }))
+const unavailable = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) => new TriesUnavailable({ cause }))
 
 const limitsFrom = (address: string, account: string): ReadonlyArray<Limit> => {
   const group = groupOf(address)

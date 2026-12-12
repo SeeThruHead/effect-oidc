@@ -2,10 +2,7 @@ import { assert } from "@effect/vitest"
 import { DateTime, Effect, Option, type Schema } from "effect"
 import { Records, type RecordsError } from "../Records.ts"
 
-export type Declare = (
-  name: string,
-  test: () => Effect.Effect<void, RecordsError, Records>,
-) => unknown
+export type Declare = (name: string, test: () => Effect.Effect<void, RecordsError, Records>) => void
 
 const at = (hours: number) => DateTime.add(DateTime.makeUnsafe(0), { hours })
 

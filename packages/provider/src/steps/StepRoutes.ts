@@ -5,7 +5,7 @@ import { addressOf } from "../http/ClientAddress.ts"
 import { browserOf, respond } from "../http/HttpEndpoints.ts"
 import { HttpOptions } from "../http/HttpOptions.ts"
 import { InteractionId } from "../identifier/Ids.ts"
-import type { Visit } from "../interaction/Interactions.ts"
+import { InteractionGone, type Visit } from "../interaction/Interactions.ts"
 import { Pages } from "../pages/Pages.ts"
 import * as Problems from "../pages/Problems.ts"
 import { Answered, Step, type Problem } from "./Step.ts"
@@ -23,20 +23,26 @@ const encodeStep = Schema.encodeSync(Schema.toCodecJson(Step))
 
 const secret = { redactedParams: ["id"] }
 
+const isGone = Step.isAnyOf(["Gone"])
+
+const isFailed = Step.isAnyOf(["Failed"])
+
 const statusOf = (step: Step): number => {
-  if (step._tag === "Gone") return 410
-  if (step._tag === "Failed") return step.problem.code === "unavailable" ? 503 : 400
+  if (isGone(step)) return 410
+  if (isFailed(step)) return step.problem.code === "unavailable" ? 503 : 400
 
   return 200
 }
 
-const failed = (problem: Problem): Step => ({ _tag: "Failed", problem })
+const failed = (problem: Problem): Step => Step.cases.Failed.make({ problem })
 
 const unavailable = failed({ code: "unavailable", words: "try again in a moment" })
 
+const isInteractionGone = Schema.is(InteractionGone)
+
 const stepFor = (error: StepError): Step =>
-  error._tag === "InteractionGone"
-    ? { _tag: "Gone", ...(error.next ? { next: error.next } : {}) }
+  isInteractionGone(error)
+    ? Step.cases.Gone.make(error.next ? { next: error.next } : {})
     : unavailable
 
 const visitOf = Effect.gen(function* () {

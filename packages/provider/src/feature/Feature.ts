@@ -74,9 +74,9 @@ export const combineAll = (
     Result.flatMap(all, (combined) => combine(combined, each)),
   )
 
-const byPlace = Order.mapInput(Order.Number, ({ place }: Placed<unknown>) => place)
+const byPlace = Order.mapInput(Order.Number, ({ place }: Omit<Placed<never>, "value">) => place)
 
-const byName = Order.mapInput(Order.String, ({ name }: Placed<unknown>) => name)
+const byName = Order.mapInput(Order.String, ({ name }: Omit<Placed<never>, "value">) => name)
 
 const preferred = Order.combine(byPlace, byName)
 

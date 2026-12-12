@@ -2,7 +2,7 @@ import { BunCrypto } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option, type Schema } from "effect"
 import { TestClock } from "effect/testing"
-import type { Client } from "../client/Client.ts"
+import { Authentication, type Client } from "../client/Client.ts"
 import { AuthenticationMethods } from "../client/ClientAuthentication.ts"
 import { ClientDocuments } from "../client-documents/ClientDocuments.ts"
 import { ClientKeys } from "../client-documents/ClientKeys.ts"
@@ -46,7 +46,10 @@ const holder = Effect.fnUntraced(function* (metadata: Schema.JsonObject = {}) {
   const { jwks, signing } = yield* keyPair("k")
   const client = clientWith({
     id: ClientId.make("holder"),
-    authentication: { _tag: "Confidential", method: "private_key_jwt", secrets: [] },
+    authentication: Authentication.cases.Confidential.make({
+      method: "private_key_jwt",
+      secrets: [],
+    }),
     metadata: withKeys(jwks, metadata),
   })
 
@@ -199,7 +202,11 @@ layer(live())("an app that signs an assertion", (it) => {
       assert.isFalse(yield* proves(clientWith({ ...client, authentication }), token))
       assert.isFalse(
         yield* proves(
-          clientWith({ ...client, authentication: { _tag: "Public" }, pkce: "Required" }),
+          clientWith({
+            ...client,
+            authentication: Authentication.cases.Public.make({}),
+            pkce: "Required",
+          }),
           token,
         ),
       )

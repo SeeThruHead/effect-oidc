@@ -55,7 +55,7 @@ export class RevocationEndpoint extends Context.Service<RevocationEndpoint, Feat
 
         yield* Effect.all([revokeAccess(token, client.id), revokeRefresh(token, client.id)])
 
-        return Endpoint.answer({ _tag: "Empty" })
+        return Endpoint.answer(Endpoint.Reply.cases.Empty.make({}))
       }, orServerError)
 
       return [

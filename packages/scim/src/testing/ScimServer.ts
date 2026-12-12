@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Ref, Schema } from "effect"
+import { Context, Effect, Layer, Option, Predicate, Ref, Schema } from "effect"
 import { HttpClient, HttpClientResponse, type HttpClientRequest } from "effect/http"
 
 type Resource = Readonly<Record<string, Schema.Json>>
@@ -17,7 +17,7 @@ const decodeBody = Schema.decodeUnknownOption(
 )
 
 const bodyOf = (request: HttpClientRequest.HttpClientRequest): Resource =>
-  request.body._tag === "Uint8Array"
+  Predicate.isTagged(request.body, "Uint8Array")
     ? Option.getOrElse(decodeBody(new TextDecoder().decode(request.body.body)), () => ({}))
     : {}
 

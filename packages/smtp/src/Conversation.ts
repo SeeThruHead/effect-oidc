@@ -51,8 +51,10 @@ export type Conversation = {
   readonly secure: (options: Socket.TlsUpgradeOptions) => Effect.Effect<void, SmtpBroken>
 }
 
-const broken = (step: string) =>
-  Effect.mapError((cause: unknown) => new SmtpBroken({ step, cause }))
+const broken =
+  (step: string) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.mapError(effect, (cause) => new SmtpBroken({ step, cause }))
 
 export const open = (socket: Socket.Socket): Effect.Effect<Conversation, SmtpBroken, Scope.Scope> =>
   Effect.gen(function* () {

@@ -1,4 +1,4 @@
-import { Array, Effect, Option, Schema } from "effect"
+import { Array, Data, Effect, Option, Schema } from "effect"
 import {
   emailsOf,
   ExternalId,
@@ -31,14 +31,20 @@ export type Outcome = {
   readonly problems: ReadonlyArray<string>
 }
 
-export type UserStep =
-  | { readonly _tag: "Create"; readonly person: Person }
-  | { readonly _tag: "Replace"; readonly id: RemoteId; readonly person: Person }
+export type UserStep = Data.TaggedEnum<{
+  Create: { readonly person: Person }
+  Replace: { readonly id: RemoteId; readonly person: Person }
+}>
 
-export type GroupStep =
-  | { readonly _tag: "Create"; readonly team: Team }
-  | { readonly _tag: "Replace"; readonly id: RemoteId; readonly team: Team }
-  | { readonly _tag: "Remove"; readonly id: RemoteId }
+export const UserStep = Data.taggedEnum<UserStep>()
+
+export type GroupStep = Data.TaggedEnum<{
+  Create: { readonly team: Team }
+  Replace: { readonly id: RemoteId; readonly team: Team }
+  Remove: { readonly id: RemoteId }
+}>
+
+export const GroupStep = Data.taggedEnum<GroupStep>()
 
 type Remote = { readonly externalId?: string | null }
 
@@ -78,11 +84,11 @@ const wantedStep =
     const person: Person = { ...desired, active: true }
 
     return Option.match(Array.findFirst(remote, isFor(person.externalId)), {
-      onNone: () => [{ _tag: "Create", person }],
+      onNone: () => [UserStep.Create({ person })],
       onSome: (user) =>
         textOfRemote(user) === textOfPerson(person)
           ? []
-          : [{ _tag: "Replace", id: user.id, person }],
+          : [UserStep.Replace({ id: user.id, person })],
     })
   }
 
@@ -104,7 +110,7 @@ const leavingStep =
 
     return Option.match(ownerOf(user, Array.difference(owned.people, wanted)), {
       onNone: () => [],
-      onSome: (id) => [{ _tag: "Replace", id: user.id, person: inactive(user, id) }],
+      onSome: (id) => [UserStep.Replace({ id: user.id, person: inactive(user, id) })],
     })
   }
 
@@ -139,9 +145,9 @@ const teamStep =
   (remote: ReadonlyArray<RemoteGroup>) =>
   (team: Team): ReadonlyArray<GroupStep> =>
     Option.match(Array.findFirst(remote, isFor(team.externalId)), {
-      onNone: () => [{ _tag: "Create", team }],
+      onNone: () => [GroupStep.Create({ team })],
       onSome: (group) =>
-        isSameGroup(group, team) ? [] : [{ _tag: "Replace", id: group.id, team }],
+        isSameGroup(group, team) ? [] : [GroupStep.Replace({ id: group.id, team })],
     })
 
 const abandonedStep =
@@ -151,7 +157,7 @@ const abandonedStep =
 
     return Option.match(ownerOf(group, Array.difference(owned.groups, wanted)), {
       onNone: () => [],
-      onSome: () => [{ _tag: "Remove", id: group.id }],
+      onSome: () => [GroupStep.Remove({ id: group.id })],
     })
   }
 
@@ -181,22 +187,19 @@ const applied = <A>(effect: Effect.Effect<A, ScimFailed>): Effect.Effect<Outcome
 const applyUser =
   (session: Session) =>
   (step: UserStep): Effect.Effect<Outcome> =>
-    step._tag === "Create"
-      ? applied(session.createUser(step.person))
-      : applied(session.replaceUser(step.id, step.person))
+    UserStep.$match(step, {
+      Create: ({ person }) => applied(session.createUser(person)),
+      Replace: ({ id, person }) => applied(session.replaceUser(id, person)),
+    })
 
 const applyGroup =
   (session: Session) =>
-  (step: GroupStep): Effect.Effect<Outcome> => {
-    switch (step._tag) {
-      case "Create":
-        return applied(session.createGroup(step.team))
-      case "Replace":
-        return applied(session.replaceGroup(step.id, step.team))
-      case "Remove":
-        return applied(session.removeGroup(step.id))
-    }
-  }
+  (step: GroupStep): Effect.Effect<Outcome> =>
+    GroupStep.$match(step, {
+      Create: ({ team }) => applied(session.createGroup(team)),
+      Replace: ({ id, team }) => applied(session.replaceGroup(id, team)),
+      Remove: ({ id }) => applied(session.removeGroup(id)),
+    })
 
 export const ownedAfter = (desired: Desired, owned: Owned): Owned => ({
   people: Array.union(

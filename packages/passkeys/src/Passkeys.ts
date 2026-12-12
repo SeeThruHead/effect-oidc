@@ -27,11 +27,14 @@ export const Passkey = Schema.Struct({
 })
 export type Passkey = typeof Passkey.Type
 
-const Pending = Schema.Struct({
-  purpose: Schema.TaggedUnion({ Register: { account: AccountId }, SignIn: {} }),
-  expiresAt: Schema.DateTimeUtc,
-})
-type Purpose = (typeof Pending.Type)["purpose"]
+const Purpose = Schema.TaggedUnion({ Register: { account: AccountId }, SignIn: {} })
+type Purpose = typeof Purpose.Type
+
+const isRegister = Purpose.isAnyOf(["Register"])
+
+const isSignIn = Purpose.isAnyOf(["SignIn"])
+
+const Pending = Schema.Struct({ purpose: Purpose, expiresAt: Schema.DateTimeUtc })
 
 export const RegistrationOptions = Schema.Struct({
   challenge: Challenge,
@@ -89,9 +92,10 @@ export type Site = {
 
 const isRefused = Schema.is(CeremonyRefused)
 
-const settle = Effect.mapError((error: unknown) =>
-  isRefused(error) ? error : new PasskeysUnavailable({ cause: error }),
-)
+const settle = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (error) =>
+    isRefused(error) ? error : new PasskeysUnavailable({ cause: error }),
+  )
 
 const refused = (reason: string) => new CeremonyRefused({ reason })
 
@@ -169,7 +173,9 @@ export class Passkeys extends Context.Service<
             readonly displayName: string
           }) {
             const existing = yield* ofAccount(user.account)
-            const challenge = yield* challengeFor({ _tag: "Register", account: user.account })
+            const challenge = yield* challengeFor(
+              Purpose.cases.Register.make({ account: user.account }),
+            )
             const handle = yield* secrets.hash(user.account)
             const options: RegistrationOptions = {
               challenge,
@@ -195,7 +201,7 @@ export class Passkeys extends Context.Service<
         const register = Effect.fn("Passkeys.register")(
           function* (account: AccountId, answer: RegistrationAnswer) {
             const purpose = yield* answered(answer.challenge)
-            if (purpose._tag !== "Register" || purpose.account !== account)
+            if (!isRegister(purpose) || purpose.account !== account)
               return yield* refused("the challenge was for something else")
 
             const verified = yield* verifyRegistration(answer, expectedFor(site, answer.challenge))
@@ -218,7 +224,7 @@ export class Passkeys extends Context.Service<
         )
 
         const startSignIn = Effect.gen(function* () {
-          const challenge = yield* challengeFor({ _tag: "SignIn" })
+          const challenge = yield* challengeFor(Purpose.cases.SignIn.make({}))
           const options: SignInOptions = {
             challenge,
             rpId: site.rpId,
@@ -234,8 +240,7 @@ export class Passkeys extends Context.Service<
         const signIn = Effect.fn("Passkeys.signIn")(
           function* (answer: SignInAnswer) {
             const purpose = yield* answered(answer.challenge)
-            if (purpose._tag !== "SignIn")
-              return yield* refused("the challenge was for something else")
+            if (!isSignIn(purpose)) return yield* refused("the challenge was for something else")
 
             const found = yield* table.find(answer.id)
             if (Option.isNone(found)) return yield* refused("this passkey is not known here")

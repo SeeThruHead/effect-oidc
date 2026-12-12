@@ -48,6 +48,10 @@ export const Security = Schema.TaggedUnion({
 })
 export type Security = typeof Security.Type
 
+const isPlain = Security.isAnyOf(["Plain"])
+
+const isStartTls = Security.isAnyOf(["StartTls"])
+
 export const BindPassword = Schema.Redacted(Schema.NonEmptyString)
 export type BindPassword = typeof BindPassword.Type
 
@@ -71,8 +75,10 @@ export type Entry = {
 
 type Page = { readonly entries: ReadonlyArray<Entry>; readonly cookie: Uint8Array }
 
-const invalid = (step: string) =>
-  Effect.mapError((cause: unknown) => new LdapBroken({ step, cause }))
+const invalid =
+  (step: string) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.mapError(effect, (cause) => new LdapBroken({ step, cause }))
 
 const octetsIn = Effect.fnUntraced(function* (element: Ber.Element | undefined) {
   return yield* Ber.expect(element, Ber.tags.octets)
@@ -165,8 +171,8 @@ export class Directory extends Context.Service<
         })
 
         const protect = Effect.fnUntraced(function* (server: Connection) {
-          if (security._tag === "Plain") return
-          if (security._tag === "StartTls")
+          if (isPlain(security)) return
+          if (isStartTls(security))
             yield* ask(
               server,
               "STARTTLS",

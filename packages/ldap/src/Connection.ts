@@ -39,8 +39,10 @@ export type Connection = {
   readonly secure: (options: Socket.TlsUpgradeOptions) => Effect.Effect<void, LdapBroken>
 }
 
-const broken = (step: string) =>
-  Effect.mapError((cause: unknown) => new LdapBroken({ step, cause }))
+const broken =
+  (step: string) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.mapError(effect, (cause) => new LdapBroken({ step, cause }))
 
 const bytesOf = (chunk: Uint8Array | string): Uint8Array =>
   Predicate.isString(chunk) ? new TextEncoder().encode(chunk) : chunk

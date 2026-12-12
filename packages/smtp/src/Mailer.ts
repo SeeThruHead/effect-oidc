@@ -24,6 +24,8 @@ export const Security = Schema.TaggedUnion({
 })
 export type Security = typeof Security.Type
 
+const isPlain = Security.isAnyOf(["Plain"])
+
 export type Options = {
   readonly greeting: string
   readonly security: Security
@@ -64,27 +66,20 @@ export class Mailer extends Context.Service<
           yield* server.secure({ ...tls, servername, rejectUnauthorized: true })
         })
 
-        const greet = Effect.fnUntraced(function* (server: Conversation) {
-          switch (security._tag) {
-            case "Plain":
-              return yield* server.expect("the greeting", 220)
-            case "StartTls":
-              yield* server.expect("the greeting", 220)
-
-              return yield* startTls(server, security.servername)
-            case "Implicit":
-              yield* server.secure({
-                ...tls,
-                servername: security.servername,
-                rejectUnauthorized: true,
-              })
-
-              return yield* server.expect("the greeting", 220)
-          }
-        })
+        const greet = (server: Conversation) =>
+          Security.match(security, {
+            Plain: () => server.expect("the greeting", 220),
+            StartTls: ({ servername }) =>
+              Effect.andThen(server.expect("the greeting", 220), startTls(server, servername)),
+            Implicit: ({ servername }) =>
+              Effect.andThen(
+                server.secure({ ...tls, servername, rejectUnauthorized: true }),
+                server.expect("the greeting", 220),
+              ),
+          })
 
         const logIn = (server: Conversation) => {
-          if (security._tag === "Plain" || security.login === undefined) return Effect.void
+          if (isPlain(security) || security.login === undefined) return Effect.void
 
           return server.say("AUTH", `AUTH PLAIN ${plainLogin(security.login)}`, 235)
         }

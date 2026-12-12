@@ -91,7 +91,7 @@ type Page<A> = { readonly Resources: ReadonlyArray<A>; readonly totalResults: nu
 
 type PageError = HttpClientError.HttpClientError | Schema.SchemaError
 
-const resources = <A>(resource: Schema.ConstraintCodec<A, unknown>) =>
+const resources = <A, Encoded>(resource: Schema.ConstraintCodec<A, Encoded>) =>
   Schema.Array(resource).pipe(Schema.withDecodingDefaultKey(Effect.succeed([])))
 
 const readUsers = HttpClientResponse.schemaBodyJson(

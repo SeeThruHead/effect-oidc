@@ -24,8 +24,6 @@ export const Checked = Data.taggedEnum<Checked>()
 
 const refused = (prompt: Prompt): Checked => Checked.Pending({ prompt, state: null })
 
-const isPassword = Answer.isAnyOf(["Password"])
-
 export class Checker extends Context.Service<
   Checker,
   {
@@ -45,7 +43,7 @@ export class Checker extends Context.Service<
 
       const answer = Effect.fnUntraced(
         function* (asking: Asking, _state: Schema.Json, given: Answer) {
-          if (!isPassword(given))
+          if (!Answer.guards.Password(given))
             return refused({
               ...signIn,
               problem: { code: "not_allowed", words: "sign in with a password" },

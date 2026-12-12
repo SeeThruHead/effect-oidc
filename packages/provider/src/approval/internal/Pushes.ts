@@ -35,17 +35,13 @@ const refusal = (id: string, error: string): Schema.Json => ({ auth_req_id: id, 
 
 const told = (id: string, error: string) => Effect.succeedSome(refusal(id, error))
 
-const isServerError = OAuthError.isAnyOf(["ServerError"])
-
 const isOverAlready = OAuthError.isAnyOf(["ExpiredToken", "InvalidGrant"])
 
-const isDenied = OAuthError.isAnyOf(["AccessDenied"])
-
 const settled = (id: string, error: OAuthError) => {
-  if (isServerError(error)) return Effect.fail(error)
+  if (OAuthError.guards.ServerError(error)) return Effect.fail(error)
   if (isOverAlready(error)) return Effect.succeedNone
 
-  return told(id, isDenied(error) ? "access_denied" : "transaction_failed")
+  return told(id, OAuthError.guards.AccessDenied(error) ? "access_denied" : "transaction_failed")
 }
 
 export class Pushes extends Context.Service<Pushes, Outbox.Outbox<Push>>()(

@@ -9,7 +9,10 @@ import { ClientKeys } from "@effect-oidc/provider/client-documents/ClientKeys"
 import { Implicit, hybrid, implicit } from "@effect-oidc/provider/implicit/Implicit"
 import { RotatingKeys } from "@effect-oidc/provider/rotating-keys/RotatingKeys"
 import * as PairwiseSubjects from "@effect-oidc/provider/pairwise-subjects/PairwiseSubjects"
-import { RegistrationEndpoint } from "@effect-oidc/provider/client-registration/RegistrationEndpoint"
+import {
+  Access,
+  RegistrationEndpoint,
+} from "@effect-oidc/provider/client-registration/RegistrationEndpoint"
 import { Registrations } from "@effect-oidc/provider/client-registration/Registrations"
 import { SignedRequests } from "@effect-oidc/provider/signed-requests/SignedRequests"
 import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
@@ -210,7 +213,7 @@ const server = Effect.gen(function* () {
     SignedRequests.layer(),
     Implicit.layer([...implicit, ...hybrid]),
     PairwiseSubjects.PairwiseRegistration.layer,
-    RegistrationEndpoint.layer({ access: { _tag: "Open" } }),
+    RegistrationEndpoint.layer({ access: Access.Open() }),
   ).pipe(
     Layer.provide(Registrations.layer({ pkce: "Optional" })),
     Layer.provide(ClientKeys.layer),

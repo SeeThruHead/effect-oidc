@@ -32,10 +32,10 @@ export const heldBy = (client: Client): ReadonlyArray<HeldSecret> => [
 ]
 
 export const sha256In = (held: ReadonlyArray<HeldSecret>): ReadonlyArray<SecretHash> =>
-  held.filter(HeldSecret.isAnyOf(["Sha256"])).map(({ hash }) => hash)
+  held.filter(HeldSecret.guards.Sha256).map(({ hash }) => hash)
 
 export const bcryptIn = (held: ReadonlyArray<HeldSecret>): ReadonlyArray<BcryptHash> =>
-  held.filter(HeldSecret.isAnyOf(["Bcrypt"])).map(({ hash }) => hash)
+  held.filter(HeldSecret.guards.Bcrypt).map(({ hash }) => hash)
 
 class BcryptFailed extends Schema.TaggedError<BcryptFailed, { readonly brand: unique symbol }>()(
   "BcryptFailed",

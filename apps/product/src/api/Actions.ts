@@ -26,15 +26,11 @@ const Ending = Schema.TaggedUnion({
   Failure: { cause: Schema.Array(Failure) },
 })
 
-const isFailed = Ending.isAnyOf(["Failure"])
-
 const Message = Schema.TaggedUnion({
   Exit: { exit: Ending },
   Chunk: {},
   Defect: {},
 })
-
-const isExit = Message.isAnyOf(["Exit"])
 
 const RpcRequest = Schema.TaggedStruct("Request", {
   id: Schema.String,
@@ -201,11 +197,11 @@ export class Actions extends Context.Service<
           const body = yield* encodeJson(message)
           const text = yield* ask(body, Headers.remove(headers, "content-length"))
           const messages = yield* decodeMessages(text)
-          const exit = Array.findFirst(messages, isExit)
+          const exit = Array.findFirst(messages, Message.guards.Exit)
           if (Option.isNone(exit)) return yield* unexpected
 
           const ended = exit.value.exit
-          if (isFailed(ended)) return yield* failureOf(ended.cause)
+          if (Ending.guards.Failure(ended)) return yield* failureOf(ended.cause)
 
           return ended.value ?? null
         },

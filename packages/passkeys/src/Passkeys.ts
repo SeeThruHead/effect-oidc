@@ -30,10 +30,6 @@ export type Passkey = typeof Passkey.Type
 const Purpose = Schema.TaggedUnion({ Register: { account: AccountId }, SignIn: {} })
 type Purpose = typeof Purpose.Type
 
-const isRegister = Purpose.isAnyOf(["Register"])
-
-const isSignIn = Purpose.isAnyOf(["SignIn"])
-
 const Pending = Schema.Struct({ purpose: Purpose, expiresAt: Schema.DateTimeUtc })
 
 export const RegistrationOptions = Schema.Struct({
@@ -201,7 +197,7 @@ export class Passkeys extends Context.Service<
         const register = Effect.fn("Passkeys.register")(
           function* (account: AccountId, answer: RegistrationAnswer) {
             const purpose = yield* answered(answer.challenge)
-            if (!isRegister(purpose) || purpose.account !== account)
+            if (!Purpose.guards.Register(purpose) || purpose.account !== account)
               return yield* refused("the challenge was for something else")
 
             const verified = yield* verifyRegistration(answer, expectedFor(site, answer.challenge))
@@ -240,7 +236,8 @@ export class Passkeys extends Context.Service<
         const signIn = Effect.fn("Passkeys.signIn")(
           function* (answer: SignInAnswer) {
             const purpose = yield* answered(answer.challenge)
-            if (!isSignIn(purpose)) return yield* refused("the challenge was for something else")
+            if (!Purpose.guards.SignIn(purpose))
+              return yield* refused("the challenge was for something else")
 
             const found = yield* table.find(answer.id)
             if (Option.isNone(found)) return yield* refused("this passkey is not known here")

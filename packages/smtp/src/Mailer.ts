@@ -2,7 +2,7 @@ import { Context, DateTime, Duration, Effect, Layer, Redacted, Schema } from "ef
 import { SecureRandom } from "effect/crypto"
 import { Base64 } from "effect/encoding"
 import { Socket } from "effect/socket"
-import { open, SmtpBroken, type Conversation, type Reply, type SmtpError } from "./Conversation.ts"
+import { SmtpBroken, open, type Conversation, type Reply, type SmtpError } from "./Conversation.ts"
 import { render, type Mail } from "./Mail.ts"
 
 const TIMEOUT = Duration.seconds(30)
@@ -23,8 +23,6 @@ export const Security = Schema.TaggedUnion({
   Plain: {},
 })
 export type Security = typeof Security.Type
-
-const isPlain = Security.isAnyOf(["Plain"])
 
 export type Options = {
   readonly greeting: string
@@ -79,7 +77,7 @@ export class Mailer extends Context.Service<
           })
 
         const logIn = (server: Conversation) => {
-          if (isPlain(security) || security.login === undefined) return Effect.void
+          if (Security.guards.Plain(security) || security.login === undefined) return Effect.void
 
           return server.say("AUTH", `AUTH PLAIN ${plainLogin(security.login)}`, 235)
         }

@@ -28,16 +28,6 @@ const pending = (prompt: Prompt): Checked => Checked.Pending({ prompt, state: nu
 
 const signedIn = (verified: Verified): Checked => Checked.Checked({ verified })
 
-const isPasskeyOptions = Answer.isAnyOf(["PasskeyOptions"])
-
-const isPasskey = Answer.isAnyOf(["Passkey"])
-
-const isPassword = Answer.isAnyOf(["Password"])
-
-const isSignUp = Answer.isAnyOf(["SignUp"])
-
-const isEmailLink = Answer.isAnyOf(["EmailLink"])
-
 const codeOf = (code: Redacted.Redacted | undefined): string =>
   code === undefined ? "" : Redacted.value(code)
 
@@ -124,11 +114,12 @@ export const layer = Layer.effect(
 
     const answer = Effect.fn("StepChecker.answer")(
       function* (asking: Asking, _state: Schema.Json, given: Answer) {
-        if (isPasskeyOptions(given)) return yield* challenge
-        if (isPasskey(given)) return yield* withPasskey(asking, given.assertion)
-        if (isPassword(given) && passwords.isOn) return yield* withPassword(asking, given)
-        if (isSignUp(given) && signUps.isOpen) return yield* signUp(asking, given)
-        if (isEmailLink(given) && byEmail) {
+        if (Answer.guards.PasskeyOptions(given)) return yield* challenge
+        if (Answer.guards.Passkey(given)) return yield* withPasskey(asking, given.assertion)
+        if (Answer.guards.Password(given) && passwords.isOn)
+          return yield* withPassword(asking, given)
+        if (Answer.guards.SignUp(given) && signUps.isOpen) return yield* signUp(asking, given)
+        if (Answer.guards.EmailLink(given) && byEmail) {
           yield* linkMail.ask(given.address, asking.address)
 
           return pending(Prompt.cases.LinkSent.make({}))

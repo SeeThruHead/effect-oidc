@@ -21,11 +21,11 @@ export const Question = Schema.TaggedUnion({
 })
 export type Question = typeof Question.Type
 
-export const isLogin = Question.isAnyOf(["Login"])
+export const isLogin = Question.guards.Login
 
-export const isAccount = Question.isAnyOf(["Account"])
+export const isAccount = Question.guards.Account
 
-export const isConsent = Question.isAnyOf(["Consent"])
+export const isConsent = Question.guards.Consent
 
 export const againOf = Question.match({
   Login: ({ current }) => current,

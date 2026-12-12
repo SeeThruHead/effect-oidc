@@ -1,6 +1,6 @@
 import * as Features from "@effect-oidc/provider/feature/Features"
-import { isPublicClient, Client } from "@effect-oidc/provider/client/Client"
-import { SecretChecks, EITHER_SECRET } from "@effect-oidc/provider/client/ClientAuthentication"
+import { Client, isPublicClient } from "@effect-oidc/provider/client/Client"
+import { EITHER_SECRET, SecretChecks } from "@effect-oidc/provider/client/ClientAuthentication"
 import { ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import { ProviderConfig } from "@effect-oidc/provider/configuration/ProviderConfig"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
@@ -28,7 +28,7 @@ export const ClientAccess = Schema.TaggedUnion({
 })
 export type ClientAccess = typeof ClientAccess.Type
 
-export const isOpenToEveryone = ClientAccess.isAnyOf(["Everyone"])
+export const isOpenToEveryone = ClientAccess.guards.Everyone
 
 export const ClientSettings = Schema.Struct({
   name: Schema.NonEmptyString.check(Schema.isMaxLength(100)),

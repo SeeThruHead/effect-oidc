@@ -93,13 +93,7 @@ const reasonOf = ({ question, request }: Shown): Reason => {
 
 const isScope = Schema.is(Scope)
 
-const isDeny = Answer.isAnyOf(["Deny"])
-
-const isKeepAccount = Answer.isAnyOf(["KeepAccount"])
-
 const isChoosingAccount = Answer.isAnyOf(["KeepAccount", "OtherAccount"])
-
-const isConsentAnswer = Answer.isAnyOf(["Consent"])
 
 const localesOf = ({ request }: Shown): ReadonlyArray<string> =>
   Array.filter((request.uiLocales ?? "").split(" "), (tag) => tag !== "")
@@ -130,10 +124,8 @@ const nameIn = (claims: ClaimSet): Named =>
     },
   })
 
-const isSignIn = Prompt.isAnyOf(["SignIn"])
-
 const promptStep = (common: Common, shown: Shown, prompt: Prompt, named: Named): Step => {
-  if (!isSignIn(prompt)) return { ...common, ...prompt }
+  if (!Prompt.guards.SignIn(prompt)) return { ...common, ...prompt }
   const again = Question.againOf(shown.question)
   const { loginHint } = shown.request
 
@@ -264,18 +256,19 @@ export class StepFlow extends Context.Service<
 
       const decide = (asked: Asked, shown: Shown, state: State, given: Answer) => {
         const { question } = shown
-        if (isDeny(given)) return save(asked.visit, shown, { decided: Decided.cases.Deny.make({}) })
+        if (Answer.guards.Deny(given))
+          return save(asked.visit, shown, { decided: Decided.cases.Deny.make({}) })
         if (Question.isConsent(question)) return consentTo(asked, shown, state, given)
-        if (isKeepAccount(given) && Question.isAccount(question))
+        if (Answer.guards.KeepAccount(given) && Question.isAccount(question))
           return save(asked.visit, shown, { decided: Decided.cases.Keep.make({}) })
         if (isChoosingAccount(given)) return begin(asked, shown)
-        if (isConsentAnswer(given)) return Effect.succeed(state)
+        if (Answer.guards.Consent(given)) return Effect.succeed(state)
 
         return check(asked, shown, state, given)
       }
 
       const consentTo = (asked: Asked, shown: Shown, state: State, given: Answer) =>
-        isConsentAnswer(given)
+        Answer.guards.Consent(given)
           ? save(asked.visit, shown, {
               decided: Decided.cases.Consent.make({ scopes: given.scopes.filter(isScope) }),
             })

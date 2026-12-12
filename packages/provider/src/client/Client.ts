@@ -11,9 +11,9 @@ export const Authentication = Schema.TaggedUnion({
 })
 export type Authentication = typeof Authentication.Type
 
-export const isPublicClient = Authentication.isAnyOf(["Public"])
+export const isPublicClient = Authentication.guards.Public
 
-export const isConfidentialClient = Authentication.isAnyOf(["Confidential"])
+export const isConfidentialClient = Authentication.guards.Confidential
 
 export const Pkce = Schema.Literals(["Required", "Optional"])
 export type Pkce = typeof Pkce.Type

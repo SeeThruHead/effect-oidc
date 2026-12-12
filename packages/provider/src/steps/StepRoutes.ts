@@ -23,13 +23,9 @@ const encodeStep = Schema.encodeSync(Schema.toCodecJson(Step))
 
 const secret = { redactedParams: ["id"] }
 
-const isGone = Step.isAnyOf(["Gone"])
-
-const isFailed = Step.isAnyOf(["Failed"])
-
 const statusOf = (step: Step): number => {
-  if (isGone(step)) return 410
-  if (isFailed(step)) return step.problem.code === "unavailable" ? 503 : 400
+  if (Step.guards.Gone(step)) return 410
+  if (Step.guards.Failed(step)) return step.problem.code === "unavailable" ? 503 : 400
 
   return 200
 }

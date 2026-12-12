@@ -48,10 +48,6 @@ export const Security = Schema.TaggedUnion({
 })
 export type Security = typeof Security.Type
 
-const isPlain = Security.isAnyOf(["Plain"])
-
-const isStartTls = Security.isAnyOf(["StartTls"])
-
 export const BindPassword = Schema.Redacted(Schema.NonEmptyString)
 export type BindPassword = typeof BindPassword.Type
 
@@ -171,8 +167,8 @@ export class Directory extends Context.Service<
         })
 
         const protect = Effect.fnUntraced(function* (server: Connection) {
-          if (isPlain(security)) return
-          if (isStartTls(security))
+          if (Security.guards.Plain(security)) return
+          if (Security.guards.StartTls(security))
             yield* ask(
               server,
               "STARTTLS",

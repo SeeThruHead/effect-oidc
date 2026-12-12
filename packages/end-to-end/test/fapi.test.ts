@@ -2,7 +2,7 @@ import { ClientAssertion } from "@effect-oidc/provider/client-assertion/ClientAs
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import { ClientKeys } from "@effect-oidc/provider/client-documents/ClientKeys"
 import type { ClaimSet } from "@effect-oidc/provider/account/Claims"
-import { Client } from "@effect-oidc/provider/client/Client"
+import { Authentication, Client } from "@effect-oidc/provider/client/Client"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import * as CoreProvider from "@effect-oidc/provider/Provider"
 import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
@@ -62,7 +62,10 @@ class Keys extends Context.Service<
 }
 
 const bankWith = (profile: string, jwks: Schema.Json): Partial<Provider.ClientFields> => ({
-  authentication: { _tag: "Confidential", method: "private_key_jwt", secrets: [] },
+  authentication: Authentication.cases.Confidential.make({
+    method: "private_key_jwt",
+    secrets: [],
+  }),
   redirectUris: [RedirectUri.make(Provider.callback)],
   grantTypes: ["authorization_code", "refresh_token", "implicit"],
   responseTypes: ["code", "id_token"],
@@ -443,7 +446,10 @@ describe("the profile", () => {
     Effect.gen(function* () {
       const client = yield* webClient("bank", secret, {
         ...bankWith("fapi2", { keys: [] }),
-        authentication: { _tag: "Confidential", method: "tls_client_auth", secrets: [] },
+        authentication: Authentication.cases.Confidential.make({
+          method: "tls_client_auth",
+          secrets: [],
+        }),
         redirectUris: [
           RedirectUri.make(Provider.callback),
           RedirectUri.make("http://127.0.0.1/callback"),
@@ -454,7 +460,7 @@ describe("the profile", () => {
       const secretless = Client.make({
         ...client,
         pkce: "Required",
-        authentication: { _tag: "Public" },
+        authentication: Authentication.cases.Public.make({}),
       })
       const held = yield* Effect.fromOption(SecurityProfile.withProfile(client))
 

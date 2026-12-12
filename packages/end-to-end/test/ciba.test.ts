@@ -1,3 +1,4 @@
+import { Authentication } from "@effect-oidc/provider/client/Client"
 import * as Features from "@effect-oidc/provider/feature/Features"
 import { Approvers, ApproversUnavailable } from "@effect-oidc/provider/approval/Approvers"
 import { ApprovalGrant } from "@effect-oidc/provider/approval/ApprovalGrant"
@@ -140,7 +141,7 @@ const Clients = Layer.unwrap(
       yield* webClient("web", secret),
       yield* webClient("open", secret, {
         ...till,
-        authentication: { _tag: "Public" },
+        authentication: Authentication.cases.Public.make({}),
         pkce: "Required",
       }),
     ])

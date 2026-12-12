@@ -20,7 +20,7 @@ export type Reply = {
   readonly location: URL
   readonly headers: Headers
   readonly body: string
-  readonly json: unknown
+  readonly json: Schema.Json | undefined
 }
 
 type Form = Readonly<Record<string, string>>
@@ -53,9 +53,9 @@ const TestAuthenticator = Layer.succeed(
 
 const urlOf = (url: string): string => new URL(url, Provider.issuer).href
 
-const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json))
 
-const jsonOf = (body: string): unknown => Option.getOrUndefined(decodeJson(body))
+const jsonOf = (body: string): Schema.Json | undefined => Option.getOrUndefined(decodeJson(body))
 
 const isExpired = (cookie: string): boolean => /max-age=0/i.test(cookie)
 

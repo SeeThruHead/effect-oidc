@@ -1,3 +1,4 @@
+import { Authentication } from "@effect-oidc/provider/client/Client"
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Scope } from "@effect-oidc/provider/identifier/Ids"
@@ -24,7 +25,7 @@ const { secret, webClient } = Provider
 const HEADER = "x-client-cert"
 
 const machine = (method: string, metadata: Schema.JsonObject): Partial<Provider.ClientFields> => ({
-  authentication: { _tag: "Confidential", method, secrets: [] },
+  authentication: Authentication.cases.Confidential.make({ method, secrets: [] }),
   grantTypes: ["client_credentials"],
   scopes: [Scope.make("jobs")],
   metadata,
@@ -80,13 +81,16 @@ const Clients = Layer.unwrap(
         metadata: { tls_client_certificate_bound_access_tokens: true },
       }),
       yield* webClient("front", secret, {
-        authentication: { _tag: "Public" },
+        authentication: Authentication.cases.Public.make({}),
         pkce: "Required",
         grantTypes: ["implicit"],
         responseTypes: ["id_token token"],
         metadata: { tls_client_certificate_bound_access_tokens: true },
       }),
-      yield* webClient("public", secret, { authentication: { _tag: "Public" }, pkce: "Required" }),
+      yield* webClient("public", secret, {
+        authentication: Authentication.cases.Public.make({}),
+        pkce: "Required",
+      }),
     ])
   }),
 ).pipe(Layer.provide(Secrets.layer), Layer.provide(BunCrypto.layer))

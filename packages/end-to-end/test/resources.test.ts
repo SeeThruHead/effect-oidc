@@ -1,3 +1,4 @@
+import { Authentication } from "@effect-oidc/provider/client/Client"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Grants } from "@effect-oidc/provider/grant/Grants"
 import { ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
@@ -91,7 +92,7 @@ const Clients = Layer.unwrap(
         scopes: everything,
       }),
       yield* webClient("front", secret, {
-        authentication: { _tag: "Public" },
+        authentication: Authentication.cases.Public.make({}),
         pkce: "Required",
         grantTypes: ["implicit"],
         responseTypes: ["id_token token"],

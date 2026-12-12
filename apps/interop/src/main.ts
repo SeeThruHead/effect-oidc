@@ -1,6 +1,6 @@
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
-import { Client } from "@effect-oidc/provider/client/Client"
+import { Authentication, Client } from "@effect-oidc/provider/client/Client"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import { KeyStore } from "@effect-oidc/provider/keys/KeyStore"
@@ -43,15 +43,17 @@ const workerWith = (
 
   return trust === "AnyCertificate"
     ? {
-        authentication: {
-          _tag: "Confidential",
+        authentication: Authentication.cases.Confidential.make({
           method: "self_signed_tls_client_auth",
           secrets: [],
-        },
+        }),
         metadata: { ...bound, jwks: { keys: [{ kty: "EC", x5c: [der] }] } },
       }
     : {
-        authentication: { _tag: "Confidential", method: "tls_client_auth", secrets: [] },
+        authentication: Authentication.cases.Confidential.make({
+          method: "tls_client_auth",
+          secrets: [],
+        }),
         metadata: { ...bound, tls_client_auth_san_dns: "worker.example" },
       }
 }

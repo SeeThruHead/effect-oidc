@@ -1,3 +1,4 @@
+import { Authentication } from "@effect-oidc/provider/client/Client"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Grants } from "@effect-oidc/provider/grant/Grants"
 import { AccountId, ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
@@ -30,7 +31,7 @@ const Clients = Layer.unwrap(
       yield* webClient("web", secret),
       yield* webClient("front", secret, {
         ...machine,
-        authentication: { _tag: "Public" },
+        authentication: Authentication.cases.Public.make({}),
         pkce: "Required",
       }),
     ])

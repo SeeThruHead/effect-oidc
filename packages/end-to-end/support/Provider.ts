@@ -5,7 +5,7 @@ import { Implicit, hybrid, implicit } from "@effect-oidc/provider/implicit/Impli
 import * as PairwiseSubjects from "@effect-oidc/provider/pairwise-subjects/PairwiseSubjects"
 import {
   RegistrationEndpoint,
-  type Access,
+  Access,
 } from "@effect-oidc/provider/client-registration/RegistrationEndpoint"
 import { Registrations } from "@effect-oidc/provider/client-registration/Registrations"
 import {
@@ -13,7 +13,7 @@ import {
   type Options as RequestObjectOptions,
 } from "@effect-oidc/provider/signed-requests/SignedRequests"
 import { AccountProvider, type Account } from "@effect-oidc/provider/account/AccountProvider"
-import { Client } from "@effect-oidc/provider/client/Client"
+import { Authentication, Client } from "@effect-oidc/provider/client/Client"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { AccountId, ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import { KeyStore } from "@effect-oidc/provider/keys/KeyStore"
@@ -83,7 +83,10 @@ export const webClient = Effect.fnUntraced(function* (
     id: ClientId.make(id),
     name: `The <${id}> app`,
     application: "Web",
-    authentication: { _tag: "Confidential", method: "client_secret_basic", secrets: [hash] },
+    authentication: Authentication.cases.Confidential.make({
+      method: "client_secret_basic",
+      secrets: [hash],
+    }),
     redirectUris: [RedirectUri.make(callback), RedirectUri.make(`${callback}?kept=1`)],
     grantTypes: ["authorization_code", "refresh_token"],
     responseTypes: ["code"],
@@ -100,7 +103,7 @@ const nativeClient = Client.make({
   id: ClientId.make("native"),
   name: "The native app",
   application: "Native",
-  authentication: { _tag: "Public" },
+  authentication: Authentication.cases.Public.make({}),
   redirectUris: [
     RedirectUri.make("http://127.0.0.1/callback"),
     RedirectUri.make("com.example.app:/callback"),
@@ -132,7 +135,10 @@ const clients = Effect.gen(function* () {
     Effect.flatMap((secrets) => secrets.hash(secret)),
     Effect.flatMap((hash) =>
       webClient("posted", secret, {
-        authentication: { _tag: "Confidential", method: "client_secret_post", secrets: [hash] },
+        authentication: Authentication.cases.Confidential.make({
+          method: "client_secret_post",
+          secrets: [hash],
+        }),
         idTokenAlgorithm: "ES384",
       }),
     ),
@@ -164,7 +170,7 @@ const clients = Effect.gen(function* () {
     metadata: { request_uris: ["https://192.168.0.1/r"] },
   })
   const front = yield* webClient("front", secret, {
-    authentication: { _tag: "Public" },
+    authentication: Authentication.cases.Public.make({}),
     pkce: "Required",
     grantTypes: ["authorization_code", "implicit"],
     responseTypes: ["code", "id_token", "id_token token", "code id_token token"],
@@ -248,10 +254,7 @@ const Dynamic = (access: Access, requests?: RequestObjectOptions) =>
     Layer.provide(ClientDocuments.layer),
   )
 
-const tokenAccess: Access = {
-  _tag: "Token",
-  token: Redacted.make(registrationToken),
-}
+const tokenAccess = Access.Token({ token: Redacted.make(registrationToken) })
 
 export const Features = (access: Access, requests?: RequestObjectOptions) =>
   Layer.mergeAll(

@@ -1,3 +1,4 @@
+import { Authentication } from "@effect-oidc/provider/client/Client"
 import type { ClaimSet } from "@effect-oidc/provider/account/Claims"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Grants } from "@effect-oidc/provider/grant/Grants"
@@ -78,7 +79,7 @@ const Clients = Layer.unwrap(
       yield* webClient("plain", secret, { scopes: everything }),
       yield* webClient("open", secret, {
         ...api(["web"], "mail"),
-        authentication: { _tag: "Public" },
+        authentication: Authentication.cases.Public.make({}),
         pkce: "Required",
       }),
     ])

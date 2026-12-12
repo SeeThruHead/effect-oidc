@@ -1,8 +1,8 @@
-import { Approvers } from "@effect-oidc/provider/approval/Approvers"
+import { Approvers, Hint } from "@effect-oidc/provider/approval/Approvers"
 import { GRANT_TYPE } from "@effect-oidc/provider/approval/Backchannel"
 import { ApprovalGrant } from "@effect-oidc/provider/approval/ApprovalGrant"
 import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
-import { Client } from "@effect-oidc/provider/client/Client"
+import { Authentication, Client } from "@effect-oidc/provider/client/Client"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { AccountId, ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import { KeyStore } from "@effect-oidc/provider/keys/KeyStore"
@@ -38,6 +38,8 @@ export const NOTIFIED = 18_954
 
 const ada = AccountId.make("ada")
 
+const isLogin = Hint.$is("Login")
+
 export class Questions extends Context.Service<Questions, Queue.Queue<string>>()(
   "@effect-oidc/interop/Questions",
 ) {
@@ -49,9 +51,7 @@ const TestApprovers = Layer.effect(
   Effect.map(Questions, (questions) =>
     Approvers.of({
       find: (hint) =>
-        Effect.succeed(
-          hint._tag === "Login" && hint.text === "ada" ? Option.some(ada) : Option.none(),
-        ),
+        Effect.succeed(isLogin(hint) && hint.text === "ada" ? Option.some(ada) : Option.none()),
       ask: ({ url }) => Effect.asVoid(Queue.offer(questions, url)),
     }),
   ),
@@ -69,7 +69,10 @@ const clientWith = Effect.fnUntraced(function* (
     id: ClientId.make(id),
     name: id,
     application: "Web",
-    authentication: { _tag: "Confidential", method: "client_secret_basic", secrets: [hash] },
+    authentication: Authentication.cases.Confidential.make({
+      method: "client_secret_basic",
+      secrets: [hash],
+    }),
     redirectUris: [RedirectUri.make(callback)],
     grantTypes,
     responseTypes: ["code"],

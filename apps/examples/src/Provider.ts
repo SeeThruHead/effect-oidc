@@ -1,5 +1,5 @@
 import { AccountProvider } from "@effect-oidc/provider/account/AccountProvider"
-import { Client } from "@effect-oidc/provider/client/Client"
+import { Authentication, Client } from "@effect-oidc/provider/client/Client"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { AccountId, ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import { KeyStore } from "@effect-oidc/provider/keys/KeyStore"
@@ -24,7 +24,7 @@ const app = Client.make({
   id: ClientId.make("app"),
   name: "The example app",
   application: "Native",
-  authentication: { _tag: "Public" },
+  authentication: Authentication.cases.Public.make({}),
   redirectUris: [RedirectUri.make("http://127.0.0.1/callback")],
   grantTypes: ["authorization_code", "refresh_token"],
   responseTypes: ["code"],

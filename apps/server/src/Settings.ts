@@ -95,7 +95,10 @@ export class Settings extends Context.Service<
       })
 
       const text = yield* read(path)
-      const parsed = yield* Effect.try({ try: () => Yaml.parse(text), catch: invalidAt(path) })
+      const parsed = yield* Effect.try({
+        try: () => Yaml.parse(text),
+        catch: (cause) => new SettingsInvalid({ path, cause }),
+      })
       const file = yield* Effect.mapError(decodeFile(parsed), invalidAt(path))
       const keyText = yield* read(wrappingKeyFile)
       const wrappingKey = Redacted.make(keyText)
@@ -123,4 +126,5 @@ export class Settings extends Context.Service<
   )
 }
 
-const invalidAt = (path: string) => (cause: unknown) => new SettingsInvalid({ path, cause })
+const invalidAt = (path: string) => (cause: Readonly<Record<"_tag", string>>) =>
+  new SettingsInvalid({ path, cause })

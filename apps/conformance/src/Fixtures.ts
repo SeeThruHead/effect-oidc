@@ -1,5 +1,5 @@
 import { type Account } from "@effect-oidc/provider/account/AccountProvider"
-import { Client } from "@effect-oidc/provider/client/Client"
+import { Authentication, Client } from "@effect-oidc/provider/client/Client"
 import { AccountId, ClientId, Scope } from "@effect-oidc/provider/identifier/Ids"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
@@ -35,7 +35,7 @@ export const clientsFor = Effect.fnUntraced(function* (suite: string, alias: str
         id: ClientId.make(id),
         name: `Conformance ${id}`,
         application: "Web",
-        authentication: { _tag: "Confidential", method, secrets: [hash] },
+        authentication: Authentication.cases.Confidential.make({ method, secrets: [hash] }),
         redirectUris: [
           RedirectUri.make(callback),
           RedirectUri.make(`${callback}?dummy1=lorem&dummy2=ipsum`),
@@ -67,7 +67,10 @@ export const fapiClientsFor = (
       id: ClientId.make(`fapi-${name}`),
       name: `Conformance ${name}`,
       application: "Web",
-      authentication: { _tag: "Confidential", method: "private_key_jwt", secrets: [] },
+      authentication: Authentication.cases.Confidential.make({
+        method: "private_key_jwt",
+        secrets: [],
+      }),
       redirectUris: [
         RedirectUri.make(`${suite}/test/a/${alias}/callback`),
         RedirectUri.make(`${suite}/test/a/${alias}/callback?dummy1=lorem&dummy2=ipsum`),
@@ -95,7 +98,10 @@ export const cibaClientsFor = (
       id: ClientId.make(`fapi-${name}`),
       name: `Conformance ${name}`,
       application: "Web",
-      authentication: { _tag: "Confidential", method: "private_key_jwt", secrets: [] },
+      authentication: Authentication.cases.Confidential.make({
+        method: "private_key_jwt",
+        secrets: [],
+      }),
       redirectUris: [],
       grantTypes: ["urn:openid:params:grant-type:ciba", "refresh_token"],
       responseTypes: [],

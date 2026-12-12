@@ -53,7 +53,7 @@ const clientOf = Effect.fnUntraced(function* (configured: ConfiguredClient) {
   })
 })
 
-const invalid = (configured: ConfiguredClient) => (cause: unknown) =>
+const invalid = (configured: ConfiguredClient) => (cause: Readonly<Record<"_tag", string>>) =>
   new SettingsInvalid({ path: `client ${configured.client_id}`, cause })
 
 export const layer = Layer.unwrap(

@@ -1,3 +1,4 @@
+import { Authentication } from "@effect-oidc/provider/client/Client"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { BunCrypto } from "@effect/platform-bun"
@@ -28,7 +29,7 @@ const Clients = Layer.unwrap(
     return ClientRegistry.layerStatic([
       yield* webClient("brief", secret, { metadata: brief }),
       yield* webClient("front", secret, {
-        authentication: { _tag: "Public" },
+        authentication: Authentication.cases.Public.make({}),
         pkce: "Required",
         grantTypes: ["implicit"],
         responseTypes: ["id_token token"],

@@ -1,3 +1,4 @@
+import { Authentication } from "@effect-oidc/provider/client/Client"
 import type { ClaimSet } from "@effect-oidc/provider/account/Claims"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
 import { Confirmations } from "@effect-oidc/provider/token/Confirmations"
@@ -43,12 +44,12 @@ const Clients = Layer.unwrap(
       yield* webClient("bound", secret, { metadata: { dpop_bound_access_tokens: true } }),
       yield* webClient("readable", secret, { metadata: { access_token_format: "jwt" } }),
       yield* webClient("public", secret, {
-        authentication: { _tag: "Public" },
+        authentication: Authentication.cases.Public.make({}),
         pkce: "Required",
         consent: "Implicit",
       }),
       yield* webClient("front", secret, {
-        authentication: { _tag: "Public" },
+        authentication: Authentication.cases.Public.make({}),
         pkce: "Required",
         grantTypes: ["implicit"],
         responseTypes: ["id_token token"],

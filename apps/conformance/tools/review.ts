@@ -85,7 +85,7 @@ const program = Effect.gen(function* () {
     const id = yield* suite.start(created.id, module)
     yield* step(module, id).pipe(
       Effect.retry({
-        while: (error) => error._tag === "NotDone",
+        while: Schema.is(NotDone),
         schedule: Schedule.spaced("1 second"),
         times: 40,
       }),

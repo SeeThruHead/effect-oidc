@@ -1,3 +1,4 @@
+import { Authentication } from "@effect-oidc/provider/client/Client"
 import * as Features from "@effect-oidc/provider/feature/Features"
 import { AccountProvider, releasedClaims } from "@effect-oidc/provider/account/AccountProvider"
 import {
@@ -50,7 +51,10 @@ const Registry = Layer.unwrap(
     const secrets = yield* Secrets
     const hash = yield* secrets.hash(secret)
     const either = yield* webClient("either", secret, {
-      authentication: { _tag: "Confidential", method: EITHER_SECRET, secrets: [hash] },
+      authentication: Authentication.cases.Confidential.make({
+        method: EITHER_SECRET,
+        secrets: [hash],
+      }),
     })
     const basic = yield* webClient("basic", secret)
 

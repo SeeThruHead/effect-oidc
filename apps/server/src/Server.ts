@@ -21,8 +21,8 @@ import { Logout } from "@effect-oidc/provider/logout/Logout"
 import { Connector } from "@effect-oidc/provider/outgoing/Connector"
 import { Outgoing } from "@effect-oidc/provider/outgoing/Outgoing"
 import {
+  Access,
   RegistrationEndpoint,
-  type Access,
 } from "@effect-oidc/provider/client-registration/RegistrationEndpoint"
 import { Registrations } from "@effect-oidc/provider/client-registration/Registrations"
 import { RevocationEndpoint } from "@effect-oidc/provider/revocation/RevocationEndpoint"
@@ -93,8 +93,8 @@ const SingleLogout = LogoutChannels.pipe(
 
 const accessFor = (token: Option.Option<Redacted.Redacted>): Access =>
   Option.match(token, {
-    onNone: () => ({ _tag: "Open" }),
-    onSome: (known) => ({ _tag: "Token", token: known }),
+    onNone: () => Access.Open(),
+    onSome: (known) => Access.Token({ token: known }),
   })
 
 const Registration = Layer.unwrap(

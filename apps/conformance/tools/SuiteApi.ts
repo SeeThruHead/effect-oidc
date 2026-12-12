@@ -64,7 +64,7 @@ const make = Effect.gen(function* () {
   const plain = HttpClient.filterStatusOk(http)
   const client = plain.pipe(HttpClient.mapRequest(HttpClientRequest.prependUrl(base)))
 
-  const get = <A>(path: string, schema: Schema.ConstraintCodec<A, unknown>) =>
+  const get = <A, Encoded>(path: string, schema: Schema.ConstraintCodec<A, Encoded>) =>
     client.get(path).pipe(Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)))
 
   const ready = client
@@ -74,7 +74,7 @@ const make = Effect.gen(function* () {
   const createPlan = Effect.fn("SuiteApi.createPlan")(function* (
     planName: string,
     variant: Variant,
-    configuration: unknown,
+    configuration: Schema.Json,
   ) {
     const chosen = yield* encodeVariant(variant)
 
@@ -110,7 +110,7 @@ const make = Effect.gen(function* () {
   const settled = (id: string) =>
     outcome(id).pipe(
       Effect.retry({
-        while: (error) => error._tag === "StillRunning",
+        while: Schema.is(StillRunning),
         schedule: Schedule.spaced("1 second"),
       }),
       Effect.timeoutOrElse({ duration: PATIENCE, orElse: () => Effect.succeed("TIMEOUT") }),

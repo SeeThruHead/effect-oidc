@@ -1,7 +1,7 @@
 import { Endings } from "@effect-oidc/provider/account/Endings"
 import { Subjects } from "@effect-oidc/provider/account/Subjects"
 import type { AuthorizationRequest } from "@effect-oidc/provider/authorization/AuthorizationRequest"
-import { Client } from "@effect-oidc/provider/client/Client"
+import { Authentication, Client } from "@effect-oidc/provider/client/Client"
 import { ProviderConfig } from "@effect-oidc/provider/configuration/ProviderConfig"
 import * as Features from "@effect-oidc/provider/feature/Features"
 import { HeldSignIn } from "@effect-oidc/provider/held-sign-in/HeldSignIn"
@@ -71,7 +71,7 @@ const clientNamed = (name: string) =>
     id: ClientId.make("web"),
     name,
     application: "Web",
-    authentication: { _tag: "Public" },
+    authentication: Authentication.cases.Public.make({}),
     redirectUris: [RedirectUri.make(callback)],
     grantTypes: ["authorization_code"],
     responseTypes: ["code"],

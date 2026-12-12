@@ -1,3 +1,4 @@
+import { Authentication } from "@effect-oidc/provider/client/Client"
 import { ClientDocuments } from "@effect-oidc/provider/client-documents/ClientDocuments"
 import { ClientKeys } from "@effect-oidc/provider/client-documents/ClientKeys"
 import type { ClaimSet } from "@effect-oidc/provider/account/Claims"
@@ -69,7 +70,7 @@ const Clients = Layer.unwrap(
       yield* webClient("plain", secret, machine),
       yield* webClient("front", secret, {
         ...trusting({}),
-        authentication: { _tag: "Public" },
+        authentication: Authentication.cases.Public.make({}),
         pkce: "Required",
       }),
     ])

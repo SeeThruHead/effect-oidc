@@ -1,4 +1,5 @@
 import { assert, layer } from "@effect/vitest"
+import { Reply } from "../endpoint/Endpoint.ts"
 import { Effect, Layer } from "effect"
 import { ClientAuthentication } from "../client/ClientAuthentication.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
@@ -58,17 +59,19 @@ layer(Live)("the token endpoint", (it) => {
     Effect.gen(function* () {
       const reply = yield* ask(right, "good")
 
-      assert.deepStrictEqual(reply, {
-        _tag: "Document",
-        caching: "Never",
-        body: {
-          access_token: "a".repeat(43),
-          token_type: "Bearer",
-          expires_in: 60,
-          scope: "openid email",
-          proof: "good",
-        },
-      })
+      assert.deepStrictEqual(
+        reply,
+        Reply.cases.Document.make({
+          caching: "Never",
+          body: {
+            access_token: "a".repeat(43),
+            token_type: "Bearer",
+            expires_in: 60,
+            scope: "openid email",
+            proof: "good",
+          },
+        }),
+      )
     }),
   )
 
@@ -87,7 +90,8 @@ layer(Live)("the token endpoint", (it) => {
     Effect.fn(function* ([, parameters, code]) {
       const reply = yield* ask(parameters)
 
-      assert.deepInclude(reply, { _tag: "Failed", code, scheme: "Basic" })
+      assert.strictEqual(reply._tag, "Failed")
+      assert.deepInclude(reply, { code, scheme: "Basic" })
     }),
   )
 

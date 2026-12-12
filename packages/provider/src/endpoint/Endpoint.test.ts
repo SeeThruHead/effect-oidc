@@ -8,29 +8,37 @@ const description = "why"
 
 describe("an answer", () => {
   it("leaves the session as it is", () => {
-    const { session } = Endpoint.answer({ _tag: "Empty" })
+    const { session } = Endpoint.answer(Endpoint.Reply.cases.Empty.make({}))
 
-    assert.deepStrictEqual(session, { _tag: "Keep" })
+    assert.deepStrictEqual(session, Endpoint.SessionChange.cases.Keep.make({}))
   })
 
   it("is a document nobody keeps, or one anybody may", () => {
     const { reply } = Endpoint.document({ a: 1 })
     const { reply: published } = Endpoint.published({ a: 1 })
 
-    assert.deepStrictEqual(reply, { _tag: "Document", body: { a: 1 }, caching: "Never" })
-    assert.deepStrictEqual(published, { _tag: "Document", body: { a: 1 }, caching: "Public" })
+    assert.deepStrictEqual(
+      reply,
+      Endpoint.Reply.cases.Document.make({ body: { a: 1 }, caching: "Never" }),
+    )
+    assert.deepStrictEqual(
+      published,
+      Endpoint.Reply.cases.Document.make({ body: { a: 1 }, caching: "Public" }),
+    )
   })
 
   it("to a failed request says what failed and how to do better", () => {
     const { reply } = Endpoint.failed("Basic")(new OAuthError.InvalidClient({ description }))
 
-    assert.deepStrictEqual(reply, {
-      _tag: "Failed",
-      code: "invalid_client",
-      description,
-      standing: "Unauthenticated",
-      scheme: "Basic",
-    })
+    assert.deepStrictEqual(
+      reply,
+      Endpoint.Reply.cases.Failed.make({
+        code: "invalid_client",
+        description,
+        standing: "Unauthenticated",
+        scheme: "Basic",
+      }),
+    )
   })
 
   it("to a proof without a nonce brings one", () => {
@@ -43,7 +51,10 @@ describe("an answer", () => {
   it("that refuses a person has no scheme", () => {
     const { reply } = Endpoint.refused(new OAuthError.InvalidRequest({ description }))
 
-    assert.deepStrictEqual(reply, { _tag: "Refused", code: "invalid_request", description })
+    assert.deepStrictEqual(
+      reply,
+      Endpoint.Reply.cases.Refused.make({ code: "invalid_request", description }),
+    )
   })
 })
 
@@ -51,7 +62,7 @@ const ping: Endpoint.Endpoint = {
   name: "ping",
   path: "/ping",
   methods: ["GET"],
-  handle: () => Effect.succeed(Endpoint.answer({ _tag: "Empty" })),
+  handle: () => Effect.succeed(Endpoint.answer(Endpoint.Reply.cases.Empty.make({}))),
 }
 
 const whole = (features: ReadonlyArray<Feature.Feature>) =>

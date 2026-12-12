@@ -3,7 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { ClientAuthentication } from "../client/ClientAuthentication.ts"
-import { Endpoints } from "../endpoint/Endpoint.ts"
+import { Endpoints, Reply } from "../endpoint/Endpoint.ts"
 import { InvalidClient } from "../endpoint/OAuthError.ts"
 import { Grants } from "../grant/Grants.ts"
 import { ClientId } from "../identifier/Ids.ts"
@@ -39,7 +39,7 @@ const told = Effect.fnUntraced(function* (parameters: Readonly<Record<string, st
     callWith({ client_id: "web", ...parameters }),
   )
 
-  return reply._tag === "Document" ? reply.body : reply
+  return Reply.guards.Document(reply) ? reply.body : reply
 })
 
 const inactive = { active: false }

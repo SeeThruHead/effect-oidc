@@ -1,7 +1,7 @@
 import { assert, layer } from "@effect/vitest"
-import { DateTime, Effect, Layer, Option, Redacted, Ref } from "effect"
+import { DateTime, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
-import { answer as reply } from "../endpoint/Endpoint.ts"
+import { Reply, answer as reply } from "../endpoint/Endpoint.ts"
 import {
   InteractionGone,
   InteractionsUnavailable,
@@ -11,7 +11,7 @@ import * as InteractionRoutes from "../pages/InteractionRoutes.ts"
 import { Pages } from "../pages/Pages.ts"
 import { issuer } from "../testing/Samples.ts"
 import * as Web from "../testing/Web.ts"
-import { StepId, type Answer, type Step } from "./Step.ts"
+import { Answer, Step, StepId } from "./Step.ts"
 import { StepFlow } from "./StepFlow.ts"
 import * as StepRoutes from "./StepRoutes.ts"
 
@@ -19,15 +19,14 @@ const FRONT = "https://login.example"
 
 const idOf = (letter: string): string => letter.repeat(43)
 
-const signIn: Step = {
-  _tag: "SignIn",
+const signIn = Step.cases.SignIn.make({
   id: StepId.make("one"),
   app: { name: "App" },
   expiresAt: DateTime.makeUnsafe(0),
   uiLocales: [],
   reason: "first",
   methods: ["password"],
-}
+})
 
 const given = Ref.makeUnsafe<ReadonlyArray<readonly [string, Answer]>>([])
 
@@ -44,16 +43,17 @@ const Flow = Layer.mock(StepFlow, {
       ? new InteractionGone({})
       : Effect.as(
           Ref.update(given, (all) => [...all, [step, answer] as const]),
-          {
-            _tag: "Continue",
+          Step.cases.Continue.make({
             location: `${issuer}/interaction/x/continue`,
-          } satisfies Step,
+          }),
         ),
   finish: ({ interaction }) => {
     if (interaction === idOf("g")) return new InteractionGone({})
     if (interaction === idOf("h")) return new SignInHeld({ app: "App" })
 
-    return Effect.succeed(reply({ _tag: "Redirect", location: "https://app.example/cb?code=c" }))
+    return Effect.succeed(
+      reply(Reply.cases.Redirect.make({ location: "https://app.example/cb?code=c" })),
+    )
   },
 })
 
@@ -68,7 +68,7 @@ const Live = Web.Web.serving(
 
 const path = (letter: string) => `${StepRoutes.API}/${idOf(letter)}`
 
-const posted = (body: unknown, headers: Readonly<Record<string, string>> = {}) =>
+const posted = (body: Schema.Json, headers: Readonly<Record<string, string>> = {}) =>
   Web.send(path("i"), {
     method: "POST",
     headers: { origin: issuer, "content-type": "application/json", ...headers },
@@ -135,7 +135,7 @@ layer(Live)("the sign-in API", (it) => {
       assert.deepStrictEqual(
         all.map(([step, answer]) => [
           step,
-          answer._tag === "Password" && Redacted.value(answer.password),
+          Answer.guards.Password(answer) && Redacted.value(answer.password),
         ]),
         [
           ["one", "pw"],

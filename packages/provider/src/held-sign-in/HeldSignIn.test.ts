@@ -7,7 +7,7 @@ import * as Features from "../feature/Features.ts"
 import { Endings } from "../account/Endings.ts"
 import { Subjects } from "../account/Subjects.ts"
 import { AccountId, BrowserToken, SecretHash, Subject } from "../identifier/Ids.ts"
-import { SignInHolders, type Found, type Taken } from "../interaction/SignInHolders.ts"
+import { Found, SignInHolders, type Taken } from "../interaction/SignInHolders.ts"
 import { decide } from "../rule/Rule.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { Sessions, type Session } from "../session/Sessions.ts"
@@ -15,7 +15,7 @@ import { Records } from "../storage/Records.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Installed from "../testing/Installed.ts"
-import { ada, aSession, callback, clientWith, issuer, scopesNamed } from "../testing/Samples.ts"
+import { aSession, ada, callback, clientWith, issuer, scopesNamed } from "../testing/Samples.ts"
 import * as HeldPolicy from "./HeldPolicy.ts"
 import { HeldSignIn } from "./HeldSignIn.ts"
 
@@ -93,20 +93,23 @@ const taken = Effect.fnUntraced(function* (
   return shown(found)
 })
 
-const itsOwn = { _tag: "Taken", signIn, isItsOwn: true } as const
-
-const anothers = { _tag: "Taken", signIn, isItsOwn: false } as const
-
-const nothing = { _tag: "Nothing" } as const
-
 type Shown = Exclude<Found, Taken> | Omit<Taken, "confirm">
 
 const shown = (found: Found): Shown => {
-  if (found._tag !== "Taken") return found
+  if (!Found.$is("Taken")(found)) return found
   const { confirm: _, ...rest } = found
 
   return rest
 }
+
+const takenAs = (holding: Omit<Taken, "_tag" | "confirm">) =>
+  shown(Found.Taken({ ...holding, confirm: () => Effect.succeed(true) }))
+
+const itsOwn = takenAs({ signIn, isItsOwn: true })
+
+const anothers = takenAs({ signIn, isItsOwn: false })
+
+const nothing = Found.Nothing()
 
 layer(Live)("a held sign-in", (it) => {
   it.effect("is taken once, however many ask at once", () =>
@@ -181,7 +184,7 @@ layer(Live)("a held sign-in", (it) => {
         const silent = yield* taken(browser, requestWith({ prompts: ["none"] }), eve)
         const same = yield* taken(browser, requestWith({ prompts: ["none"] }), sessionOf())
 
-        assert.deepStrictEqual([silent, same], [{ _tag: "Contested" }, nothing])
+        assert.deepStrictEqual([silent, same], [Found.Contested(), nothing])
         assert.deepStrictEqual(yield* taken(browser), itsOwn)
       }),
   )
@@ -247,7 +250,7 @@ layer(Live)("a held sign-in", (it) => {
       session: Option.none(),
     })
 
-    return yield* Effect.fromOption(found._tag === "Taken" ? Option.some(found) : Option.none())
+    return yield* Effect.fromOption(Found.$is("Taken")(found) ? Option.some(found) : Option.none())
   })
 
   it.effect("that started a session gives it up when it is dropped", () =>
@@ -330,7 +333,7 @@ layer(Live)("a held sign-in", (it) => {
       const purged = yield* taken(third)
 
       assert.deepStrictEqual([late, dropped, purged], [nothing, nothing, nothing])
-      assert.deepStrictEqual(now, { _tag: "Taken", signIn: fresh, isItsOwn: true })
+      assert.deepStrictEqual(now, takenAs({ signIn: fresh, isItsOwn: true }))
     }),
   )
 })

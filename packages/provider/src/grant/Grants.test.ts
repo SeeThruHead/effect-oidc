@@ -3,7 +3,7 @@ import { Endings } from "../account/Endings.ts"
 import { decide } from "../rule/Rule.ts"
 import { endsBy } from "./Grant.ts"
 import * as Lifecycle from "./Lifecycle.ts"
-import { Grants, type GrantRefused, type GrantsUnavailable } from "./Grants.ts"
+import { GrantRefused, Grants } from "./Grants.ts"
 import {
   AccessToken,
   AccountId,
@@ -17,7 +17,7 @@ import {
 } from "../identifier/Ids.ts"
 import { Records } from "../storage/Records.ts"
 import { assert, describe, it as unit, layer } from "@effect/vitest"
-import { DateTime, Duration, Effect, Layer, Option, type Schema } from "effect"
+import { DateTime, Duration, Effect, Exit, Layer, Option, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { Secrets } from "../storage/Secrets.ts"
@@ -81,12 +81,13 @@ layer(Live)("grants", (it) => {
           () => Effect.exit(grants.redeem(redemption(code))),
           { concurrency: "unbounded" },
         )
-        const won = exits.filter((exit) => exit._tag === "Success")
+        const won = exits.filter(Exit.isSuccess)
         const token = yield* grants.issueAccessToken(grant, scopes)
         const refused = yield* Effect.flip(grants.access(token))
 
         assert.strictEqual(won.length, 1)
-        assert.include(refused, { _tag: "GrantRefused", reason: "Revoked" })
+        assert.strictEqual(refused._tag, "GrantRefused")
+        assert.include(refused, { reason: "Revoked" })
       }),
     )
 
@@ -101,7 +102,7 @@ layer(Live)("grants", (it) => {
           { concurrency: "unbounded" },
         )
 
-        assert.strictEqual(exits.filter((exit) => exit._tag === "Success").length, 1)
+        assert.strictEqual(exits.filter(Exit.isSuccess).length, 1)
       }),
     )
   })
@@ -242,7 +243,7 @@ layer(Live)("grants", (it) => {
 const reasonOf = (request: Parameters<Grants["Service"]["redeem"]>[0]) =>
   Effect.flatMap(Grants, (grants) =>
     Effect.map(Effect.flip(grants.redeem(request)), (error) =>
-      error._tag === "GrantRefused" ? error.reason : error._tag,
+      Schema.is(GrantRefused)(error) ? error.reason : error._tag,
     ),
   )
 
@@ -433,9 +434,7 @@ layer(Live)("a grant", (it) => {
       const code = yield* grants.issueCode(grant)
       const token = yield* grants.issueAccessToken(grant, scopes)
       const refreshToken = yield* grants.issueRefreshToken(grant)
-      const broken: ReadonlyArray<
-        readonly [string, Effect.Effect<unknown, GrantRefused | GrantsUnavailable>]
-      > = [
+      const broken = [
         ["insert grants", grants.open({ client, scopes })],
         ["insert codes", grants.issueCode(grant)],
         ["find codes", grants.redeem(redemption(code))],
@@ -449,7 +448,7 @@ layer(Live)("a grant", (it) => {
         ["conflict", grants.revoke(grant.id)],
         ["tagged grants", grants.ofAccount(ada.id)],
         ["tagged grants", grants.ofSession(SessionId.make("01a22baa-1952-74b8-b6da-b73d7bbfada2"))],
-      ]
+      ] as const
       const errors = yield* Effect.forEach(broken, ([fault, effect]) =>
         Effect.flip(Effect.asVoid(Failing.during(fault, effect))),
       )
@@ -525,7 +524,7 @@ layer(Live)("a grant whose sign-in has ended", (it) => {
       const fresh = yield* openAs(times)
 
       assert.strictEqual(before.id, old.id)
-      errors.map((error) => assert.include(error, { _tag: "GrantRefused", reason: "Ended" }))
+      errors.map((error) => assert.include(error, { reason: "Ended" }))
       assert.strictEqual((yield* grants.active(fresh.id)).id, fresh.id)
     }),
   )
@@ -546,7 +545,8 @@ layer(Live)("a grant whose sign-in has ended", (it) => {
       const error = yield* Effect.flip(grants.active(online.id))
       const working = yield* grants.active(offline.id)
 
-      assert.include(error, { _tag: "GrantRefused", reason: "Ended" })
+      assert.strictEqual(error._tag, "GrantRefused")
+      assert.include(error, { reason: "Ended" })
       assert.strictEqual(working.id, offline.id)
     }),
   )
@@ -569,7 +569,8 @@ layer(Live)("a grant whose sign-in has ended", (it) => {
       const later = DateTime.addDuration(until, Duration.minutes(1))
 
       assert.strictEqual(before.id, grant.id)
-      assert.include(error, { _tag: "GrantRefused", reason: "Ended" })
+      assert.strictEqual(error._tag, "GrantRefused")
+      assert.include(error, { reason: "Ended" })
       assert.deepStrictEqual([endsBy(grant, at), endsBy(grant, later)], [at, until])
       assert.deepStrictEqual(endsBy({ ...grant, until: later }, until), until)
       assert.deepStrictEqual(endsBy(yield* open(), later), later)
@@ -597,7 +598,7 @@ layer(Live)("a grant whose sign-in has ended", (it) => {
         Effect.flip(grants.rotate({ token: refresh, client })),
       ])
 
-      errors.map((error) => assert.include(error, { _tag: "GrantRefused", reason: "AccountGone" }))
+      errors.map((error) => assert.include(error, { reason: "AccountGone" }))
     }),
   )
 

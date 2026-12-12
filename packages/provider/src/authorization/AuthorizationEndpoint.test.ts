@@ -2,7 +2,7 @@ import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
 import { Context, DateTime, Effect, Layer, Option, Ref } from "effect"
 import { Scopes } from "../account/Scopes.ts"
-import { Endpoints, answer, type Call } from "../endpoint/Endpoint.ts"
+import { Endpoints, Reply, SessionChange, answer, type Call } from "../endpoint/Endpoint.ts"
 import { InvalidRequest, InvalidRequestObject, type OAuthError } from "../endpoint/OAuthError.ts"
 import { Parameters } from "../endpoint/Parameters.ts"
 import * as Features from "../feature/Features.ts"
@@ -21,7 +21,7 @@ import {
   publicClient,
   scopesNamed,
 } from "../testing/Samples.ts"
-import { SignInHolders, type Taken } from "../interaction/SignInHolders.ts"
+import { Found, SignInHolders, type Taken } from "../interaction/SignInHolders.ts"
 import { IdTokens } from "../token/IdTokens.ts"
 import { Authorization, type Attempt } from "./Authorization.ts"
 import { AuthorizationEndpoint } from "./AuthorizationEndpoint.ts"
@@ -57,12 +57,12 @@ const Recording = Layer.effect(
       advance: (attempt) =>
         Effect.as(
           Ref.update(attempts, (all) => [...all, attempt]),
-          answer({ _tag: "Redirect", location: "/advanced" }),
+          answer(Reply.cases.Redirect.make({ location: "/advanced" })),
         ),
       deny: (target, error) =>
         Effect.as(
           Ref.update(denials, (all) => [...all, { target, error }]),
-          answer({ _tag: "Redirect", location: "/denied" }),
+          answer(Reply.cases.Redirect.make({ location: "/denied" })),
         ),
     }),
   ),
@@ -90,10 +90,10 @@ const code: ResponseType = {
 const asOf = (began: number) => ({ account: ada.id, at: DateTime.makeUnsafe(0), asOf: began })
 
 const heldBy: Readonly<Record<string, Taken>> = {
-  own: { _tag: "Taken", isItsOwn: true, signIn: asOf(0), confirm: () => Effect.succeed(true) },
-  another: { _tag: "Taken", isItsOwn: false, signIn: asOf(0), confirm: () => Effect.succeed(true) },
-  ended: { _tag: "Taken", isItsOwn: true, signIn: asOf(-1), confirm: () => Effect.succeed(true) },
-  left: { _tag: "Taken", isItsOwn: true, signIn: asOf(0), confirm: () => Effect.succeed(false) },
+  own: Found.Taken({ isItsOwn: true, signIn: asOf(0), confirm: () => Effect.succeed(true) }),
+  another: Found.Taken({ isItsOwn: false, signIn: asOf(0), confirm: () => Effect.succeed(true) }),
+  ended: Found.Taken({ isItsOwn: true, signIn: asOf(-1), confirm: () => Effect.succeed(true) }),
+  left: Found.Taken({ isItsOwn: true, signIn: asOf(0), confirm: () => Effect.succeed(false) }),
 }
 
 const Extra = Layer.effectDiscard(
@@ -105,9 +105,7 @@ const Extra = Layer.effectDiscard(
       drop: () => Effect.succeedNone,
       take: ({ request: { nonce } }) =>
         Effect.succeed(
-          nonce === "contested"
-            ? { _tag: "Contested" }
-            : (heldBy[nonce ?? ""] ?? { _tag: "Nothing" }),
+          nonce === "contested" ? Found.Contested() : (heldBy[nonce ?? ""] ?? Found.Nothing()),
         ),
     }),
     RequestResolution.entry("request_object", (_, parameters) =>
@@ -254,7 +252,9 @@ layer(Live)("the authorization endpoint", (it) => {
       const before = yield* sessions.ofAccount(ada.id)
       const left = yield* asking({ nonce: "left" })
       const after = yield* sessions.ofAccount(ada.id)
-      const started = own.answered.session._tag === "Start" ? [own.answered.session.session] : []
+      const started = SessionChange.guards.Start(own.answered.session)
+        ? [own.answered.session.session]
+        : []
       const found = yield* Effect.forEach(started, sessions.find)
 
       assert.deepStrictEqual(found, [own.attempt?.session ?? Option.none()])
@@ -304,7 +304,8 @@ layer(Live)("the authorization endpoint", (it) => {
       Effect.fn(function* ([, parameters, expected]) {
         const { answered, attempt, denial } = yield* asking(parameters)
 
-        assert.deepInclude(answered.reply, { _tag: "Refused", code: expected })
+        assert.strictEqual(answered.reply._tag, "Refused")
+        assert.deepInclude(answered.reply, { code: expected })
         assert.deepStrictEqual([attempt, denial], [undefined, undefined])
       }),
     )
@@ -316,7 +317,7 @@ layer(Live)("the authorization endpoint", (it) => {
           { parameters: [...Object.entries(basic), ["client_id", "web"]] },
         )
 
-        assert.deepInclude(answered.reply, { _tag: "Refused" })
+        assert.strictEqual(answered.reply._tag, "Refused")
       }),
     )
 
@@ -324,7 +325,8 @@ layer(Live)("the authorization endpoint", (it) => {
       Effect.gen(function* () {
         const { answered } = yield* Failing.during("clients", asking())
 
-        assert.deepInclude(answered.reply, { _tag: "Refused", code: "server_error" })
+        assert.strictEqual(answered.reply._tag, "Refused")
+        assert.deepInclude(answered.reply, { code: "server_error" })
       }),
     )
   })

@@ -96,7 +96,8 @@ describe("a key store", () => {
       const store = yield* KeyStore
       const error = yield* Effect.flip(store.signing("RS256"))
 
-      assert.deepInclude(error, { _tag: "NoSigningKey", algorithm: "RS256" })
+      assert.strictEqual(error._tag, "NoSigningKey")
+      assert.deepInclude(error, { algorithm: "RS256" })
     }).pipe(
       Effect.provide(KeyStore.layerGenerated(["ES256"]).pipe(Layer.provide(BunCrypto.layer))),
     ),

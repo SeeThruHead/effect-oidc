@@ -5,7 +5,7 @@ import { isDue, publishedKeys, signingKey, type Periods } from "./KeySchedule.ts
 import { RotatingKeys } from "./RotatingKeys.ts"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { DateTime, Duration, Effect, Layer, Option, Redacted, Schema } from "effect"
+import { DateTime, Duration, Effect, Exit, Layer, Option, Redacted, Schema } from "effect"
 import { Jwks, Jwt } from "effect/jose"
 import { TestClock } from "effect/testing"
 import * as Failing from "../testing/Failing.ts"
@@ -45,7 +45,7 @@ const verifies = Effect.fnUntraced(function* (token: string) {
     ),
   )
 
-  return verified._tag === "Success"
+  return Exit.isSuccess(verified)
 })
 
 const kidOf = Effect.fnUntraced(function* (token: string) {

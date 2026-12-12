@@ -1,8 +1,8 @@
 import { assert, layer } from "@effect/vitest"
-import { Effect, Layer, Schema } from "effect"
+import { Effect, Exit, Layer, Schema } from "effect"
 import { HttpServer } from "effect/http"
 import { HttpApiBuilder, OpenApi } from "effect/http-api"
-import { answer, features, type Method } from "../endpoint/Endpoint.ts"
+import { Reply, answer, features, type Method } from "../endpoint/Endpoint.ts"
 import * as Features from "../feature/Features.ts"
 import { HttpOptions } from "../http/HttpOptions.ts"
 import * as Web from "../testing/Web.ts"
@@ -15,11 +15,12 @@ const endpoint = (name: string, path: string, methods: ReadonlyArray<Method>) =>
     methods,
     handle: ({ method, parameters }) =>
       Effect.succeed(
-        answer({
-          _tag: "Document",
-          caching: "Never",
-          body: { name, method, asked: parameters.map(([key, value]) => `${key}=${value}`) },
-        }),
+        answer(
+          Reply.cases.Document.make({
+            caching: "Never",
+            body: { name, method, asked: parameters.map(([key, value]) => `${key}=${value}`) },
+          }),
+        ),
       ),
   })
 
@@ -125,7 +126,7 @@ layer(
     Effect.gen(function* () {
       const exit = yield* Effect.exit(Web.send("/jwks"))
 
-      assert.isTrue(exit._tag === "Failure" || exit.value.status === 500)
+      assert.isTrue(Exit.isFailure(exit) || exit.value.status === 500)
     }),
   )
 })

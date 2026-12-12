@@ -3,13 +3,13 @@ import { assert, describe, it, layer } from "@effect/vitest"
 import { Context, DateTime, Effect, Layer, Option, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { Endings } from "../account/Endings.ts"
-import { Endpoints, type Call } from "../endpoint/Endpoint.ts"
+import { Endpoints, Reply, SessionChange, type Call } from "../endpoint/Endpoint.ts"
 import { InvalidRequest } from "../endpoint/OAuthError.ts"
 import * as Features from "../feature/Features.ts"
 import type { Grant } from "../grant/Grant.ts"
 import { Grants } from "../grant/Grants.ts"
 import { BrowserToken, ClientId, InteractionId, SessionId, Subject } from "../identifier/Ids.ts"
-import { SignInHolders } from "../interaction/SignInHolders.ts"
+import { Found, SignInHolders } from "../interaction/SignInHolders.ts"
 import { Sessions, type Session } from "../session/Sessions.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Foundation from "../testing/Foundation.ts"
@@ -64,7 +64,7 @@ class Seen extends Context.Service<
         LogoutSteps.entry("b", () => Effect.succeed([])),
         SignInHolders.entry("noting", {
           hold: () => Effect.void,
-          take: () => Effect.succeed({ _tag: "Nothing" }),
+          take: () => Effect.succeed(Found.Nothing()),
           drop: (browser) =>
             Effect.andThen(
               Ref.update(dropped, (all) => [...all, browser]),
@@ -362,7 +362,7 @@ layer(Live)("what overlaps with an ending", (test) => {
 const asked = (parameters: Readonly<Record<string, string>>, changes: Partial<Call> = {}) =>
   Installed.answerOf("end_session", callWith(parameters, { method: "GET", ...changes }))
 
-const ended = { _tag: "End" } as const
+const ended = SessionChange.cases.End.make({})
 
 const isOver = Effect.fnUntraced(function* (token: Effect.Success<typeof signedIn>["token"]) {
   const sessions = yield* Sessions
@@ -381,7 +381,7 @@ layer(Live)("an app that asks to sign the person out", (test) => {
 
       assert.deepStrictEqual(answered, {
         session: ended,
-        reply: { _tag: "Redirect", location: `${back}?state=a+b` },
+        reply: Reply.cases.Redirect.make({ location: `${back}?state=a+b` }),
       })
       assert.isTrue(yield* isOver(token))
     }),
@@ -429,11 +429,13 @@ layer(Live)("an app that asks to sign the person out", (test) => {
         { session: token },
       )
 
-      assert.deepStrictEqual(answered.reply, {
-        _tag: "LoggedOut",
-        frames: ["https://app.example/frame"],
-        next: back,
-      })
+      assert.deepStrictEqual(
+        answered.reply,
+        Reply.cases.LoggedOut.make({
+          frames: ["https://app.example/frame"],
+          next: back,
+        }),
+      )
     }),
   )
 
@@ -444,7 +446,7 @@ layer(Live)("an app that asks to sign the person out", (test) => {
 
       assert.deepStrictEqual(plain, {
         session: ended,
-        reply: { _tag: "LoggedOut", frames: [] },
+        reply: Reply.cases.LoggedOut.make({ frames: [] }),
       })
       assert.deepInclude(returning.reply, { location: back })
     }),
@@ -464,7 +466,8 @@ layer(Live)("an app that asks to sign the person out", (test) => {
         const { token } = yield* signedIn
         const { reply } = yield* asked(parameters, { session: token })
 
-        assert.deepInclude(reply, { _tag: "Refused", code: "invalid_request" })
+        assert.strictEqual(reply._tag, "Refused")
+        assert.deepInclude(reply, { code: "invalid_request" })
         assert.isFalse(yield* isOver(token))
       }),
     )
@@ -502,10 +505,9 @@ layer(Live)("a person who is asked first", (test) => {
   ) {
     const { token } = yield* signedIn
     const answered = yield* asked(parameters, { session: token, ...changes })
-    const interaction =
-      answered.reply._tag === "ConfirmLogout"
-        ? Option.some(answered.reply.interaction)
-        : Option.none()
+    const interaction = Reply.guards.ConfirmLogout(answered.reply)
+      ? Option.some(answered.reply.interaction)
+      : Option.none()
     const browser = Option.getOrThrow(Option.fromUndefinedOr(answered.browser))
 
     return { token, browser, interaction: Option.getOrThrow(interaction) }
@@ -540,7 +542,7 @@ layer(Live)("a person who is asked first", (test) => {
       assert.strictEqual(browser, mine)
       assert.deepStrictEqual(answered, {
         session: ended,
-        reply: { _tag: "Redirect", location: back },
+        reply: Reply.cases.Redirect.make({ location: back }),
       })
       assert.isTrue(yield* isOver(token))
     }),
@@ -552,7 +554,7 @@ layer(Live)("a person who is asked first", (test) => {
       const { browser, interaction } = yield* askedFirst({})
       const { reply } = yield* confirm({ interaction, call: { browser } })
 
-      assert.deepStrictEqual(reply, { _tag: "LoggedOut", frames: [] })
+      assert.deepStrictEqual(reply, Reply.cases.LoggedOut.make({ frames: [] }))
     }),
   )
 

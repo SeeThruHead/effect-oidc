@@ -30,7 +30,8 @@ layer(Sqlite)("a database that fails", (it) => {
       yield* sql`DROP TABLE oidc_records`
       const error = yield* Effect.flip(records.find({ table: "things", key: "a" }))
 
-      assert.include(error, { _tag: "RecordsError", operation: "find" })
+      assert.strictEqual(error._tag, "RecordsError")
+      assert.include(error, { operation: "find" })
     }),
   )
 })

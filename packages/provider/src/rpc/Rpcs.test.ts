@@ -2,7 +2,7 @@ import { assert, describe, layer } from "@effect/vitest"
 import { Context, DateTime, Effect, Layer, Option, Redacted, Ref } from "effect"
 import { RpcTest } from "effect/rpc"
 import { Registrations, type Issued } from "../client-registration/Registrations.ts"
-import { answer, features } from "../endpoint/Endpoint.ts"
+import { Reply, answer, features } from "../endpoint/Endpoint.ts"
 import { InvalidClientMetadata, InvalidRedirectUri } from "../endpoint/OAuthError.ts"
 import * as Features from "../feature/Features.ts"
 import { Grants, GrantsUnavailable } from "../grant/Grants.ts"
@@ -11,7 +11,7 @@ import { KeysUnavailable, RotatingKeys } from "../rotating-keys/RotatingKeys.ts"
 import { Sessions, SessionsUnavailable, type Session } from "../session/Sessions.ts"
 import { Logout } from "../logout/Logout.ts"
 import { RecordsError } from "../storage/Records.ts"
-import { ada, aSession, callWith, grantWith } from "../testing/Samples.ts"
+import { aSession, ada, callWith, grantWith } from "../testing/Samples.ts"
 import * as ClientRpcs from "./ClientRpcs.ts"
 import * as EndpointRpcs from "./EndpointRpcs.ts"
 import * as KeyRpcs from "./KeyRpcs.ts"
@@ -79,7 +79,9 @@ const Behind = Layer.unwrap(
     const noGrants = new GrantsUnavailable({ cause: "down" })
     const noKeys = new KeysUnavailable({ cause: "down" })
     const noRecords = new RecordsError({ operation: "any", cause: "down" })
-    const registering = (metadata: unknown) => {
+    const registering = (
+      metadata: Parameters<Registrations["Service"]["register"]>[0] | undefined,
+    ) => {
       if (metadata === undefined) return Effect.die("no metadata")
 
       return Ref.get(isDown)
@@ -135,7 +137,9 @@ const Ping = Layer.effectDiscard(
       path: "/ping",
       methods: ["POST"],
       handle: ({ parameters }) =>
-        Effect.succeed(answer({ _tag: "Signed", token: parameters.map(([name]) => name).join() })),
+        Effect.succeed(
+          answer(Reply.cases.Signed.make({ token: parameters.map(([name]) => name).join() })),
+        ),
     }),
   ),
 )
@@ -176,8 +180,9 @@ layer(Live)("endpoints over RPC", (it) => {
       const error = yield* Effect.flip(client["oidc.call"]({ endpoint: "none", call: callWith() }))
 
       assert.deepStrictEqual(names, ["ping"])
-      assert.deepStrictEqual(called, answer({ _tag: "Signed", token: "a" }))
-      assert.deepInclude(error, { _tag: "NoSuchEndpoint", endpoint: "none" })
+      assert.deepStrictEqual(called, answer(Reply.cases.Signed.make({ token: "a" })))
+      assert.strictEqual(error._tag, "NoSuchEndpoint")
+      assert.deepInclude(error, { endpoint: "none" })
     }),
   )
 })

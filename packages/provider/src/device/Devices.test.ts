@@ -6,7 +6,7 @@ import { Authorization, type Attempt } from "../authorization/Authorization.ts"
 import { Continuations } from "../authorization/Continuations.ts"
 import { extensionEntry } from "../authorization/RequestExtensions.ts"
 import { ClientAuthentication } from "../client/ClientAuthentication.ts"
-import { Endpoints, answer } from "../endpoint/Endpoint.ts"
+import { Endpoints, Reply, answer } from "../endpoint/Endpoint.ts"
 import { AccessDenied, InvalidClient, InvalidScope } from "../endpoint/OAuthError.ts"
 import * as Features from "../feature/Features.ts"
 import { BrowserToken, ClientId } from "../identifier/Ids.ts"
@@ -33,9 +33,9 @@ const Recording = Layer.effect(
       advance: (attempt) =>
         Effect.as(
           Ref.update(attempts, (all) => [...all, attempt]),
-          answer({ _tag: "Redirect", location: "/advanced" }),
+          answer(Reply.cases.Redirect.make({ location: "/advanced" })),
         ),
-      deny: () => Effect.succeed(answer({ _tag: "Empty" })),
+      deny: () => Effect.succeed(answer(Reply.cases.Empty.make({}))),
     }),
   ),
 )
@@ -101,7 +101,7 @@ const replied = (parameters: Readonly<Record<string, string>>) =>
 const started = Effect.fnUntraced(function* (parameters: Readonly<Record<string, string>> = {}) {
   const reply = yield* replied({ scope: "openid email", ...parameters })
 
-  return yield* decodeStarted(reply._tag === "Document" ? reply.body : reply)
+  return yield* decodeStarted(Reply.guards.Document(reply) ? reply.body : reply)
 })
 
 const verified = Effect.fnUntraced(function* (
@@ -188,7 +188,10 @@ layer(Live)("a device", (test) => {
   ] as const)(
     "is not started %s",
     Effect.fn(function* ([, parameters, code]) {
-      assert.deepInclude(yield* replied(parameters), { _tag: "Failed", code, scheme: "Basic" })
+      const reply = yield* replied(parameters)
+
+      assert.strictEqual(reply._tag, "Failed")
+      assert.deepInclude(reply, { code, scheme: "Basic" })
     }),
   )
 
@@ -318,7 +321,7 @@ layer(Live)("a person with a device's code", (test) => {
 
       assert.deepStrictEqual(
         [allowed, late, denied, unheard].map((reply) =>
-          reply._tag === "Redirect" ? reply.location : "",
+          Reply.guards.Redirect(reply) ? reply.location : "",
         ),
         ["allowed", "late", "denied", "denied"].map((end) => `${issuer}/device/${end}`),
       )

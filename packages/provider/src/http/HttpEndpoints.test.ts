@@ -1,6 +1,6 @@
 import { assert, describe, layer } from "@effect/vitest"
 import { Context, Effect, Layer, Option, Ref } from "effect"
-import { answer, features, type Call, type Method } from "../endpoint/Endpoint.ts"
+import { Reply, answer, features, type Call, type Method } from "../endpoint/Endpoint.ts"
 import * as Features from "../feature/Features.ts"
 import { BrowserToken, SessionToken } from "../identifier/Ids.ts"
 import * as Web from "../testing/Web.ts"
@@ -26,7 +26,7 @@ const endpoint = (
     ...changes,
     handle: (call) =>
       Effect.as(Ref.set(called, Option.some(call)), {
-        ...answer({ _tag: "Document", body: { name }, caching: "Never" }),
+        ...answer(Reply.cases.Document.make({ body: { name }, caching: "Never" })),
         browser: BrowserToken.make("b".repeat(43)),
       }),
   })

@@ -5,6 +5,7 @@ import { Jwk, Jws } from "effect/jose"
 import { TestClock } from "effect/testing"
 import { ExtensionKinds } from "../authorization/RequestExtensions.ts"
 import { RequestProofs } from "../authorization/RequestProofs.ts"
+import { DpopNonceRequired } from "../endpoint/OAuthError.ts"
 import { Parameters as Given } from "../endpoint/Parameters.ts"
 import { AccessToken } from "../identifier/Ids.ts"
 import { Records } from "../storage/Records.ts"
@@ -346,7 +347,7 @@ layer(live({ nonces: true }))("where a proof must be fresh", (it) => {
   const nonceIn = Effect.fnUntraced(function* (claims: Readonly<Record<string, Schema.Json>> = {}) {
     const error = yield* Effect.flip(ruled(yield* proofOf(yield* holder(), { claims })))
 
-    return error._tag === "DpopNonceRequired" ? error.nonce : error._tag
+    return Schema.is(DpopNonceRequired)(error) ? error.nonce : error._tag
   })
 
   const isTaken = Effect.fnUntraced(function* (nonce: string, iat = 0) {
@@ -424,7 +425,8 @@ layer(live({ nonces: true }))("where a proof must be fresh", (it) => {
           }),
         )
 
-        assert.deepInclude(error, { _tag: "TokenNonceRequired", nonce: yield* nonceIn() })
+        assert.strictEqual(error._tag, "TokenNonceRequired")
+        assert.deepInclude(error, { nonce: yield* nonceIn() })
       }),
     )
   })

@@ -6,7 +6,7 @@ import { Authentication, type Client } from "../client/Client.ts"
 import { AuthenticationMethods } from "../client/ClientAuthentication.ts"
 import { ClientDocuments } from "../client-documents/ClientDocuments.ts"
 import { ClientKeys } from "../client-documents/ClientKeys.ts"
-import { answer, features } from "../endpoint/Endpoint.ts"
+import { Reply, answer, features } from "../endpoint/Endpoint.ts"
 import * as Features from "../feature/Features.ts"
 import { ClientId } from "../identifier/Ids.ts"
 import { Records } from "../storage/Records.ts"
@@ -24,7 +24,7 @@ const Token = Layer.effectDiscard(
       name: "token",
       path: "/token",
       methods: ["POST"],
-      handle: () => Effect.succeed(answer({ _tag: "Empty" })),
+      handle: () => Effect.succeed(answer(Reply.cases.Empty.make({}))),
     }),
   ),
 )
@@ -193,11 +193,10 @@ layer(live())("an app that signs an assertion", (it) => {
     Effect.gen(function* () {
       const { client, signing } = yield* holder()
       const token = yield* signed(signing, { ...fine, jti: "kind" })
-      const authentication = {
-        _tag: "Confidential" as const,
+      const authentication = Authentication.cases.Confidential.make({
         method: "client_secret_basic",
         secrets: [],
-      }
+      })
 
       assert.isFalse(yield* proves(clientWith({ ...client, authentication }), token))
       assert.isFalse(

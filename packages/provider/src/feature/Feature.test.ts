@@ -75,7 +75,8 @@ describe("a feature", () => {
     ])
     const error = Result.getOrThrow(Result.flip(result))
 
-    assert.deepInclude(error, { _tag: "DuplicateEntry", slot: "Numbers", entry: "a" })
+    assert.strictEqual(error._tag, "DuplicateEntry")
+    assert.deepInclude(error, { slot: "Numbers", entry: "a" })
     assert.strictEqual(error.message, "Numbers has a already")
   })
 

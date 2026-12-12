@@ -1,8 +1,9 @@
 import { assert, describe, layer } from "@effect/vitest"
+import { Question } from "../interaction/Interaction.ts"
 import { Context, DateTime, Effect, Layer, Option, Redacted, Ref } from "effect"
 import { ApprovalGone, Backchannel, BackchannelUnavailable } from "../approval/Backchannel.ts"
 import { DeviceCodeUnknown, Devices } from "../device/Devices.ts"
-import { answer } from "../endpoint/Endpoint.ts"
+import { Reply, answer } from "../endpoint/Endpoint.ts"
 import { HttpOptions } from "../http/HttpOptions.ts"
 import { InteractionId, SessionToken } from "../identifier/Ids.ts"
 import { InteractionGone, Interactions, type Shown } from "../interaction/Interactions.ts"
@@ -47,17 +48,19 @@ const shownAs = (interaction: string): Shown => {
     expiresAt: DateTime.makeUnsafe(0),
   }
   if (interaction.startsWith("a"))
-    return { ...base, question: { _tag: "Account", current: ada.id } }
+    return { ...base, question: Question.cases.Account.make({ current: ada.id }) }
   if (interaction.startsWith("c"))
-    return { ...base, question: { _tag: "Consent", account: ada.id } }
+    return { ...base, question: Question.cases.Consent.make({ account: ada.id }) }
 
   return {
     ...base,
-    question: interaction.startsWith("r") ? { _tag: "Login", current: ada.id } : { _tag: "Login" },
+    question: interaction.startsWith("r")
+      ? Question.cases.Login.make({ current: ada.id })
+      : Question.cases.Login.make({}),
   }
 }
 
-const advanced = answer({ _tag: "Redirect", location: "/advanced" })
+const advanced = answer(Reply.cases.Redirect.make({ location: "/advanced" }))
 
 const Behind = Layer.unwrap(
   Effect.map(Done, (done) => {

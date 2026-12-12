@@ -134,7 +134,8 @@ layer(Live)("a plan", (it) => {
       const request = yield* requested("openid", presentedWith({ refuse: "1" }))
       const error = yield* Effect.flip(planned(request))
 
-      assert.deepInclude(error, { _tag: "InvalidGrant", description: "refused" })
+      assert.strictEqual(error._tag, "InvalidGrant")
+      assert.deepInclude(error, { description: "refused" })
     }),
   )
 
@@ -145,7 +146,7 @@ layer(Live)("a plan", (it) => {
       const error = yield* Effect.flip(planned({ ...request, bound: { jkt: "other" } }))
 
       assert.strictEqual(same.scheme, "DPoP")
-      assert.deepInclude(error, { _tag: "InvalidGrant" })
+      assert.strictEqual(error._tag, "InvalidGrant")
       assert.include(error.description, "another key")
     }),
   )

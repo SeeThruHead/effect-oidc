@@ -1,10 +1,12 @@
 import { assert, describe, it, layer } from "@effect/vitest"
+import { Reply } from "../endpoint/Endpoint.ts"
 import { Effect, Layer, Option } from "effect"
 import * as Features from "../feature/Features.ts"
 import { ClientId } from "../identifier/Ids.ts"
 import { RedirectUri } from "../identifier/Uris.ts"
 import { callback } from "../testing/Samples.ts"
 import {
+  ResponseMode,
   ResponseModes,
   StandardModes,
   resolveMode,
@@ -26,8 +28,11 @@ describe("an answer", () => {
       const first = yield* sends.query.send(target, fields)
       const more = yield* sends.query.send({ ...target, redirectUri: asked }, fields)
 
-      assert.deepStrictEqual(first, { _tag: "Redirect", location: `${callback}?${ENCODED}` })
-      assert.deepStrictEqual(more, { _tag: "Redirect", location: `${asked}&${ENCODED}` })
+      assert.deepStrictEqual(
+        first,
+        Reply.cases.Redirect.make({ location: `${callback}?${ENCODED}` }),
+      )
+      assert.deepStrictEqual(more, Reply.cases.Redirect.make({ location: `${asked}&${ENCODED}` }))
     }),
   )
 
@@ -35,7 +40,10 @@ describe("an answer", () => {
     Effect.gen(function* () {
       const reply = yield* sends.fragment.send(target, fields)
 
-      assert.deepStrictEqual(reply, { _tag: "Redirect", location: `${callback}#${ENCODED}` })
+      assert.deepStrictEqual(
+        reply,
+        Reply.cases.Redirect.make({ location: `${callback}#${ENCODED}` }),
+      )
     }),
   )
 
@@ -43,7 +51,7 @@ describe("an answer", () => {
     Effect.gen(function* () {
       const reply = yield* sends.form_post.send(target, fields)
 
-      assert.deepStrictEqual(reply, { _tag: "AutoSubmit", action: callback, fields })
+      assert.deepStrictEqual(reply, Reply.cases.AutoSubmit.make({ action: callback, fields }))
     }),
   )
 
@@ -61,7 +69,7 @@ describe("an answer", () => {
 
 const Alias = Layer.effectDiscard(
   Features.add([
-    ResponseModes.entry("jwt", { _tag: "StandsFor", mode: (usual) => `${usual}.jwt` }),
+    ResponseModes.entry("jwt", ResponseMode.StandsFor({ mode: (usual) => `${usual}.jwt` })),
   ]),
 )
 

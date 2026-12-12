@@ -27,7 +27,7 @@ const Live = RichRequests.layer([payment, other]).pipe(Layer.provideMerge(Featur
 
 const allowed = clientWith({ metadata: { authorization_details_types: ["payment"] } })
 
-const text = (details: unknown): string => JSON.stringify(details)
+const text = (details: Schema.Json): string => JSON.stringify(details)
 
 const read = Effect.fnUntraced(function* (authorization_details?: string, client = allowed) {
   const kind = yield* Installed.entry(ExtensionKinds, "authorization_details")
@@ -42,7 +42,7 @@ const five = { type: "payment", amount: 5, by: "web" }
 
 const six = { type: "payment", amount: 6, by: "web" }
 
-const ruled = Effect.fnUntraced(function* (stored: Schema.Json, asked?: unknown) {
+const ruled = Effect.fnUntraced(function* (stored: Schema.Json, asked?: Schema.Json) {
   const rule = yield* Installed.entry(TokenRules, "authorization_details")
 
   return yield* rule({

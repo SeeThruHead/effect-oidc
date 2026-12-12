@@ -3,6 +3,7 @@ import { assert, describe, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { AccessDenied, InvalidRequest, InvalidRequestUri } from "../endpoint/OAuthError.ts"
+import { Reply } from "../endpoint/Endpoint.ts"
 import * as Features from "../feature/Features.ts"
 import { Grants } from "../grant/Grants.ts"
 import {
@@ -14,14 +15,14 @@ import {
   Subject,
 } from "../identifier/Ids.ts"
 import { Consents } from "../interaction/Consents.ts"
-import { Interaction, nothingPerformed } from "../interaction/Interaction.ts"
+import { Interaction, Question, nothingPerformed } from "../interaction/Interaction.ts"
 import type { Session } from "../session/Sessions.ts"
 import { Records } from "../storage/Records.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Table from "../storage/Table.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Foundation from "../testing/Foundation.ts"
-import { ada, aSession, callback, clientWith, issuer, scopesNamed } from "../testing/Samples.ts"
+import { aSession, ada, callback, clientWith, issuer, scopesNamed } from "../testing/Samples.ts"
 import {
   Authorization,
   AuthorizationChecks,
@@ -57,9 +58,11 @@ const Extra = Layer.effectDiscard(
     AuthorizationFields.entry("b", ({ session }) => Effect.succeed({ sid: session.id })),
     Continuations.entry("device", {
       granted: (key, grant) =>
-        Effect.succeed({ _tag: "Redirect", location: `/granted/${key}/${grant.scopes.join()}` }),
+        Effect.succeed(
+          Reply.cases.Redirect.make({ location: `/granted/${key}/${grant.scopes.join()}` }),
+        ),
       refused: (key, { _tag }) =>
-        Effect.succeed({ _tag: "Redirect", location: `/refused/${key}/${_tag}` }),
+        Effect.succeed(Reply.cases.Redirect.make({ location: `/refused/${key}/${_tag}` })),
     }),
     extensionEntry({
       name: "amount",
@@ -134,7 +137,7 @@ const answered = Effect.fnUntraced(function* (
   changes: Partial<Attempt> = {},
 ) {
   const reply = yield* advanced(request, changes)
-  const location = reply._tag === "Redirect" ? reply.location : "about:blank"
+  const location = Reply.guards.Redirect(reply) ? reply.location : "about:blank"
 
   return Object.fromEntries(new URL(location, issuer).searchParams)
 })
@@ -145,8 +148,9 @@ const asked = Effect.fnUntraced(function* (
 ) {
   const reply = yield* advanced(request, changes)
   const table = yield* Table.makeSecret("interactions", Interaction)
-  const found =
-    reply._tag === "Interact" ? yield* table.find(reply.interaction) : Option.none<Interaction>()
+  const found = Reply.guards.Interact(reply)
+    ? yield* table.find(reply.interaction)
+    : Option.none<Interaction>()
 
   return Option.getOrThrow(found)
 })
@@ -214,7 +218,7 @@ layer(live())("an authorization", (it) => {
       })
 
       assert.strictEqual(reply._tag, "AutoSubmit")
-      assert.notProperty(reply._tag === "AutoSubmit" ? reply.fields : {}, "state")
+      assert.notProperty(Reply.guards.AutoSubmit(reply) ? reply.fields : {}, "state")
     }),
   )
 
@@ -234,7 +238,7 @@ layer(live())("an authorization", (it) => {
           browser: yield* secrets.hash(browser),
           request: requestWith(),
           performed: nothingPerformed,
-          question: { _tag: "Login" },
+          question: Question.cases.Login.make({}),
           expiresAt: DateTime.makeUnsafe(3_600_000),
         })
       }),
@@ -248,7 +252,7 @@ layer(live())("an authorization", (it) => {
           { performed: { ...nothingPerformed, login: true } },
         )
 
-        assert.deepStrictEqual(question, { _tag: "Login", current: ada.id })
+        assert.deepStrictEqual(question, Question.cases.Login.make({ current: ada.id }))
         assert.isString(code)
       }),
     )
@@ -314,7 +318,7 @@ layer(live())("an authorization", (it) => {
         { performed: { ...nothingPerformed, select: true } },
       )
 
-      assert.deepStrictEqual(question, { _tag: "Account", current: ada.id })
+      assert.deepStrictEqual(question, Question.cases.Account.make({ current: ada.id }))
       assert.property(chosen, "code")
     }),
   )
@@ -331,7 +335,7 @@ layer(live())("an authorization", (it) => {
         const enough = yield* answered({}, { client: careful })
         yield* consents.withdraw(pair)
 
-        assert.deepStrictEqual(first, { _tag: "Consent", account: ada.id })
+        assert.deepStrictEqual(first, Question.cases.Consent.make({ account: ada.id }))
         assert.deepStrictEqual(more, first)
         assert.property(enough, "code")
       }),
@@ -430,9 +434,9 @@ layer(live())("an authorization", (it) => {
         const error = new InvalidRequest({ description: "why" })
         const { reply } = yield* authorization.deny(requestWith().target, error)
 
-        assert.deepInclude(reply, { _tag: "Redirect" })
+        assert.strictEqual(reply._tag, "Redirect")
         assert.include(
-          reply._tag === "Redirect" ? reply.location : "",
+          Reply.guards.Redirect(reply) ? reply.location : "",
           "error=invalid_request&error_description=why&state=s",
         )
       }),
@@ -449,7 +453,10 @@ layer(live())("an authorization", (it) => {
       Effect.gen(function* () {
         const reply = yield* advanced({ target })
 
-        assert.deepStrictEqual(reply, { _tag: "Redirect", location: "/granted/k/openid,email" })
+        assert.deepStrictEqual(
+          reply,
+          Reply.cases.Redirect.make({ location: "/granted/k/openid,email" }),
+        )
       }),
     )
 
@@ -457,7 +464,10 @@ layer(live())("an authorization", (it) => {
       Effect.gen(function* () {
         const reply = yield* advanced({ target, prompts: ["none"] }, nobody)
 
-        assert.deepStrictEqual(reply, { _tag: "Redirect", location: "/refused/k/LoginRequired" })
+        assert.deepStrictEqual(
+          reply,
+          Reply.cases.Redirect.make({ location: "/refused/k/LoginRequired" }),
+        )
       }),
     )
   })
@@ -469,7 +479,7 @@ layer(live({ sharedSession: false }))("an authorization without a shared session
       const question = yield* questionOf()
       const signedIn = yield* answered({}, { performed: { ...nothingPerformed, login: true } })
 
-      assert.deepStrictEqual(question, { _tag: "Login" })
+      assert.deepStrictEqual(question, Question.cases.Login.make({}))
       assert.property(signedIn, "code")
     }),
   )

@@ -1,7 +1,8 @@
 import { BunCrypto } from "@effect/platform-bun"
+import { Reply } from "../endpoint/Endpoint.ts"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Schema } from "effect"
-import { Jws, Jwks } from "effect/jose"
+import { Jwks, Jws } from "effect/jose"
 import * as Endpoint from "../endpoint/Endpoint.ts"
 import * as Features from "../feature/Features.ts"
 import { Grants, type NewGrant } from "../grant/Grants.ts"
@@ -68,10 +69,10 @@ const bearing = (
 const bodyOf = Effect.fnUntraced(function* (call: Endpoint.Call) {
   const reply = yield* asked(call)
 
-  return reply._tag === "Document" ? reply.body : reply
+  return Reply.guards.Document(reply) ? reply.body : reply
 })
 
-const invalid = { _tag: "Failed", code: "invalid_token", standing: "Unauthorized" } as const
+const invalid = { code: "invalid_token", standing: "Unauthorized" } as const
 
 const decodeClaims = Schema.decodeEffect(Schema.fromJsonString(Schema.JsonObject))
 
@@ -112,9 +113,12 @@ layer(Live)("user info", (it) => {
       )
 
       assert.strictEqual(posted._tag, "Document")
-      assert.deepInclude(inQuery, { _tag: "Failed", code: "", standing: "Unauthorized" })
-      assert.deepInclude(twice, { _tag: "Failed", code: "invalid_request" })
-      assert.deepInclude(repeated, { _tag: "Failed", code: "invalid_request" })
+      assert.strictEqual(inQuery._tag, "Failed")
+      assert.deepInclude(inQuery, { code: "", standing: "Unauthorized" })
+      assert.strictEqual(twice._tag, "Failed")
+      assert.deepInclude(twice, { code: "invalid_request" })
+      assert.strictEqual(repeated._tag, "Failed")
+      assert.deepInclude(repeated, { code: "invalid_request" })
     }),
   )
 
@@ -128,7 +132,7 @@ layer(Live)("user info", (it) => {
         asked(callWith({}, { authorization: `x Bearer ${token}` })),
         asked(callWith({}, { authorization: `Bearer ${token} x` })),
       ])
-      odd.map((reply) => assert.deepInclude(reply, { _tag: "Failed", code: "" }))
+      odd.map((reply) => assert.deepInclude(reply, { code: "" }))
 
       assert.deepInclude(none, { code: "", scheme: "Bearer" })
       assert.deepInclude(basic, { code: "", scheme: "Bearer" })
@@ -205,7 +209,7 @@ layer(Live)("user info", (it) => {
       const keys = yield* KeyStore
       const token = yield* tokenFor("openid email", { client: signing.id })
       const reply = yield* asked(bearing(token))
-      const jwt = reply._tag === "Signed" ? reply.token : ""
+      const jwt = Reply.guards.Signed(reply) ? reply.token : ""
       const { payload, protectedHeader } = yield* Jws.verifyWithKeySet(jwt, {
         algorithms: ["ES256"],
       }).pipe(Effect.provideService(Jwks.Jwks, Jwks.Jwks.of({ resolve: keys.resolve })))

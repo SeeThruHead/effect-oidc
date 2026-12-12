@@ -3,7 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { Scopes } from "../account/Scopes.ts"
 import { StandardModes } from "../authorization/ResponseMode.ts"
-import { Endpoints, Metadata, features } from "../endpoint/Endpoint.ts"
+import { Endpoints, Metadata, Reply, features } from "../endpoint/Endpoint.ts"
 import { answer } from "../endpoint/Endpoint.ts"
 import * as Features from "../feature/Features.ts"
 import { KeyStore } from "../keys/KeyStore.ts"
@@ -19,7 +19,7 @@ const Extra = Layer.effectDiscard(
         name: "ping",
         path: "/ping",
         methods: ["GET"],
-        handle: () => Effect.succeed(answer({ _tag: "Empty" })),
+        handle: () => Effect.succeed(answer(Reply.cases.Empty.make({}))),
       },
       Effect.succeed({ ping_endpoint: `${issuer}/ping` }),
     ),
@@ -73,16 +73,20 @@ layer(discovering({ acrValues: ["1", "2"] }))("the discovery document", (it) => 
       const document = yield* Installed.replyOf("discovery", call)
       const keys = yield* Installed.replyOf("jwks", call)
 
-      assert.deepStrictEqual(document, {
-        _tag: "Document",
-        caching: "Public",
-        body: yield* discovery.document,
-      })
-      assert.deepStrictEqual(keys, {
-        _tag: "Document",
-        caching: "Public",
-        body: yield* discovery.keySet,
-      })
+      assert.deepStrictEqual(
+        document,
+        Reply.cases.Document.make({
+          caching: "Public",
+          body: yield* discovery.document,
+        }),
+      )
+      assert.deepStrictEqual(
+        keys,
+        Reply.cases.Document.make({
+          caching: "Public",
+          body: yield* discovery.keySet,
+        }),
+      )
     }),
   )
 

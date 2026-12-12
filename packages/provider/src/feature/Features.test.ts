@@ -82,7 +82,8 @@ describe("features", () => {
       const other = yield* Features.add([Words.entry("late", "x")])
 
       assert.deepStrictEqual(before, [1])
-      assert.deepInclude(error, { _tag: "AddedTooLate", slot: "Numbers", entry: "late" })
+      assert.strictEqual(error._tag, "AddedTooLate")
+      assert.deepInclude(error, { slot: "Numbers", entry: "late" })
       assert.strictEqual(error.message, "Numbers was read before late was added")
       assert.deepStrictEqual(Feature.entriesIn(other, Words), [["late", "x"]])
       assert.deepStrictEqual(yield* numbers.all, [1])

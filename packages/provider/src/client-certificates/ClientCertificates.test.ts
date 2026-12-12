@@ -260,12 +260,10 @@ layer(live({ trust: "AnyCertificate" }))("a token", (it) => {
 
       assert.deepStrictEqual(bound, { bound: { "x5t#S256": thumbprint } })
       assert.deepStrictEqual(free, {})
-      refusals.map((error) =>
-        assert.deepInclude(error, {
-          _tag: "InvalidRequest",
-          description: "a client certificate is required",
-        }),
-      )
+      refusals.map((error) => {
+        assert.strictEqual(error._tag, "InvalidRequest")
+        assert.include(error, { description: "a client certificate is required" })
+      })
     }),
   )
 

@@ -43,7 +43,8 @@ layer(Live)("a document of an app", (test) => {
       const error = yield* Effect.flip(documents.text(at("more")))
 
       assert.strictEqual(read.length, most.length)
-      assert.deepInclude(error, { _tag: "DocumentUnavailable", url: at("more") })
+      assert.strictEqual(error._tag, "DocumentUnavailable")
+      assert.deepInclude(error, { url: at("more") })
     }),
   )
 

@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Cause, Context, Effect, Exit, Layer, Option, Schema, Tracer } from "effect"
+import { Cause, Context, Effect, Exit, Layer, Option, Predicate, Schema, Tracer } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import * as NotFound from "./NotFound.ts"
 import * as QuietTracer from "./QuietTracer.ts"
@@ -30,7 +30,7 @@ const endedWith = (exit: Exit.Exit<unknown, unknown>) => {
   const span = spanOf("internal")
   span.end(1n, exit)
 
-  return span.status._tag === "Ended" ? span.status.exit : undefined
+  return Predicate.isTagged(span.status, "Ended") ? span.status.exit : undefined
 }
 
 const nameIn = (exit: Exit.Exit<unknown, unknown> | undefined) =>

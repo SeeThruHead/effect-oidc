@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import { HttpServerResponse } from "effect/http"
-import { answer, type Answer, type Reply } from "../endpoint/Endpoint.ts"
+import { Reply, SessionChange, answer, type Answer } from "../endpoint/Endpoint.ts"
 import { BrowserToken, InteractionId, SessionToken } from "../identifier/Ids.ts"
 import * as Scripts from "../internal/Scripts.ts"
 import { aSession } from "../testing/Samples.ts"
@@ -37,49 +37,43 @@ type Expected = {
 
 const cases: ReadonlyArray<readonly [Reply, Expected]> = [
   [
-    { _tag: "Document", body: { a: 1 }, caching: "Never" },
+    Reply.cases.Document.make({ body: { a: 1 }, caching: "Never" }),
     { status: 200, body: '{"a":1}', type: "application/json" },
   ],
   [
-    { _tag: "Document", body: [], caching: "Public" },
+    Reply.cases.Document.make({ body: [], caching: "Public" }),
     { status: 200, body: "[]", caching: "public, max-age=300" },
   ],
   [
-    { _tag: "Signed", token: "a.b.c" },
+    Reply.cases.Signed.make({ token: "a.b.c" }),
     { status: 200, body: "a.b.c", type: "application/jwt" },
   ],
+  [Reply.cases.Created.make({ body: { a: 1 } }), { status: 201, body: '{"a":1}' }],
+  [Reply.cases.Empty.make({}), { status: 200, body: "" }],
+  [Reply.cases.Deleted.make({}), { status: 204, body: "" }],
   [
-    { _tag: "Created", body: { a: 1 } },
-    { status: 201, body: '{"a":1}' },
-  ],
-  [{ _tag: "Empty" }, { status: 200, body: "" }],
-  [{ _tag: "Deleted" }, { status: 204, body: "" }],
-  [
-    { _tag: "Redirect", location: "https://a.example/?b" },
+    Reply.cases.Redirect.make({ location: "https://a.example/?b" }),
     { status: 303, location: "https://a.example/?b" },
   ],
   [
-    { _tag: "Interact", interaction },
+    Reply.cases.Interact.make({ interaction }),
     { status: 303, location: `/interaction/${interaction}` },
   ],
   [
-    { _tag: "ConfirmLogout", interaction },
+    Reply.cases.ConfirmLogout.make({ interaction }),
     { status: 303, location: `/logout/${interaction}` },
   ],
   [
-    { _tag: "LoggedOut", frames: ["https://a.example/f"], next: "https://b.example" },
+    Reply.cases.LoggedOut.make({ frames: ["https://a.example/f"], next: "https://b.example" }),
     {
       status: 200,
       body: "out https://a.example/f https://b.example",
       type: "text/html; charset=utf-8",
     },
   ],
+  [Reply.cases.LoggedOut.make({ frames: [] }), { status: 200, body: "out  nowhere" }],
   [
-    { _tag: "LoggedOut", frames: [] },
-    { status: 200, body: "out  nowhere" },
-  ],
-  [
-    { _tag: "Refused", code: "invalid_request", description: "why" },
+    Reply.cases.Refused.make({ code: "invalid_request", description: "why" }),
     { status: 400, body: "error invalid_request why", type: "text/html; charset=utf-8" },
   ],
 ]
@@ -102,11 +96,12 @@ describe("a reply", () => {
 
   it.effect("that is posted by a page escapes what it says, and may run only that", () =>
     Effect.gen(function* () {
-      const { body, headers } = yield* seen({
-        _tag: "AutoSubmit",
-        action: 'https://a.example/?"x',
-        fields: { "a<": "b>&'" },
-      })
+      const { body, headers } = yield* seen(
+        Reply.cases.AutoSubmit.make({
+          action: 'https://a.example/?"x',
+          fields: { "a<": "b>&'" },
+        }),
+      )
       const policy = headers.get("content-security-policy") ?? ""
 
       assert.include(body, 'action="https://a.example/?&#34;x"')
@@ -126,10 +121,11 @@ describe("a reply", () => {
 
   it.effect("that signs out may frame only the apps it tells", () =>
     Effect.gen(function* () {
-      const { headers } = yield* seen({
-        _tag: "LoggedOut",
-        frames: ["https://a.example/f?x=1", "https://b.example/f"],
-      })
+      const { headers } = yield* seen(
+        Reply.cases.LoggedOut.make({
+          frames: ["https://a.example/f?x=1", "https://b.example/f"],
+        }),
+      )
       const policy = headers.get("content-security-policy") ?? ""
 
       assert.include(policy, "frame-src https://a.example https://b.example")
@@ -139,7 +135,7 @@ describe("a reply", () => {
 
   it.effect("that is a page may not be framed, sniffed or said where it came from", () =>
     Effect.gen(function* () {
-      const { headers } = yield* seen({ _tag: "Refused", code: "x", description: "y" })
+      const { headers } = yield* seen(Reply.cases.Refused.make({ code: "x", description: "y" }))
 
       assert.strictEqual(headers.get("x-frame-options"), "DENY")
       assert.strictEqual(headers.get("x-content-type-options"), "nosniff")
@@ -175,13 +171,14 @@ describe("a failure", () => {
   ] as const)(
     "that is %s has the status %d, and a challenge where one helps",
     Effect.fn(function* ([standing, status, challenge]) {
-      const reply = yield* seen({
-        _tag: "Failed",
-        code: "c",
-        description: "d",
-        standing,
-        scheme: "Basic",
-      })
+      const reply = yield* seen(
+        Reply.cases.Failed.make({
+          code: "c",
+          description: "d",
+          standing,
+          scheme: "Basic",
+        }),
+      )
 
       assert.strictEqual(reply.status, status)
       assert.strictEqual(reply.headers.get("www-authenticate"), challenge)
@@ -192,13 +189,14 @@ describe("a failure", () => {
 
   it.effect("without a code says nothing, and only names its scheme", () =>
     Effect.gen(function* () {
-      const reply = yield* seen({
-        _tag: "Failed",
-        code: "",
-        description: "d",
-        standing: "Unauthorized",
-        scheme: "DPoP",
-      })
+      const reply = yield* seen(
+        Reply.cases.Failed.make({
+          code: "",
+          description: "d",
+          standing: "Unauthorized",
+          scheme: "DPoP",
+        }),
+      )
 
       assert.strictEqual(reply.headers.get("www-authenticate"), "DPoP")
       assert.strictEqual(reply.body, "{}")
@@ -207,14 +205,15 @@ describe("a failure", () => {
 
   it.effect("brings a nonce when there is one", () =>
     Effect.gen(function* () {
-      const reply = yield* seen({
-        _tag: "Failed",
-        code: "use_dpop_nonce",
-        description: "d",
-        standing: "BadRequest",
-        scheme: "DPoP",
-        nonce: "fresh",
-      })
+      const reply = yield* seen(
+        Reply.cases.Failed.make({
+          code: "use_dpop_nonce",
+          description: "d",
+          standing: "BadRequest",
+          scheme: "DPoP",
+          nonce: "fresh",
+        }),
+      )
 
       assert.strictEqual(reply.headers.get("dpop-nonce"), "fresh")
     }),
@@ -227,9 +226,13 @@ const browser = BrowserToken.make("b".repeat(43))
 
 const cookiesOf = (changes: Partial<Answer>, stateCookie: boolean): ReadonlyArray<string> =>
   HttpServerResponse.toWeb(
-    BrowserCookies.apply({ ...answer({ _tag: "Empty" }), ...changes }, HttpServerResponse.empty(), {
-      stateCookie,
-    }),
+    BrowserCookies.apply(
+      { ...answer(Reply.cases.Empty.make({})), ...changes },
+      HttpServerResponse.empty(),
+      {
+        stateCookie,
+      },
+    ),
   ).headers.getSetCookie()
 
 describe("the cookies of an answer", () => {
@@ -244,7 +247,7 @@ describe("the cookies of an answer", () => {
   })
 
   it("start a session, and let apps watch it only where that is on", () => {
-    const start = { session: { _tag: "Start", session, id: aSession } } as const
+    const start = { session: SessionChange.cases.Start.make({ session, id: aSession }) }
     const watched = cookiesOf(start, true)
     const plain = cookiesOf(start, false)
     const own = `__Host-oidc-session=${session}; Path=/; HttpOnly; Secure; SameSite=Lax`
@@ -257,7 +260,7 @@ describe("the cookies of an answer", () => {
   })
 
   it("end a session", () => {
-    const end = { session: { _tag: "End" } } as const
+    const end = { session: SessionChange.cases.End.make({}) }
     const [own = "", watched = ""] = cookiesOf(end, true)
 
     assert.match(own, /^__Host-oidc-session=; Max-Age=0/)

@@ -6,7 +6,7 @@ import { ResponseTypes, type ResponseType } from "../authorization/ResponseType.
 import { Authentication, Client } from "../client/Client.ts"
 import { AuthenticationMethods, ClientAuthentication } from "../client/ClientAuthentication.ts"
 import { ClientDocuments } from "../client-documents/ClientDocuments.ts"
-import { Endpoints, type Call } from "../endpoint/Endpoint.ts"
+import { Endpoints, Reply, type Call } from "../endpoint/Endpoint.ts"
 import { InvalidClientMetadata, InvalidGrant } from "../endpoint/OAuthError.ts"
 import * as Features from "../feature/Features.ts"
 import { ClientId } from "../identifier/Ids.ts"
@@ -18,7 +18,7 @@ import * as Installed from "../testing/Installed.ts"
 import * as Receiver from "../testing/Receiver.ts"
 import { callWith, callback, issuer, scopesNamed } from "../testing/Samples.ts"
 import { GrantTypes } from "../token/TokenEndpoint.ts"
-import { RegistrationEndpoint, type Access } from "./RegistrationEndpoint.ts"
+import { Access, RegistrationEndpoint } from "./RegistrationEndpoint.ts"
 import { RegistrationChecks, Registrations } from "./Registrations.ts"
 
 const response: ResponseType = {
@@ -57,7 +57,7 @@ const live = (access: Access, pkce: "Optional" | "Required" = "Optional") =>
     Layer.provide(BunCrypto.layer),
   )
 
-const open: Access = { _tag: "Open" }
+const open = Access.Open()
 
 const Registered = Schema.Struct({
   client_id: Schema.String,
@@ -80,7 +80,7 @@ const sent = (body: Schema.Json | undefined, changes: Partial<Call> = {}) =>
 
 const registered = Effect.fnUntraced(function* (metadata: Schema.JsonObject = fine) {
   const reply = yield* sent(metadata)
-  const body = reply._tag === "Created" ? reply.body : reply
+  const body = Reply.guards.Created(reply) ? reply.body : reply
 
   return { body, ...(yield* decodeRegistered(body)) }
 })
@@ -163,7 +163,9 @@ layer(live(open))("an app that registers itself", (it) => {
       })
       assert.deepInclude(client.metadata, { extra: "kept" })
       assert.strictEqual(
-        client.authentication._tag === "Confidential" ? client.authentication.method : "",
+        Authentication.guards.Confidential(client.authentication)
+          ? client.authentication.method
+          : "",
         "client_secret_post",
       )
     }),
@@ -185,11 +187,13 @@ layer(live(open))("an app that registers itself", (it) => {
 
         assert.notProperty(signing, "client_secret")
         assert.notProperty(none, "client_secret")
-        assert.deepStrictEqual(signed.authentication, {
-          _tag: "Confidential",
-          method: "private_key_jwt",
-          secrets: [],
-        })
+        assert.deepStrictEqual(
+          signed.authentication,
+          Authentication.cases.Confidential.make({
+            method: "private_key_jwt",
+            secrets: [],
+          }),
+        )
         assert.deepStrictEqual([bare.authentication._tag, bare.pkce], ["Public", "Required"])
         assert.strictEqual(signed.pkce, "Optional")
       }),
@@ -257,7 +261,8 @@ layer(live(open))("an app that registers itself", (it) => {
       Effect.fn(function* ([, metadata, code]) {
         const reply = yield* sent(Result.getOrThrow(decodeJson(metadata)))
 
-        assert.deepInclude(reply, { _tag: "Failed", code })
+        assert.strictEqual(reply._tag, "Failed")
+        assert.deepInclude(reply, { code })
       }),
     )
 
@@ -292,7 +297,7 @@ layer(live(open))("an app that registers itself", (it) => {
     it.effect("in words that are safe to repeat", () =>
       Effect.gen(function* () {
         const reply = yield* sent({ ...fine, client_name: ['"\\é'.repeat(200)] })
-        const description = reply._tag === "Failed" ? reply.description : ""
+        const description = Reply.guards.Failed(reply) ? reply.description : ""
 
         assert.notMatch(description, / {4}/)
         assert.match(description, /^[\x20-\x21\x23-\x5b\x5d-\x7e]{1,300}$/)
@@ -346,17 +351,19 @@ layer(live(open))("an app that registered itself", (it) => {
       const app = yield* registered({ ...fine, client_name: "Jobs" })
       const reply = yield* managed(app)
 
-      assert.deepStrictEqual(reply, {
-        _tag: "Document",
-        caching: "Never",
-        body: {
-          ...fine,
-          client_name: "Jobs",
-          client_id: app.client_id,
-          client_id_issued_at: 0,
-          registration_client_uri: app.registration_client_uri,
-        },
-      })
+      assert.deepStrictEqual(
+        reply,
+        Reply.cases.Document.make({
+          caching: "Never",
+          body: {
+            ...fine,
+            client_name: "Jobs",
+            client_id: app.client_id,
+            client_id_issued_at: 0,
+            registration_client_uri: app.registration_client_uri,
+          },
+        }),
+      )
     }),
   )
 
@@ -364,7 +371,7 @@ layer(live(open))("an app that registered itself", (it) => {
     Effect.gen(function* () {
       const app = yield* registered()
       const reply = yield* managed(app, { method: "PUT", body: { ...fine, client_name: "New" } })
-      const next = yield* decodeRegistered(reply._tag === "Document" ? reply.body : reply)
+      const next = yield* decodeRegistered(Reply.guards.Document(reply) ? reply.body : reply)
       const client = yield* clientOf(app.client_id)
       const old = yield* managed(app)
       const fresh = yield* managed(next)
@@ -394,7 +401,7 @@ layer(live(open))("an app that registered itself", (it) => {
       const reply = yield* managed(app, { method: "DELETE" })
       const table = yield* Table.make("clients", Client)
 
-      assert.deepStrictEqual(reply, { _tag: "Deleted" })
+      assert.deepStrictEqual(reply, Reply.cases.Deleted.make({}))
       assert.deepStrictEqual(yield* table.find(app.client_id), Option.none())
       assert.deepInclude(yield* managed(app), { code: "invalid_token" })
     }),
@@ -434,7 +441,7 @@ layer(live(open))("an app that registered itself", (it) => {
   )
 })
 
-layer(live({ _tag: "Token", token: Redacted.make("let-me") }, "Required"))(
+layer(live(Access.Token({ token: Redacted.make("let-me") }), "Required"))(
   "where a token is needed to register",
   (it) => {
     it.effect("no app does without it", () =>
@@ -454,7 +461,9 @@ layer(live({ _tag: "Token", token: Redacted.make("let-me") }, "Required"))(
     it.effect("and a challenge too, none may do without it", () =>
       Effect.gen(function* () {
         const reply = yield* sent(fine, { authorization: "Bearer let-me" })
-        const { client_id } = yield* decodeRegistered(reply._tag === "Created" ? reply.body : reply)
+        const { client_id } = yield* decodeRegistered(
+          Reply.guards.Created(reply) ? reply.body : reply,
+        )
 
         assert.strictEqual((yield* clientOf(client_id)).pkce, "Required")
       }),

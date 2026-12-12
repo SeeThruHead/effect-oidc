@@ -2,7 +2,7 @@ import { BunCrypto } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
 import { ClientAuthentication } from "../client/ClientAuthentication.ts"
-import { Endpoints } from "../endpoint/Endpoint.ts"
+import { Endpoints, Reply } from "../endpoint/Endpoint.ts"
 import { InvalidClient } from "../endpoint/OAuthError.ts"
 import { Grants } from "../grant/Grants.ts"
 import { ClientId } from "../identifier/Ids.ts"
@@ -52,7 +52,7 @@ const alive = Effect.fnUntraced(function* ({ access, refresh }: Effect.Success<t
   ]
 })
 
-const empty = { _tag: "Empty" } as const
+const empty = Reply.cases.Empty.make({})
 
 layer(Live)("a token that is given up", (it) => {
   it.effect("is gone by itself when it is an access token", () =>

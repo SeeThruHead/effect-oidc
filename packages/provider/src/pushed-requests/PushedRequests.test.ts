@@ -8,7 +8,7 @@ import { ExtensionKinds } from "../authorization/RequestExtensions.ts"
 import { RequestProofs } from "../authorization/RequestProofs.ts"
 import { RequestResolution } from "../authorization/RequestResolution.ts"
 import { ClientAuthentication } from "../client/ClientAuthentication.ts"
-import { Endpoints } from "../endpoint/Endpoint.ts"
+import { Endpoints, Reply } from "../endpoint/Endpoint.ts"
 import { InvalidClient, InvalidDpopProof, InvalidScope } from "../endpoint/OAuthError.ts"
 import { Parameters } from "../endpoint/Parameters.ts"
 import * as Features from "../feature/Features.ts"
@@ -119,7 +119,7 @@ const decodeCreated = Schema.decodeUnknownEffect(
 
 const uriOf = Effect.fnUntraced(function* (parameters: Readonly<Record<string, string>> = {}) {
   const reply = yield* pushed(parameters)
-  const { request_uri } = yield* decodeCreated(reply._tag === "Created" ? reply.body : reply)
+  const { request_uri } = yield* decodeCreated(Reply.guards.Created(reply) ? reply.body : reply)
 
   return request_uri
 })
@@ -143,7 +143,7 @@ layer(live())("a request that is pushed", (it) => {
   it.effect("is kept for a minute, and stands for itself", () =>
     Effect.gen(function* () {
       const reply = yield* pushed({ state: "s" })
-      const created = yield* decodeCreated(reply._tag === "Created" ? reply.body : reply)
+      const created = yield* decodeCreated(Reply.guards.Created(reply) ? reply.body : reply)
       const request_uri = created.request_uri
       const { reference, rest } = yield* resolved({ client_id: "web", request_uri })
 
@@ -275,7 +275,10 @@ layer(live())("a request that is pushed", (it) => {
   ] as const)(
     "is not taken %s",
     Effect.fn(function* ([, parameters, proofs, code]) {
-      assert.deepInclude(yield* pushed(parameters, proofs), { _tag: "Failed", code })
+      const reply = yield* pushed(parameters, proofs)
+
+      assert.strictEqual(reply._tag, "Failed")
+      assert.deepInclude(reply, { code })
     }),
   )
 

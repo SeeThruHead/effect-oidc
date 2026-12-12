@@ -1,10 +1,10 @@
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
-import { Context, DateTime, Effect, Layer, Option, Predicate, Ref } from "effect"
+import { Context, DateTime, Effect, Layer, Option, Predicate, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { Authorization, type Attempt } from "../authorization/Authorization.ts"
 import { RequestExtensions, extensionEntry } from "../authorization/RequestExtensions.ts"
-import { answer } from "../endpoint/Endpoint.ts"
+import { Reply, SessionChange, answer } from "../endpoint/Endpoint.ts"
 import type { OAuthError } from "../endpoint/OAuthError.ts"
 import * as Features from "../feature/Features.ts"
 import { AccountId, BrowserToken, ClientId, InteractionId } from "../identifier/Ids.ts"
@@ -15,9 +15,9 @@ import * as Failing from "../testing/Failing.ts"
 import * as Foundation from "../testing/Foundation.ts"
 import { ada, callback, clientWith, issuer, scopesNamed } from "../testing/Samples.ts"
 import { Consents } from "./Consents.ts"
-import { Interaction, nothingPerformed, type Question } from "./Interaction.ts"
+import { Interaction, Question, nothingPerformed } from "./Interaction.ts"
 import { InteractionGone, Interactions, type Visit } from "./Interactions.ts"
-import { SignInHolders } from "./SignInHolders.ts"
+import { Found, SignInHolders } from "./SignInHolders.ts"
 
 class Asked extends Context.Service<
   Asked,
@@ -44,12 +44,12 @@ const Recording = Layer.effect(
       advance: (attempt) =>
         Effect.as(
           Ref.update(attempts, (all) => [...all, attempt]),
-          answer({ _tag: "Redirect", location: "/advanced" }),
+          answer(Reply.cases.Redirect.make({ location: "/advanced" })),
         ),
       deny: (_, error) =>
         Effect.as(
           Ref.update(denials, (all) => [...all, error]),
-          answer({ _tag: "Redirect", location: "/denied" }),
+          answer(Reply.cases.Redirect.make({ location: "/denied" })),
         ),
     }),
   ),
@@ -99,7 +99,7 @@ class Holding extends Context.Service<Holding, Ref.Ref<ReadonlyArray<string>>>()
         SignInHolders.entry("noting", {
           hold: ({ request: { target }, signIn }) =>
             note(`held ${signIn.account} ${String(signIn.asOf)} for ${target.client}`),
-          take: () => Effect.succeed({ _tag: "Nothing" }),
+          take: () => Effect.succeed(Found.Nothing()),
           drop: () => Effect.andThen(note("dropped"), Ref.get(started)),
         }),
       ])
@@ -191,11 +191,11 @@ const lastAttempt = Effect.gen(function* () {
   return Option.getOrThrow(Option.fromUndefinedOr(all.at(-1)))
 })
 
-const login: Question = { _tag: "Login" }
+const login = Question.cases.Login.make({})
 
-const account: Question = { _tag: "Account", current: ada.id }
+const account = Question.cases.Account.make({ current: ada.id })
 
-const consent: Question = { _tag: "Consent", account: ada.id }
+const consent = Question.cases.Consent.make({ account: ada.id })
 
 const tagOf = <A, E extends { readonly _tag: string }, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.map(Effect.flip(effect), ({ _tag }) => _tag)
@@ -289,8 +289,9 @@ layer(Live)("an interaction", (it) => {
         const answered = yield* interactions.signIn(visit, { account: ada.id, amr: ["pwd"] })
         const attempt = yield* lastAttempt
         const session = Option.getOrThrow(attempt.session)
-        const started =
-          answered.session._tag === "Start" ? Option.some(answered.session) : Option.none()
+        const started = SessionChange.guards.Start(answered.session)
+          ? Option.some(answered.session)
+          : Option.none()
         const { id, session: token } = Option.getOrThrow(started)
 
         assert.deepStrictEqual(session.signIn, {
@@ -456,7 +457,8 @@ layer(HoldingLive)("an interaction that ran out, where a late sign-in is held", 
       const again = yield* tagOf(interactions.signIn(visit, { account: ada.id }))
 
       assert.strictEqual(shown.client.id, web.id)
-      assert.include(error, { _tag: "SignInHeld", app: web.name })
+      assert.strictEqual(error._tag, "SignInHeld")
+      assert.include(error, { app: web.name })
       assert.include(error.message, web.name)
       assert.deepInclude(error, {
         problemPage: { code: "signed_in", status: 200, title: "You are signed in" },
@@ -484,10 +486,12 @@ layer(HoldingLive)("an interaction that ran out, where a late sign-in is held", 
       const visit = yield* late(login, led.id)
       const { reply, session } = yield* interactions.signIn(visit, { account: ada.id })
 
-      assert.deepStrictEqual(reply, {
-        _tag: "Redirect",
-        location: `https://app.example/start?kept=1&iss=${encodeURIComponent(issuer)}`,
-      })
+      assert.deepStrictEqual(
+        reply,
+        Reply.cases.Redirect.make({
+          location: `https://app.example/start?kept=1&iss=${encodeURIComponent(issuer)}`,
+        }),
+      )
       assert.strictEqual(session._tag, "Keep")
     }),
   )
@@ -497,7 +501,7 @@ layer(HoldingLive)("an interaction that ran out, where a late sign-in is held", 
       const interactions = yield* Interactions
       const visit = yield* late(consent, led.id)
       const error = yield* Effect.flip(interactions.show(visit))
-      const next = error._tag === "InteractionGone" ? error.next : undefined
+      const next = Schema.is(InteractionGone)(error) ? error.next : undefined
 
       assert.strictEqual(next, `https://app.example/start?kept=1&iss=${encodeURIComponent(issuer)}`)
     }),

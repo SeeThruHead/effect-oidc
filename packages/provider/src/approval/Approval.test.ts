@@ -9,7 +9,7 @@ import { ExtensionKinds } from "../authorization/RequestExtensions.ts"
 import { RequestResolution } from "../authorization/RequestResolution.ts"
 import type { Client } from "../client/Client.ts"
 import { ClientAuthentication } from "../client/ClientAuthentication.ts"
-import { Endpoints, answer } from "../endpoint/Endpoint.ts"
+import { Endpoints, Reply, answer } from "../endpoint/Endpoint.ts"
 import {
   AccessDenied,
   InvalidClient,
@@ -32,7 +32,7 @@ import * as Time from "../testing/Time.ts"
 import { IdTokens } from "../token/IdTokens.ts"
 import { TokenRules } from "../token/TokenRules.ts"
 import { ApprovalGrant, type Options } from "./ApprovalGrant.ts"
-import { Approvers, ApproversUnavailable, type Hint } from "./Approvers.ts"
+import { Approvers, ApproversUnavailable, Hint } from "./Approvers.ts"
 import { ApprovalGone, ApprovalId, Backchannel, GRANT_TYPE } from "./Backchannel.ts"
 import { modeOf } from "./internal/Delivery.ts"
 import { Pings } from "./internal/Pings.ts"
@@ -68,7 +68,10 @@ const People = Layer.effect(
       find: Effect.fnUntraced(function* (hint) {
         yield* Ref.update(hints, (all) => [...all, hint])
         if (yield* Ref.get(isDown)) return yield* new ApproversUnavailable({ cause: "down" })
-        const name = hint._tag === "Login" ? hint.text : hint.subject
+        const name = Hint.$match(hint, {
+          Login: ({ text }) => text,
+          Subject: ({ subject }) => subject,
+        })
 
         return name === "ada" ? Option.some(ada.id) : Option.none()
       }),
@@ -84,9 +87,9 @@ const Recording = Layer.effect(
       advance: (attempt) =>
         Effect.as(
           Ref.update(attempts, (all) => [...all, attempt]),
-          answer({ _tag: "Redirect", location: "/advanced" }),
+          answer(Reply.cases.Redirect.make({ location: "/advanced" })),
         ),
-      deny: () => Effect.succeed(answer({ _tag: "Empty" })),
+      deny: () => Effect.succeed(answer(Reply.cases.Empty.make({}))),
     }),
   ),
 )
@@ -180,7 +183,7 @@ const replied = (parameters: Readonly<Record<string, string>> = {}) =>
   )
 
 const codeOf = (parameters: Readonly<Record<string, string>>) =>
-  Effect.map(replied(parameters), (reply) => (reply._tag === "Failed" ? reply.code : reply._tag))
+  Effect.map(replied(parameters), (reply) => (Reply.guards.Failed(reply) ? reply.code : reply._tag))
 
 const reset = Effect.gen(function* () {
   const { attempts, hints, isDown, questions } = yield* Asked
@@ -197,7 +200,7 @@ const started = Effect.fnUntraced(function* (parameters: Readonly<Record<string,
   yield* reset
   const { questions } = yield* Asked
   const reply = yield* replied(parameters)
-  const body = yield* decodeStarted(reply._tag === "Document" ? reply.body : reply)
+  const body = yield* decodeStarted(Reply.guards.Document(reply) ? reply.body : reply)
   const [question] = yield* Ref.get(questions)
   const asked = Option.getOrThrow(Option.fromUndefinedOr(question))
 
@@ -301,11 +304,11 @@ layer(live({ push: true, requestAlgorithms: ["ES256"] }))("a request for approva
       yield* started(byToken)
       const asked = yield* Ref.get(hints)
 
-      assert.deepStrictEqual(asked, [{ _tag: "Subject", subject: Subject.make("ada") }])
+      assert.deepStrictEqual(asked, [Hint.Subject({ subject: Subject.make("ada") })])
       assert.strictEqual(yield* codeOf({ ...byToken, id_token_hint: others }), "invalid_request")
       assert.strictEqual(yield* codeOf({ ...byToken, id_token_hint: "x" }), "invalid_request")
       yield* started()
-      assert.deepStrictEqual(yield* Ref.get(hints), [{ _tag: "Login", text: "ada" }])
+      assert.deepStrictEqual(yield* Ref.get(hints), [Hint.Login({ text: "ada" })])
     }),
   )
 
@@ -551,7 +554,7 @@ layer(live())("a person who is asked", (test) => {
 
       assert.deepStrictEqual(
         [allowed, late, denied, unheard].map((reply) =>
-          reply._tag === "Redirect" ? reply.location : "",
+          Reply.guards.Redirect(reply) ? reply.location : "",
         ),
         ["allowed", "late", "denied", "denied"].map((end) => `${issuer}/approve/done/${end}`),
       )

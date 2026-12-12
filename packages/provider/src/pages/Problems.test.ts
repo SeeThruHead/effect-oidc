@@ -1,7 +1,7 @@
 import { Pages } from "./Pages.ts"
 import * as Problems from "./Problems.ts"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Schema } from "effect"
+import { Effect, Predicate, Schema } from "effect"
 
 class Sleeping extends Schema.TaggedError<Sleeping, { readonly brand: unique symbol }>()(
   "Sleeping",
@@ -27,7 +27,7 @@ layer(Pages.layer)("a problem an app defines", (it) => {
 
       assert.strictEqual(response.status, 423)
       assert.strictEqual(body._tag, "Uint8Array")
-      if (body._tag !== "Uint8Array") return
+      if (!Predicate.isTagged(body, "Uint8Array")) return
       assert.include(new TextDecoder().decode(body.body), "come back in the morning")
     }),
   )

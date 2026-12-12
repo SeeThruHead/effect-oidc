@@ -6,6 +6,9 @@ import { Records } from "./Records.ts"
 import { Secrets } from "./Secrets.ts"
 import * as Table from "./Table.ts"
 
+const diesOn = <A, E>(read: Effect.Effect<A, E>) =>
+  Effect.map(Effect.exit(read), (exit) => Exit.isFailure(exit) && Cause.hasDies(exit.cause))
+
 const Live = Secrets.layer.pipe(
   Layer.provideMerge(Failing.records),
   Layer.provideMerge(Failing.Faults.layer),
@@ -97,7 +100,8 @@ layer(Live)("a table", (it) => {
         ),
       )
 
-      assert.deepInclude(error, { _tag: "Contended", table: "contested" })
+      assert.strictEqual(error._tag, "Contended")
+      assert.deepInclude(error, { table: "contested" })
     }),
   )
 
@@ -106,14 +110,13 @@ layer(Live)("a table", (it) => {
       const records = yield* Records
       const numbers = yield* Table.make("odd", Schema.Finite)
       yield* records.insert({ table: "odd", key: "a", value: "x", tags: ["t"] })
-      const reads: ReadonlyArray<Effect.Effect<unknown, unknown>> = [
-        numbers.find("a"),
-        numbers.tagged("t"),
-        numbers.change("a", (value) => ({ value, result: value })),
-      ]
-      const exits = yield* Effect.forEach(reads, Effect.exit)
+      const died = yield* Effect.all([
+        diesOn(numbers.find("a")),
+        diesOn(numbers.tagged("t")),
+        diesOn(numbers.change("a", (value) => ({ value, result: value }))),
+      ])
 
-      exits.map((exit) => assert.isTrue(Exit.isFailure(exit) && Cause.hasDies(exit.cause)))
+      assert.deepStrictEqual(died, [true, true, true])
     }),
   )
 })

@@ -9,7 +9,7 @@ import { SecretHash } from "../identifier/Ids.ts"
 import { ProviderConfig } from "../configuration/ProviderConfig.ts"
 import { Secrets } from "../storage/Secrets.ts"
 import * as Installed from "../testing/Installed.ts"
-import { ada, aSession, callback, clientWith, issuer } from "../testing/Samples.ts"
+import { aSession, ada, callback, clientWith, issuer } from "../testing/Samples.ts"
 import * as Web from "../testing/Web.ts"
 import { page, script } from "./CheckSession.ts"
 import { SessionManagement } from "./SessionManagement.ts"
@@ -86,7 +86,7 @@ layer(Live)("the state of a session", (it) => {
 
 type Sent = { readonly message: string; readonly origin: string }
 
-const run = (cookie: string, asked: unknown, origin: string): Effect.Effect<Sent> =>
+const run = (cookie: string, asked: string, origin: string): Effect.Effect<Sent> =>
   Effect.callback((resume) => {
     const listen = (_: string, handle: (event: object) => void) =>
       handle({

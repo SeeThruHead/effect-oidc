@@ -3,8 +3,8 @@ import { assert, layer } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { Jwt } from "effect/jose"
 import { TestClock } from "effect/testing"
-import { ResponseModes } from "../authorization/ResponseMode.ts"
-import type { Reply } from "../endpoint/Endpoint.ts"
+import { ResponseMode, ResponseModes } from "../authorization/ResponseMode.ts"
+import { Reply } from "../endpoint/Endpoint.ts"
 import { ClientId } from "../identifier/Ids.ts"
 import * as Failing from "../testing/Failing.ts"
 import * as Foundation from "../testing/Foundation.ts"
@@ -33,7 +33,7 @@ const Live = SignedResponses.layer.pipe(
 
 const sent = Effect.fnUntraced(function* (name: string, client: string) {
   const mode = yield* Installed.entry(ResponseModes, name)
-  if (mode._tag === "StandsFor") return yield* Effect.die("it stands for another")
+  if (ResponseMode.$is("StandsFor")(mode)) return yield* Effect.die("it stands for another")
 
   return yield* mode.send(
     { client: ClientId.make(client), redirectUri: callback, mode: name },
@@ -42,9 +42,9 @@ const sent = Effect.fnUntraced(function* (name: string, client: string) {
 })
 
 const tokenIn = (reply: Reply): string => {
-  if (reply._tag === "AutoSubmit") return reply.fields["response"] ?? ""
+  if (Reply.guards.AutoSubmit(reply)) return reply.fields["response"] ?? ""
 
-  return reply._tag === "Redirect"
+  return Reply.guards.Redirect(reply)
     ? (new URLSearchParams(reply.location.replace(/^[^?#]*[?#]/, "")).get("response") ?? "")
     : ""
 }
@@ -74,7 +74,8 @@ layer(Live)("an answer that is signed", (it) => {
       const { claims, protectedHeader } = yield* Jwt.decodeUnverified(tokenIn(reply))
 
       assert.strictEqual(reply._tag, tag)
-      assert.deepInclude(mode, { _tag: "Sends", carrier })
+      assert.strictEqual(mode._tag, "Sends")
+      assert.deepInclude(mode, { carrier })
       assert.deepInclude(protectedHeader, { alg: "RS256", typ: "JWT" })
       assert.deepStrictEqual(claims, {
         code: "c",
@@ -104,14 +105,19 @@ layer(Live)("an answer that is signed", (it) => {
         Failing.during("clients", sent("query.jwt", "usual")),
       ])
 
-      replies.map((reply) => assert.deepInclude(reply, { _tag: "Refused", code: "server_error" }))
+      replies.map((reply) => {
+        assert.strictEqual(reply._tag, "Refused")
+        assert.include(reply, { code: "server_error" })
+      })
     }),
   )
 
   it.effect("goes the usual way when no more was said", () =>
     Effect.gen(function* () {
       const mode = yield* Installed.entry(ResponseModes, "jwt")
-      const modes = mode._tag === "StandsFor" ? [mode.mode("query"), mode.mode("fragment")] : []
+      const modes = ResponseMode.$is("StandsFor")(mode)
+        ? [mode.mode("query"), mode.mode("fragment")]
+        : []
 
       assert.deepStrictEqual(modes, ["query.jwt", "fragment.jwt"])
     }),

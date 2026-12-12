@@ -2,7 +2,7 @@ import { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import { assert, layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { TestClock } from "effect/testing"
-import { AuditLog } from "../src/audit/AuditLog.ts"
+import { AuditEvent, AuditLog } from "../src/audit/AuditLog.ts"
 import { SigningKeys } from "../src/keys/SigningKeys.ts"
 import * as Product from "./Product.ts"
 
@@ -42,7 +42,7 @@ layer(Product.layer)("signing keys", (it) => {
       assert.strictEqual(unknown._tag, "Refused")
       assert.deepStrictEqual(
         events.map(({ event }) => event),
-        [{ _tag: "KeyRotated", algorithm: "ES256" }],
+        [AuditEvent.cases.KeyRotated.make({ algorithm: "ES256" })],
       )
     }),
   )

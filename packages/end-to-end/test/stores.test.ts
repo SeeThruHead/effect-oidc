@@ -3,7 +3,7 @@ import { ClientId } from "@effect-oidc/provider/identifier/Ids"
 import type { Records } from "@effect-oidc/provider/storage/Records"
 import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
 import { assert, describe, layer } from "@effect/vitest"
-import { DateTime, Effect, Layer, Option } from "effect"
+import { DateTime, Effect, Exit, Layer, Option } from "effect"
 import { account, callback, layer as providerLayer, scopes } from "../support/Provider.ts"
 import { stores } from "../support/Stores.ts"
 
@@ -38,7 +38,7 @@ const races = (name: string, store: Layer.Layer<Records>) =>
         const token = yield* grants.issueAccessToken(grant, scopes)
         const refused = yield* Effect.flip(grants.access(token))
 
-        assert.strictEqual(exits.filter((exit) => exit._tag === "Success").length, 1)
+        assert.strictEqual(exits.filter(Exit.isSuccess).length, 1)
         assert.include(refused, { reason: "Revoked" })
       }),
     )
@@ -54,7 +54,7 @@ const races = (name: string, store: Layer.Layer<Records>) =>
           { concurrency: "unbounded" },
         )
 
-        assert.strictEqual(exits.filter((exit) => exit._tag === "Success").length, 1)
+        assert.strictEqual(exits.filter(Exit.isSuccess).length, 1)
       }),
     )
   })

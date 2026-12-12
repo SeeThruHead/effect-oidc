@@ -2,7 +2,7 @@ import { AccountId } from "@effect-oidc/provider/identifier/Ids"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { SmtpBroken, SmtpRefused, type SmtpError } from "@effect-oidc/smtp/Conversation"
 import { HeaderText, MailAddress, type Mail } from "@effect-oidc/smtp/Mail"
-import { Mailer } from "@effect-oidc/smtp/Mailer"
+import { Mailer, Security } from "@effect-oidc/smtp/Mailer"
 import { BunServices } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
 import { ConfigProvider, Context, Effect, FileSystem, Layer, Option, Ref } from "effect"
@@ -247,12 +247,12 @@ layer(BunServices.layer)("mail settings", (it) => {
   describe("say", () => {
     it.effect.each([
       [{}, undefined],
-      [base, { _tag: "StartTls", servername: "mail.example" }],
+      [base, Security.cases.StartTls.make({ servername: "mail.example" })],
       [
         { ...base, OIDC_SMTP_SECURITY: "implicit" },
-        { _tag: "Implicit", servername: "mail.example" },
+        Security.cases.Implicit.make({ servername: "mail.example" }),
       ],
-      [{ ...base, OIDC_SMTP_SECURITY: "none" }, { _tag: "Plain" }],
+      [{ ...base, OIDC_SMTP_SECURITY: "none" }, Security.cases.Plain.make({})],
     ] as const)(
       "how to reach the server: %o",
       Effect.fnUntraced(function* ([values, security]) {

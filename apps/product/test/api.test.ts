@@ -17,7 +17,7 @@ import { DateTime, Effect, Option, Redacted } from "effect"
 import { Headers } from "effect/http"
 import { RpcTest } from "effect/rpc"
 import { AccountRpcs, AdminRpcs } from "../src/api/Contract.ts"
-import { Clients, type ClientSettings } from "../src/clients/Clients.ts"
+import { ClientAccess, Clients, type ClientSettings } from "../src/clients/Clients.ts"
 import { HeldSecret } from "../src/clients/HeldSecret.ts"
 import { GroupName } from "../src/groups/Groups.ts"
 import { GroupId } from "../src/users/User.ts"
@@ -37,7 +37,7 @@ const settings = (changes: Partial<ClientSettings> = {}): ClientSettings => ({
   isPublic: false,
   pkce: "Required",
   consent: "Implicit",
-  access: { _tag: "Everyone" },
+  access: ClientAccess.cases.Everyone.make({}),
   ...changes,
 })
 
@@ -134,8 +134,9 @@ layer(Product.layer)("the API", (it) => {
           ["Laptop", "key-two"],
         )
         assert.notProperty(listed[0], "key")
-        assert.include(theirs, { _tag: "Refused", reason: "this passkey is not yours" })
-        assert.include(last, { _tag: "Refused" })
+        assert.strictEqual(theirs._tag, "Refused")
+        assert.include(theirs, { reason: "this passkey is not yours" })
+        assert.strictEqual(last._tag, "Refused")
         assert.deepStrictEqual(
           audit.map(({ event }) => event._tag),
           ["PasskeyRemoved"],
@@ -210,12 +211,13 @@ layer(Product.layer)("the API", (it) => {
         const missing = yield* Effect.flip(rest["users.link"]({ id: made.id }, root.as))
         const audit = yield* rest["audit.list"](undefined, root.as)
 
-        assert.include(taken, { _tag: "Refused" })
+        assert.strictEqual(taken._tag, "Refused")
         assert.deepStrictEqual(changed.claims, { team: "x" })
         assert.match(Redacted.value(link), /^https:\/\/id\.example\/link\/[A-Za-z0-9_-]{43}$/)
         assert.deepInclude(claims, { team: "x", preferred_username: "people-new" })
         assert.deepStrictEqual(left, [])
-        assert.include(missing, { _tag: "Refused", reason: "this person is gone" })
+        assert.strictEqual(missing._tag, "Refused")
+        assert.include(missing, { reason: "this person is gone" })
         assert.includeMembers(
           audit.map(({ event }) => event._tag),
           ["AccountChanged", "LinkMade", "SignedOutEverywhere"],
@@ -313,10 +315,9 @@ layer(Product.layer)("the API", (it) => {
               backchannelLogoutUri: WebUrl.make("https://app.example/out"),
               logoUri: WebUrl.make("https://app.example/logo.png"),
               launchUri: WebUrl.make("https://app.example/"),
-              access: {
-                _tag: "Groups",
+              access: ClientAccess.cases.Groups.make({
                 groups: [GroupId.make("01a22baa-1952-74b8-b6da-b73d7bbfada1")],
-              },
+              }),
             }),
           },
           root.as,
@@ -376,7 +377,7 @@ layer(Product.layer)("the API", (it) => {
 
         assert.strictEqual(made.view.id, "moved")
         assert.isTrue(Option.isNone(made.secret))
-        assert.include(again, { _tag: "ClientRefused" })
+        assert.strictEqual(again._tag, "ClientRefused")
       }),
     )
   })

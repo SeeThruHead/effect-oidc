@@ -3,7 +3,7 @@ import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
 import { Secrets } from "@effect-oidc/provider/storage/Secrets"
 import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import { LdapBroken } from "@effect-oidc/ldap/Connection"
-import { Directory, type Entry } from "@effect-oidc/ldap/Directory"
+import { Directory, Security, type Entry } from "@effect-oidc/ldap/Directory"
 import { FilterText } from "@effect-oidc/ldap/Filter"
 import { BunServices } from "@effect/platform-bun"
 import { assert, describe, it, layer } from "@effect/vitest"
@@ -22,9 +22,9 @@ import {
 import { TestClock } from "effect/testing"
 import { SignOut } from "../src/access/SignOut.ts"
 import { readDirectorySettings, type DirectorySettings } from "../src/app/DirectorySettings.ts"
-import { AuditLog } from "../src/audit/AuditLog.ts"
-import { Clients } from "../src/clients/Clients.ts"
-import { combine } from "../src/directory/DirectoryPlan.ts"
+import { AuditEvent, AuditLog } from "../src/audit/AuditLog.ts"
+import { ClientAccess, Clients } from "../src/clients/Clients.ts"
+import { combine, type Plan } from "../src/directory/DirectoryPlan.ts"
 import { DirectorySync } from "../src/directory/DirectorySync.ts"
 import { GroupName, Groups } from "../src/groups/Groups.ts"
 import { Username } from "../src/users/User.ts"
@@ -35,7 +35,7 @@ import * as Product from "./Product.ts"
 const settings: DirectorySettings = {
   host: "ldap.example",
   port: 389,
-  security: { _tag: "Plain" },
+  security: Security.cases.Plain.make({}),
   dn: "cn=sync",
   password: Redacted.make("p"),
   base: "dc=example",
@@ -134,8 +134,7 @@ const groupNames = Effect.fnUntraced(function* (username: string) {
   return own.map(({ name }) => name).toSorted()
 })
 
-const tags = ({ steps }: { readonly steps: ReadonlyArray<{ readonly _tag: string }> }) =>
-  steps.map(({ _tag }) => _tag)
+const tags = ({ steps }: Pick<Plan, "steps">) => steps.map(({ _tag }) => _tag)
 
 layer(syncing())("a directory sync", (test) => {
   test.effect("adds people and groups, and the next one changes nothing", () =>
@@ -259,7 +258,7 @@ layer(syncing())("a directory sync", (test) => {
       assert.notInclude(tags(again), "DisablePerson")
       assert.strictEqual(back.id, before.id)
       assert.isFalse(back.disabled)
-      assert.isTrue(events.every(({ event }) => event._tag === "AccountSynced"))
+      assert.isTrue(events.every(({ event }) => AuditEvent.guards.AccountSynced(event)))
     }),
   )
 
@@ -279,7 +278,7 @@ layer(syncing())("a directory sync", (test) => {
         isPublic: false,
         pkce: "Required",
         consent: "Implicit",
-        access: { _tag: "Groups", groups: movers },
+        access: ClientAccess.cases.Groups.make({ groups: movers }),
       })
       const at = yield* DateTime.now
       const openFor = Effect.fnUntraced(function* (name: string) {

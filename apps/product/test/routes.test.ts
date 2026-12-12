@@ -13,11 +13,11 @@ import type { User } from "../src/users/User.ts"
 import { profile } from "./Domain.ts"
 import * as Product from "./Product.ts"
 
-type Answer = { readonly status: number; readonly body: unknown; readonly session: string }
+type Answer = { readonly status: number; readonly body: Schema.Json; readonly session: string }
 
-const decodeBody = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
+const decodeBody = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json))
 
-const jsonOf = (text: string): unknown =>
+const jsonOf = (text: string): Schema.Json =>
   Option.getOrElse(
     decodeBody(
       text
@@ -72,7 +72,7 @@ const keyFor = Effect.fnUntraced(function* (user: User) {
 
 const post = Effect.fnUntraced(function* (
   path: string,
-  body: unknown,
+  body: Schema.Json,
   headers: Readonly<Record<string, string>>,
 ) {
   const site = yield* Site
@@ -172,7 +172,7 @@ describe("the description", () => {
   })
 })
 
-const rpc = (id: number, method: string, params: unknown) => ({
+const rpc = (id: number, method: string, params: Schema.Json) => ({
   jsonrpc: "2.0",
   id,
   method,
@@ -198,7 +198,7 @@ const connect = Effect.fnUntraced(function* (key: Readonly<Record<string, string
   }
   yield* post("/api/mcp", { jsonrpc: "2.0", method: "notifications/initialized" }, headers)
 
-  return (method: string, params: unknown) => post("/api/mcp", rpc(2, method, params), headers)
+  return (method: string, params: Schema.Json) => post("/api/mcp", rpc(2, method, params), headers)
 })
 
 const ToolList = Schema.Struct({
@@ -259,7 +259,7 @@ layer(tests({ OIDC_MCP: "true" }))("the MCP server", (test) => {
         cookie: cookie.headers["cookie"] ?? "",
         "sec-fetch-site": "same-origin",
       })
-      const call = (ask: typeof asAdmin, name: string, input: unknown) =>
+      const call = (ask: typeof asAdmin, name: string, input: Schema.Json) =>
         Effect.flatMap(ask("tools/call", { name, arguments: input }), ({ body }) =>
           decodeCalled(body),
         )

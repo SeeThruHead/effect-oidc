@@ -9,7 +9,7 @@ import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
 import { mayUse } from "../src/access/ClientAccess.ts"
 import { ApiKeys } from "../src/account/ApiKeys.ts"
-import { AuditLog, fromInside } from "../src/audit/AuditLog.ts"
+import { AuditEvent, AuditLog, fromInside } from "../src/audit/AuditLog.ts"
 import { Clients } from "../src/clients/Clients.ts"
 import { importPocketId } from "../src/pocketid/PocketIdImport.ts"
 import { Username } from "../src/users/User.ts"
@@ -75,7 +75,11 @@ layer(onto("ada"))("an admin from the first start that was used", (it) => {
     Effect.gen(function* () {
       const audit = yield* AuditLog
       const before = yield* adaByName
-      yield* audit.append({ _tag: "LinkUsed", purpose: "setup" }, before.id, fromInside)
+      yield* audit.append(
+        AuditEvent.cases.LinkUsed.make({ purpose: "setup" }),
+        before.id,
+        fromInside,
+      )
       const imported = yield* importPocketId()
       const after = yield* adaByName
 

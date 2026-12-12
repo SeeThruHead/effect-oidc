@@ -3,7 +3,7 @@ import { ResourceId } from "@effect-oidc/provider/resource-indicators/Resources"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import * as Forms from "../src/admin/Forms.ts"
-import { ClientSettings } from "../src/clients/Clients.ts"
+import { ClientAccess, ClientSettings } from "../src/clients/Clients.ts"
 import { ApiDetails } from "../src/apis/Apis.ts"
 import { GroupName } from "../src/groups/Groups.ts"
 import type { Refused } from "../src/api/Contract.ts"
@@ -38,7 +38,7 @@ const settings = decodeSettings({
   federated: [
     { issuer: "https://platform.example", subject: "job", jwks_uri: "https://platform.example/k" },
   ],
-  access: { _tag: "Groups", groups: [group] },
+  access: ClientAccess.cases.Groups.make({ groups: [group] }),
 })
 
 const bare = decodeSettings({
@@ -48,7 +48,7 @@ const bare = decodeSettings({
   isPublic: true,
   pkce: "Required",
   consent: "Required",
-  access: { _tag: "Everyone" },
+  access: ClientAccess.cases.Everyone.make({}),
 })
 
 const without = (fields: Forms.Fields, name: string): Forms.Fields =>
@@ -155,8 +155,8 @@ describe("a form", () => {
     ],
   ] as const)(
     "refuses %s",
-    Effect.fnUntraced(function* ([, reading]) {
-      const isRead = yield* Effect.isSuccess(Effect.asVoid<unknown, Refused, never>(reading))
+    Effect.fnUntraced(function* ([, reading]: readonly [string, Effect.Effect<object, Refused>]) {
+      const isRead = yield* Effect.isSuccess(reading)
 
       assert.isFalse(isRead)
     }),

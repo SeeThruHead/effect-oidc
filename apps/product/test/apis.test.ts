@@ -12,8 +12,8 @@ import { Jwt } from "effect/jose"
 import { RpcTest } from "effect/rpc"
 import { AdminRpcs } from "../src/api/Contract.ts"
 import { Apis, type ApiDetails } from "../src/apis/Apis.ts"
-import { AuditLog } from "../src/audit/AuditLog.ts"
-import type { ClientSettings } from "../src/clients/Clients.ts"
+import { AuditEvent, AuditLog } from "../src/audit/AuditLog.ts"
+import { ClientAccess, type ClientSettings } from "../src/clients/Clients.ts"
 import * as Product from "./Product.ts"
 
 const { person } = Product
@@ -31,7 +31,7 @@ const settings = (changes: Partial<ClientSettings> = {}): ClientSettings => ({
   isPublic: false,
   pkce: "Required",
   consent: "Implicit",
-  access: { _tag: "Everyone" },
+  access: ClientAccess.cases.Everyone.make({}),
   ...changes,
 })
 
@@ -74,7 +74,7 @@ layer(Product.layer)("APIs", (it) => {
       assert.deepStrictEqual(none, [])
       assert.deepStrictEqual(
         entries.map(({ event }) => event),
-        Array.from({ length: 3 }, () => ({ _tag: "ApiChanged" as const, api: api.id })),
+        Array.from({ length: 3 }, () => AuditEvent.cases.ApiChanged.make({ api: api.id })),
       )
     }),
   )

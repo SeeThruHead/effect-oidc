@@ -80,7 +80,10 @@ const succeeded: { readonly [R in Request]: string } = {
   revoke: "done",
 }
 
-const outcomeOf = (request: Request, exit: Exit.Exit<unknown, unknown>): string =>
+const outcomeOf = (
+  request: Request,
+  exit: Exit.Exit<void, GrantRefused | GrantsUnavailable>,
+): string =>
   Exit.match(exit, {
     onSuccess: () => succeeded[request],
     onFailure: () =>
@@ -112,12 +115,12 @@ const send = (
   grants: Grants["Service"],
   request: Request,
   { grant, redemption, token }: Opened,
-): Effect.Effect<unknown, GrantRefused | GrantsUnavailable> => {
+): Effect.Effect<void, GrantRefused | GrantsUnavailable> => {
   switch (request) {
     case "redeem":
-      return grants.redeem(redemption)
+      return Effect.asVoid(grants.redeem(redemption))
     case "rotate":
-      return grants.rotate({ token, client })
+      return Effect.asVoid(grants.rotate({ token, client }))
     case "revoke":
       return grants.revoke(grant.id)
   }

@@ -1,9 +1,10 @@
 import { assert, layer } from "@effect/vitest"
+import { ClientAccess } from "../src/clients/Clients.ts"
 import { Effect, Schedule, Schema } from "effect"
 import type { Page } from "playwright"
 import { asAdmin, profile, withPassword } from "./People.ts"
 import { CHALLENGE, press } from "./Pages.ts"
-import { act, origin, Running } from "./Running.ts"
+import { Running, act, origin } from "./Running.ts"
 
 const PASSWORD = "one password for three apps"
 
@@ -27,7 +28,7 @@ const register = (name: string) =>
         isPublic: true,
         pkce: "Required",
         consent: "Implicit",
-        access: { _tag: "Everyone" },
+        access: ClientAccess.cases.Everyone.make({}),
       },
     }),
     Schema.decodeUnknownEffect(Made),

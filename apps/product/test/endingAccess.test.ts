@@ -18,7 +18,7 @@ import { HttpRouter, HttpServer, type Headers } from "effect/http"
 import { SignOut } from "../src/access/SignOut.ts"
 import { Administration } from "../src/admin/Administration.ts"
 import { SelfService } from "../src/account/SelfService.ts"
-import { Clients, type ClientSettings } from "../src/clients/Clients.ts"
+import { ClientAccess, Clients, type ClientSettings } from "../src/clients/Clients.ts"
 import { GroupName, Groups } from "../src/groups/Groups.ts"
 import { Users } from "../src/users/Users.ts"
 import * as Server from "../src/app/Server.ts"
@@ -35,7 +35,7 @@ const settings: ClientSettings = {
   isPublic: false,
   pkce: "Required",
   consent: "Implicit",
-  access: { _tag: "Everyone" },
+  access: ClientAccess.cases.Everyone.make({}),
 }
 
 const scopes = [Scope.make("openid")]
@@ -214,7 +214,7 @@ layer(Product.layerWith({ OIDC_PASSWORDS: "true" }))("ending access", (it) => {
         (made) => made.user,
       )
       const { client, grant, user } = yield* started("left-group", {
-        access: { _tag: "Groups", groups: [staff.id] },
+        access: ClientAccess.cases.Groups.make({ groups: [staff.id] }),
       })
       const member = profile("left-group", { groups: [staff.id] })
       yield* users.update(user.id, member)
@@ -232,7 +232,7 @@ layer(Product.layerWith({ OIDC_PASSWORDS: "true" }))("ending access", (it) => {
       const users = yield* Users
       const guests = yield* groups.create(GroupName.make("guests"), {})
       const { client, grant, user } = yield* started("group-removed", {
-        access: { _tag: "Groups", groups: [guests.id] },
+        access: ClientAccess.cases.Groups.make({ groups: [guests.id] }),
       })
       yield* users.update(user.id, profile("group-removed", { groups: [guests.id] }))
       yield* admin.removeGroup(user.id, guests.id)
@@ -255,7 +255,7 @@ layer(Product.layerWith({ OIDC_PASSWORDS: "true" }))("ending access", (it) => {
       const kept = yield* granted(session, out.client)
       yield* admin.updateClient(user.id, out.client, {
         ...settings,
-        access: { _tag: "Groups", groups: [few.id] },
+        access: ClientAccess.cases.Groups.make({ groups: [few.id] }),
       })
 
       assert.deepStrictEqual([yield* isWorking(out.grant), yield* isWorking(kept)], [false, true])
@@ -269,7 +269,7 @@ layer(Product.layerWith({ OIDC_PASSWORDS: "true" }))("ending access", (it) => {
       const users = yield* Users
       const club = yield* groups.create(GroupName.make("club"), {})
       const { client, grant, user } = yield* started("no-token", {
-        access: { _tag: "Groups", groups: [club.id] },
+        access: ClientAccess.cases.Groups.make({ groups: [club.id] }),
       })
       const outside = yield* mayHaveTokens(client, grant)
       yield* users.update(user.id, profile("no-token", { groups: [club.id] }))
@@ -376,7 +376,7 @@ layer(weaker)("ending access, where it is turned off", (it) => {
       const signOut = yield* SignOut
       const { id } = yield* root
       const team = yield* groups.create(GroupName.make("team"), {})
-      const access = { _tag: "Groups", groups: [team.id] } as const
+      const access = ClientAccess.cases.Groups.make({ groups: [team.id] })
       const { client, grant, session, user } = yield* started("left-on", { access })
       yield* admin.updatePerson(id, user.id, profile("left-on"))
       yield* admin.removeGroup(id, team.id)
@@ -411,7 +411,7 @@ layer(Anyone, { excludeTestServices: true })("a page that nobody asked for", (it
         ...settings,
         name: "Not mine",
         launchUri,
-        access: { _tag: "Groups", groups: [few.id] },
+        access: ClientAccess.cases.Groups.make({ groups: [few.id] }),
       })
       const { user } = yield* Product.person("launcher")
       const { headers } = yield* Product.headersFor(user)

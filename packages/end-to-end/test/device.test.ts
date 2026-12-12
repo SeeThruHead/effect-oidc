@@ -19,7 +19,7 @@ import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, it, layer } from "@effect/vitest"
 import { Context, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
-import { Site, visitor, type Visitor } from "../support/Browser.ts"
+import { Site, visitor, type Reply, type Visitor } from "../support/Browser.ts"
 import { authorizeUrl, basic, bearer, interactionOf, tokensIn } from "../support/Flow.ts"
 import * as Failing from "@effect-oidc/provider/testing/Failing"
 import * as Provider from "../support/Provider.ts"
@@ -138,7 +138,7 @@ const start = Effect.fnUntraced(function* (
 const poll = (device: Visitor, code: string, client = "tv") =>
   device.post("/token", { grant_type: GRANT_TYPE, device_code: code }, basic(client, secret))
 
-const errorOf = (reply: { readonly json: unknown }) =>
+const errorOf = (reply: Pick<Reply, "json">) =>
   Schema.decodeUnknownEffect(Schema.Struct({ error: Schema.String }))(reply.json).pipe(
     Effect.map(({ error }) => error),
   )

@@ -12,7 +12,7 @@ import {
 import { assert, layer } from "@effect/vitest"
 import { Context, Effect, Layer, Option, Redacted, Ref } from "effect"
 import { TestClock } from "effect/testing"
-import { Clients, type ClientSettings } from "../src/clients/Clients.ts"
+import { ClientAccess, Clients, type ClientSettings } from "../src/clients/Clients.ts"
 import { GroupName, Groups } from "../src/groups/Groups.ts"
 import { Sealed } from "../src/passwords/Sealed.ts"
 import { AppProvisioning } from "../src/provisioning/AppProvisioning.ts"
@@ -105,7 +105,7 @@ const settings = (groups: ReadonlyArray<GroupId>): ClientSettings => ({
   isPublic: false,
   pkce: "Required",
   consent: "Implicit",
-  access: { _tag: "Groups", groups },
+  access: ClientAccess.cases.Groups.make({ groups }),
 })
 
 const setUp = Effect.fnUntraced(function* (name: string) {

@@ -6,7 +6,7 @@ import { assert, layer } from "@effect/vitest"
 import { Context, Effect, Layer, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { SignInLog } from "../src/access/SignInLog.ts"
-import { AuditLog } from "../src/audit/AuditLog.ts"
+import { AuditEvent, AuditLog } from "../src/audit/AuditLog.ts"
 import { Notices } from "../src/mail/Notices.ts"
 import { Users } from "../src/users/Users.ts"
 import { profile } from "./Domain.ts"
@@ -52,7 +52,7 @@ const arrive = Effect.fnUntraced(function* (name: string, seen: typeof desk) {
   const signInLog = yield* SignInLog
   const all = yield* users.list
   const user = all.find(({ username }) => username === name) ?? (yield* users.create(profile(name)))
-  yield* signInLog.record({ _tag: "SignedIn", method: "passkey" }, user.id, seen)
+  yield* signInLog.record(AuditEvent.cases.SignedIn.make({ method: "passkey" }), user.id, seen)
   yield* TestClock.withLive(Effect.sleep("30 millis"))
 
   return user

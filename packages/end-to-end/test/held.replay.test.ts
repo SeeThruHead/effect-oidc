@@ -10,7 +10,7 @@ import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
 import {
   type HolderUnavailable,
   SignInHolders,
-  type Found,
+  Found,
   type SignInHolder,
 } from "@effect-oidc/provider/interaction/SignInHolders"
 import { Sessions, type Started } from "@effect-oidc/provider/session/Sessions"
@@ -127,7 +127,7 @@ const takerOf = Effect.fnUntraced(function* (
 
   const confirm = Effect.gen(function* () {
     const result = yield* found
-    if (result._tag !== "Taken") return
+    if (!Found.$is("Taken")(result)) return
 
     const session = yield* sessions.start(result.signIn)
     const isConfirmed = yield* result.confirm(session.session)

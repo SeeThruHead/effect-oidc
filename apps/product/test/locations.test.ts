@@ -4,7 +4,7 @@ import { assert, layer } from "@effect/vitest"
 import { ConfigProvider, DateTime, Effect, FileSystem, Layer, Option } from "effect"
 import { readLocationSettings } from "../src/app/LocationSettings.ts"
 import { Settings } from "../src/app/Settings.ts"
-import type { AuditEntry } from "../src/audit/AuditLog.ts"
+import { AuditEvent, type AuditEntry } from "../src/audit/AuditLog.ts"
 import * as Whereabouts from "../src/audit/Whereabouts.ts"
 import * as Product from "./Product.ts"
 
@@ -13,7 +13,7 @@ const entry = (address: string): AuditEntry => ({
   at: DateTime.makeUnsafe(0),
   address,
   agent: "test",
-  event: { _tag: "SignedIn", method: "passkey" },
+  event: AuditEvent.cases.SignedIn.make({ method: "passkey" }),
 })
 
 const entries = ["192.0.2.1", "192.0.2.1", "10.0.0.1"].map(entry)

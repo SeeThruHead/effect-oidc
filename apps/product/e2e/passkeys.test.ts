@@ -1,7 +1,7 @@
 import { assert, layer } from "@effect/vitest"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 import type { Page } from "playwright"
-import { arriveAt, CHALLENGE, fill, press, signInWithPassword, visit } from "./Pages.ts"
+import { CHALLENGE, arriveAt, fill, press, signInWithPassword, visit } from "./Pages.ts"
 import { Running, act, callback, origin, withAuthenticator } from "./Running.ts"
 
 const authorize = `${origin}/authorize?${new URLSearchParams({
@@ -40,7 +40,7 @@ const signInHere = Effect.fnUntraced(function* (page: Page) {
   yield* arriveAt(page, "/account")
 })
 
-const callRpc = Effect.fnUntraced(function* (page: Page, tag: string, payload: unknown) {
+const callRpc = Effect.fnUntraced(function* (page: Page, tag: string, payload: Schema.Json) {
   yield* visit(page, "/account")
 
   return yield* act(() =>

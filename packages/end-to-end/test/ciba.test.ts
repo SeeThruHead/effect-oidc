@@ -1,6 +1,6 @@
 import { Authentication } from "@effect-oidc/provider/client/Client"
 import * as Features from "@effect-oidc/provider/feature/Features"
-import { Approvers, ApproversUnavailable } from "@effect-oidc/provider/approval/Approvers"
+import { Approvers, ApproversUnavailable, Hint } from "@effect-oidc/provider/approval/Approvers"
 import { ApprovalGrant } from "@effect-oidc/provider/approval/ApprovalGrant"
 import { GRANT_TYPE } from "@effect-oidc/provider/approval/Backchannel"
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
@@ -89,7 +89,10 @@ const TestApprovers = Layer.effect(
   Effect.map(Asked, ({ questions }) =>
     Approvers.of({
       find: (hint) => {
-        const name = hint._tag === "Login" ? hint.text : hint.subject
+        const name = Hint.$match(hint, {
+          Login: ({ text }) => text,
+          Subject: ({ subject }) => subject,
+        })
         if (name === "broken") return Effect.fail(new ApproversUnavailable({ cause: "down" }))
 
         return Effect.succeed(

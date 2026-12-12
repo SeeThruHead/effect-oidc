@@ -1,8 +1,8 @@
 import * as Ber from "@effect-oidc/ber/Ber"
-import { BindPassword, Directory, type Security } from "./Directory.ts"
+import { BindPassword, Directory, Security } from "./Directory.ts"
 import * as Filter from "./Filter.ts"
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Fiber, Layer, Option, Redacted, Ref, Schema } from "effect"
+import { Effect, Fiber, Layer, Option, Redacted, Ref, Result, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import * as Server from "./testing/DirectoryServer.ts"
 
@@ -14,9 +14,9 @@ const search = {
   attributes: ["uid"],
 }
 
-const startTls: Security = { _tag: "StartTls", servername: "ldap.example" }
+const startTls = Security.cases.StartTls.make({ servername: "ldap.example" })
 
-const searching = (answer: Server.Answer, security: Security = { _tag: "Plain" }) =>
+const searching = (answer: Server.Answer, security: Security = Security.cases.Plain.make({})) =>
   Effect.gen(function* () {
     const directory = yield* Directory
     const server = yield* Server.DirectoryServer
@@ -65,7 +65,7 @@ describe("searching a directory", () => {
           : [message(id, entry("uid=bob", { uid: ["bob"] })), message(id, result(0x65), paged(""))],
       )
       const { cookies, found, heard } = yield* searching(pages)
-      if (found._tag === "Failure") return assert.fail(found.failure.message)
+      if (Result.isFailure(found)) return assert.fail(found.failure.message)
       const [entries = []] = found.success
 
       assert.deepStrictEqual(heard, [BIND, SEARCH, SEARCH, 0x42])
@@ -90,7 +90,7 @@ describe("searching a directory", () => {
         return Array.from(whole).map((byte) => Uint8Array.from([byte]))
       })
       const { found } = yield* searching(pieces)
-      if (found._tag === "Failure") return assert.fail(found.failure.message)
+      if (Result.isFailure(found)) return assert.fail(found.failure.message)
 
       assert.deepStrictEqual(
         found.success.map((entries) => entries.map(({ dn }) => dn)),
@@ -102,7 +102,10 @@ describe("searching a directory", () => {
   it.effect("protects the connection before it signs in, and checks the name", () =>
     Effect.gen(function* () {
       const upgraded = yield* searching(usual, startTls)
-      const implicit = yield* searching(usual, { _tag: "Implicit", servername: "ldap.example" })
+      const implicit = yield* searching(
+        usual,
+        Security.cases.Implicit.make({ servername: "ldap.example" }),
+      )
       const plain = yield* searching(usual)
       const checked = [{ servername: "ldap.example", rejectUnauthorized: true }]
 
@@ -138,7 +141,7 @@ describe("searching a directory", () => {
     "stops at %s answered wrongly, case %#",
     Effect.fnUntraced(function* ([tag, replies, kind, said]) {
       const { found, heard } = yield* searching(answering(tag, replies), startTls)
-      if (found._tag === "Success") return assert.fail("it should have stopped")
+      if (Result.isSuccess(found)) return assert.fail("it should have stopped")
 
       assert.strictEqual(found.failure._tag, kind)
       assert.include(found.failure.message, found.failure.step)
@@ -164,7 +167,7 @@ describe("searching a directory", () => {
     Effect.fnUntraced(function* ([replies, kind]) {
       const { found } = yield* searching(answering(SEARCH, replies))
 
-      assert.strictEqual(found._tag === "Failure" && found.failure._tag, kind)
+      assert.strictEqual(Result.isFailure(found) ? found.failure._tag : undefined, kind)
     }),
   )
 
@@ -194,7 +197,7 @@ describe("searching a directory", () => {
       yield* TestClock.adjust("60 seconds")
       const { found } = yield* Fiber.join(fiber)
 
-      assert.strictEqual(found._tag === "Failure" && found.failure._tag, "LdapBroken")
+      assert.strictEqual(Result.isFailure(found) ? found.failure._tag : undefined, "LdapBroken")
     }),
   )
 

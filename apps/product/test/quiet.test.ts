@@ -1,6 +1,6 @@
 import { BunServices } from "@effect/platform-bun"
 import { assert, layer } from "@effect/vitest"
-import { Array, Context, Effect, Layer, Logger, Queue, Tracer } from "effect"
+import { Array, Context, Effect, Exit, Layer, Logger, Queue, Tracer } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import * as Quiet from "@effect-oidc/provider/http/QuietTracer"
 import * as Server from "../src/app/Server.ts"
@@ -48,7 +48,7 @@ const listening = (spans: Queue.Queue<string>) => {
         sampled: true,
         kind: inner.kind,
         end: (time, exit) => {
-          note(exit._tag === "Failure" ? exit.cause : exit._tag)
+          note(Exit.isFailure(exit) ? exit.cause : exit._tag)
           inner.end(time, exit)
         },
         attribute: (key, value) => {

@@ -1,8 +1,9 @@
 import { HeaderText, Mail, MailAddress, render } from "./Mail.ts"
-import { Mailer, mailDate, type Security } from "./Mailer.ts"
+import { SmtpRefused } from "./Conversation.ts"
+import { Mailer, Security, mailDate } from "./Mailer.ts"
 import { BunCrypto } from "@effect/platform-bun"
 import { assert, describe, it } from "@effect/vitest"
-import { DateTime, Effect, Fiber, Layer, Redacted, Ref, Schema } from "effect"
+import { DateTime, Effect, Fiber, Layer, Redacted, Ref, Result, Schema } from "effect"
 import { Base64 } from "effect/encoding"
 import { TestClock } from "effect/testing"
 import { MailServer, type Answers } from "./testing/MailServer.ts"
@@ -16,7 +17,7 @@ const mail = Mail.make({
 
 const login = { user: "id", password: Redacted.make("p4ss") }
 
-const startTls: Security = { _tag: "StartTls", servername: "mail.example", login }
+const startTls = Security.cases.StartTls.make({ servername: "mail.example", login })
 
 const sending = (options: {
   readonly security?: Security
@@ -73,7 +74,7 @@ describe("sending mail", () => {
   it.effect("can be secure from the first byte, and reads replies sent as bytes", () =>
     Effect.gen(function* () {
       const { exit, heard, secured } = yield* sending({
-        security: { _tag: "Implicit", servername: "mail.example" },
+        security: Security.cases.Implicit.make({ servername: "mail.example" }),
         asBytes: true,
       })
 
@@ -93,7 +94,7 @@ describe("sending mail", () => {
 
   it.effect("without security never signs in", () =>
     Effect.gen(function* () {
-      const { exit, heard, secured } = yield* sending({ security: { _tag: "Plain" } })
+      const { exit, heard, secured } = yield* sending({ security: Security.cases.Plain.make({}) })
 
       assert.strictEqual(exit._tag, "Success")
       assert.notInclude(verbs(heard), "AUTH")
@@ -113,9 +114,10 @@ describe("sending mail", () => {
     "stops, and gives no password away, at %o",
     Effect.fnUntraced(function* ([answers, tag, step, said]) {
       const { exit, heard } = yield* sending({ answers })
-      if (exit._tag === "Success") return assert.fail("it should have stopped")
+      if (Result.isSuccess(exit)) return assert.fail("it should have stopped")
 
-      assert.include(exit.failure, { _tag: tag, step })
+      assert.strictEqual(exit.failure._tag, tag)
+      assert.include(exit.failure, { step })
       assert.include(exit.failure.message, step)
       assert.deepStrictEqual(verbs(heard), said)
     }),
@@ -126,11 +128,11 @@ describe("sending mail", () => {
       const forGood = yield* sending({ answers: { RCPT: "500 no such person\r\n" } })
       const forNow = yield* sending({ answers: { RCPT: "451 try later\r\n" } })
       const refusals = [forGood, forNow].flatMap(({ exit }) =>
-        exit._tag === "Failure" ? [exit.failure] : [],
+        Result.isFailure(exit) ? [exit.failure] : [],
       )
 
       assert.deepStrictEqual(
-        refusals.map((error) => error._tag === "SmtpRefused" && error.isPermanent),
+        refusals.map((error) => Schema.is(SmtpRefused)(error) && error.isPermanent),
         [true, false],
       )
     }),
@@ -149,9 +151,10 @@ describe("sending mail", () => {
       const fiber = yield* Effect.forkChild(sending({ answers: { EHLO: "" } }))
       yield* TestClock.adjust("30 seconds")
       const { exit } = yield* Fiber.join(fiber)
-      if (exit._tag === "Success") return assert.fail("it should have given up")
+      if (Result.isSuccess(exit)) return assert.fail("it should have given up")
 
-      assert.include(exit.failure, { _tag: "SmtpBroken", step: "sending" })
+      assert.strictEqual(exit.failure._tag, "SmtpBroken")
+      assert.include(exit.failure, { step: "sending" })
     }),
   )
 })

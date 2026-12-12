@@ -22,7 +22,10 @@ const extension = (name: string, answer: Endpoint.Answer): Endpoint.Endpoint => 
 const Extensions = Layer.effectDiscard(
   Features.add([
     ...Endpoint.features(
-      extension("make", Endpoint.answer({ _tag: "Created", body: { made: true } })),
+      extension(
+        "make",
+        Endpoint.answer(Endpoint.Reply.cases.Created.make({ body: { made: true } })),
+      ),
     ),
     AuthorizationChecks.entry("no-grace", ({ session }) =>
       session.signIn.account === "grace"
@@ -35,9 +38,12 @@ const Extensions = Layer.effectDiscard(
     AuthorizationDemands.entry("not-the-first-minute", ({ client, session }) =>
       client.id === "strict" ? DateTime.toEpochMillis(session.signIn.at) >= 60_000 : true,
     ),
-    ...Endpoint.features(extension("quiet", Endpoint.answer({ _tag: "Empty" }))),
+    ...Endpoint.features(extension("quiet", Endpoint.answer(Endpoint.Reply.cases.Empty.make({})))),
     ...Endpoint.features(
-      extension("leave", { reply: { _tag: "Empty" }, session: { _tag: "End" } }),
+      extension("leave", {
+        reply: Endpoint.Reply.cases.Empty.make({}),
+        session: Endpoint.SessionChange.cases.End.make({}),
+      }),
     ),
   ]),
 )

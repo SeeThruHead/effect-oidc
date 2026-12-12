@@ -1,11 +1,12 @@
 import { BunServices } from "@effect/platform-bun"
+import { ClientAccess } from "../src/clients/Clients.ts"
 import { assert, layer } from "@effect/vitest"
 import { Array, Duration, Effect, Schedule, Schema } from "effect"
 import type { Page } from "playwright"
-import { CHALLENGE, signInWithPassword, VERIFIER, visit } from "./Pages.ts"
-import { asAdmin, CHANGE, newPage, profile, setPassword, withPassword } from "./People.ts"
+import { CHALLENGE, VERIFIER, signInWithPassword, visit } from "./Pages.ts"
+import { CHANGE, asAdmin, newPage, profile, setPassword, withPassword } from "./People.ts"
 import * as RealApp from "./RealApp.ts"
-import { act, callback, origin, Running } from "./Running.ts"
+import { Running, act, callback, origin } from "./Running.ts"
 
 const authorize = `${origin}/authorize?${new URLSearchParams({
   client_id: "app",
@@ -127,7 +128,7 @@ layer(Running.layer, { timeout: "120 seconds", excludeTestServices: true })(
               isPublic: false,
               pkce: "Required",
               consent: "Implicit",
-              access: { _tag: "Everyone" },
+              access: ClientAccess.cases.Everyone.make({}),
             },
           }),
           Schema.decodeUnknownEffect(NewClient),

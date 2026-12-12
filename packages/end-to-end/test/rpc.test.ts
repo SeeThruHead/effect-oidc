@@ -66,7 +66,8 @@ layer(Served)("RPC", (it) => {
         })
 
         assert.includeMembers([...names], ["authorization", "token", "userinfo", "discovery"])
-        assert.deepInclude(answer.reply, { _tag: "Document", body: { sub: "ada" } })
+        assert.strictEqual(answer.reply._tag, "Document")
+        assert.deepInclude(answer.reply, { body: { sub: "ada" } })
         assert.nestedPropertyVal(discovery.reply, "body.issuer", issuer)
       }),
     )
@@ -81,7 +82,8 @@ layer(Served)("RPC", (it) => {
           }),
         )
 
-        assert.include(error, { _tag: "NoSuchEndpoint", endpoint: "nowhere" })
+        assert.strictEqual(error._tag, "NoSuchEndpoint")
+        assert.include(error, { endpoint: "nowhere" })
       }),
     )
   })

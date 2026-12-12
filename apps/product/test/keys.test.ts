@@ -14,7 +14,7 @@ import { ApiKeyName, ApiKeys } from "../src/account/ApiKeys.ts"
 import { AccountRpcs, AdminRpcs } from "../src/api/Contract.ts"
 import * as Bootstrap from "../src/app/Bootstrap.ts"
 import { Settings } from "../src/app/Settings.ts"
-import { AuditLog } from "../src/audit/AuditLog.ts"
+import { AuditEvent, AuditLog } from "../src/audit/AuditLog.ts"
 import { Users } from "../src/users/Users.ts"
 import * as Product from "./Product.ts"
 
@@ -168,7 +168,7 @@ layer(Product.layer.pipe(Layer.provideMerge(BunServices.layer)))("API keys", (it
 
       assert.deepStrictEqual(
         entries.map(({ event }) => event),
-        [{ _tag: "AppAuthorized", client: app.id }],
+        [AuditEvent.cases.AppAuthorized.make({ client: app.id })],
       )
     }),
   )

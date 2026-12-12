@@ -4,7 +4,7 @@ import { Sessions } from "@effect-oidc/provider/session/Sessions"
 import { RedirectUri } from "@effect-oidc/provider/identifier/Uris"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect } from "effect"
-import { Clients, type ClientSettings } from "../src/clients/Clients.ts"
+import { ClientAccess, Clients, type ClientSettings } from "../src/clients/Clients.ts"
 import * as Product from "./Product.ts"
 
 const callback = RedirectUri.make("https://app.example/cb")
@@ -16,7 +16,7 @@ const settings: ClientSettings = {
   isPublic: false,
   pkce: "Required",
   consent: "Implicit",
-  access: { _tag: "Everyone" },
+  access: ClientAccess.cases.Everyone.make({}),
 }
 
 const isGoodEnough = Effect.fnUntraced(function* (

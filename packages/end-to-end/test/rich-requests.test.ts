@@ -1,5 +1,5 @@
 import { ClientRegistry } from "@effect-oidc/provider/client/ClientRegistry"
-import type { Answer } from "@effect-oidc/provider/endpoint/Endpoint"
+import * as Endpoint from "@effect-oidc/provider/endpoint/Endpoint"
 import { Interactions } from "@effect-oidc/provider/interaction/Interactions"
 import { InvalidAuthorizationDetails } from "@effect-oidc/provider/endpoint/OAuthError"
 import { RequestExtensions } from "@effect-oidc/provider/authorization/RequestExtensions"
@@ -101,11 +101,13 @@ const decodeStarted = Schema.decodeUnknownEffect(
   Schema.Struct({ device_code: Schema.String, user_code: Schema.String }),
 )
 
-const asking = ({ reply }: Answer) =>
-  Effect.fromOption(reply._tag === "Interact" ? Option.some(reply.interaction) : Option.none())
+const asking = ({ reply }: Endpoint.Answer) =>
+  Effect.fromOption(
+    Endpoint.Reply.guards.Interact(reply) ? Option.some(reply.interaction) : Option.none(),
+  )
 
-const sessionOf = ({ session }: Answer) =>
-  session._tag === "Start" ? Option.some(session.session) : Option.none()
+const sessionOf = ({ session }: Endpoint.Answer) =>
+  Endpoint.SessionChange.guards.Start(session) ? Option.some(session.session) : Option.none()
 
 layer(site)("rich authorization requests", (it) => {
   it.effect("are shown to the person, and come back with the token and its description", () =>

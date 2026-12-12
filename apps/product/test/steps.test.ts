@@ -1,5 +1,6 @@
 import { Issuer } from "@effect-oidc/provider/identifier/Uris"
-import { Checker, type Asking } from "@effect-oidc/provider/steps/Checker"
+import { Checked, Checker, type Asking } from "@effect-oidc/provider/steps/Checker"
+import { Answer, Prompt } from "@effect-oidc/provider/steps/Step"
 import { clientWith } from "@effect-oidc/provider/testing/Samples"
 import { BunServices } from "@effect/platform-bun"
 import { assert, describe, layer } from "@effect/vitest"
@@ -12,7 +13,7 @@ import { Settings } from "../src/app/Settings.ts"
 import { NewPassword, Passwords } from "../src/passwords/Passwords.ts"
 import { Users } from "../src/users/Users.ts"
 import { Username } from "../src/users/User.ts"
-import { AuditLog } from "../src/audit/AuditLog.ts"
+import { AuditEvent, AuditLog } from "../src/audit/AuditLog.ts"
 import { LinkMail } from "../src/mail/LinkMail.ts"
 import { profile } from "./Domain.ts"
 import * as Product from "./Product.ts"
@@ -30,12 +31,15 @@ const asking: Asking = {
 
 const tried = (username: string, password: string, code?: string) =>
   Effect.flatMap(Checker, (checker) =>
-    checker.answer(asking, null, {
-      _tag: "Password",
-      username,
-      password: Redacted.make(password),
-      ...(code === undefined ? {} : { code: Redacted.make(code) }),
-    }),
+    checker.answer(
+      asking,
+      null,
+      Answer.cases.Password.make({
+        username,
+        password: Redacted.make(password),
+        ...(code === undefined ? {} : { code: Redacted.make(code) }),
+      }),
+    ),
   )
 
 const frontEndOf = (issuer: string, frontEnd: string) =>
@@ -67,24 +71,31 @@ describe("signing in to the product through the API", () => {
           const right = yield* tried("api-ada", RIGHT)
           const withCode = yield* tried("api-ada", RIGHT, "123456")
           const wrong = yield* tried("api-ada", "not it at all")
-          const other = yield* checker.answer(asking, null, {
-            _tag: "Recovery",
-            code: Redacted.make("x"),
-          })
+          const other = yield* checker.answer(
+            asking,
+            null,
+            Answer.cases.Recovery.make({
+              code: Redacted.make("x"),
+            }),
+          )
           const audit = yield* AuditLog
           const logged = yield* audit.all
 
-          assert.deepStrictEqual(begun, {
-            _tag: "SignIn",
-            methods: ["passkey", "password", "code"],
-          })
           assert.deepStrictEqual(
-            [right, withCode].map((each) => (each._tag === "Checked" ? each.verified.account : "")),
+            begun,
+            Prompt.cases.SignIn.make({
+              methods: ["passkey", "password", "code"],
+            }),
+          )
+          assert.deepStrictEqual(
+            [right, withCode].map((each) =>
+              Checked.$is("Checked")(each) ? each.verified.account : "",
+            ),
             [ada.id, ada.id],
           )
           assert.include(JSON.stringify(wrong), "not_matched")
           assert.include(JSON.stringify(other), "not_allowed")
-          assert.isTrue(logged.some(({ event }) => event._tag === "SignInFailed"))
+          assert.isTrue(logged.some(({ event }) => AuditEvent.guards.SignInFailed(event)))
         }),
     )
   })
@@ -95,12 +106,18 @@ describe("signing in to the product through the API", () => {
         const checker = yield* Checker
         const password = yield* tried("anyone", RIGHT)
 
-        assert.deepStrictEqual(yield* checker.begin(asking), {
-          _tag: "SignIn",
-          methods: ["passkey"],
-        })
+        assert.deepStrictEqual(
+          yield* checker.begin(asking),
+          Prompt.cases.SignIn.make({
+            methods: ["passkey"],
+          }),
+        )
         assert.include(JSON.stringify(password), "not_allowed")
-        const mailed = yield* checker.answer(asking, null, { _tag: "EmailLink", address: "a@b.c" })
+        const mailed = yield* checker.answer(
+          asking,
+          null,
+          Answer.cases.EmailLink.make({ address: "a@b.c" }),
+        )
         assert.include(JSON.stringify(mailed), "not_allowed")
       }),
     )
@@ -108,14 +125,17 @@ describe("signing in to the product through the API", () => {
     it.effect("gives a passkey's challenge as a step, and refuses one it does not know", () =>
       Effect.gen(function* () {
         const checker = yield* Checker
-        const challenged = yield* checker.answer(asking, null, { _tag: "PasskeyOptions" })
-        const unknown = yield* checker.answer(asking, null, {
-          _tag: "Passkey",
-          assertion: { id: "nobody", response: {} },
-        })
+        const challenged = yield* checker.answer(asking, null, Answer.cases.PasskeyOptions.make({}))
+        const unknown = yield* checker.answer(
+          asking,
+          null,
+          Answer.cases.Passkey.make({
+            assertion: { id: "nobody", response: {} },
+          }),
+        )
 
         assert.strictEqual(
-          challenged._tag === "Pending" ? challenged.prompt._tag : "",
+          Checked.$is("Pending")(challenged) ? challenged.prompt._tag : "",
           "PasskeyChallenge",
         )
         assert.include(JSON.stringify(challenged), "challenge")
@@ -144,21 +164,32 @@ layer(
       const checker = yield* Checker
       const users = yield* Users
       yield* users.create(profile("api-mail"))
-      const known = yield* checker.answer(asking, null, {
-        _tag: "EmailLink",
-        address: "api-mail@example.com",
-      })
-      const unknown = yield* checker.answer(asking, null, {
-        _tag: "EmailLink",
-        address: "nobody@example.com",
-      })
+      const known = yield* checker.answer(
+        asking,
+        null,
+        Answer.cases.EmailLink.make({
+          address: "api-mail@example.com",
+        }),
+      )
+      const unknown = yield* checker.answer(
+        asking,
+        null,
+        Answer.cases.EmailLink.make({
+          address: "nobody@example.com",
+        }),
+      )
 
-      assert.deepStrictEqual(yield* checker.begin(asking), {
-        _tag: "SignIn",
-        methods: ["passkey", "email_link"],
-      })
+      assert.deepStrictEqual(
+        yield* checker.begin(asking),
+        Prompt.cases.SignIn.make({
+          methods: ["passkey", "email_link"],
+        }),
+      )
       assert.deepStrictEqual(known, unknown)
-      assert.deepStrictEqual(known, { _tag: "Pending", prompt: { _tag: "LinkSent" }, state: null })
+      assert.deepStrictEqual(
+        known,
+        Checked.Pending({ prompt: Prompt.cases.LinkSent.make({}), state: null }),
+      )
       assert.deepStrictEqual(yield* Ref.get(asked), [
         "api-mail@example.com 192.0.2.9",
         "nobody@example.com 192.0.2.9",
@@ -175,23 +206,28 @@ layer(StepChecker.layer.pipe(Layer.provideMerge(Product.layerWith({ OIDC_OPEN_SI
         const checker = yield* Checker
         const users = yield* Users
         const join = (username: string) =>
-          checker.answer(asking, null, {
-            _tag: "SignUp",
-            username,
-            firstName: "New",
-            lastName: "Comer",
-          })
+          checker.answer(
+            asking,
+            null,
+            Answer.cases.SignUp.make({
+              username,
+              firstName: "New",
+              lastName: "Comer",
+            }),
+          )
         const joined = yield* join("Newcomer ")
         const again = yield* join("newcomer")
         const wrong = yield* join("no spaces allowed")
         const made = yield* users.named(Username.make("newcomer"))
 
-        assert.deepStrictEqual(yield* checker.begin(asking), {
-          _tag: "SignIn",
-          methods: ["passkey", "sign_up"],
-        })
+        assert.deepStrictEqual(
+          yield* checker.begin(asking),
+          Prompt.cases.SignIn.make({
+            methods: ["passkey", "sign_up"],
+          }),
+        )
         assert.strictEqual(
-          joined._tag === "Checked" ? joined.verified.account : "",
+          Checked.$is("Checked")(joined) ? joined.verified.account : "",
           Option.getOrThrow(made).id,
         )
         assert.include(JSON.stringify(again), "belongs to someone else")

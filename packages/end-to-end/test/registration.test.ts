@@ -1,6 +1,7 @@
 import { Subjects } from "@effect-oidc/provider/account/Subjects"
 import { assert, describe, layer } from "@effect/vitest"
 import { Effect } from "effect"
+import { Access } from "@effect-oidc/provider/client-registration/RegistrationEndpoint"
 import { layer as siteLayer, visitor, type Visitor } from "../support/Browser.ts"
 import {
   authorizeUrl,
@@ -24,7 +25,7 @@ const tokensOf = Effect.fnUntraced(function* (ada: Visitor, client: string) {
   return yield* tokensIn(answered.json)
 })
 
-layer(siteLayer({ access: { _tag: "Open" } }))("open registration", (it) => {
+layer(siteLayer({ access: Access.Open() }))("open registration", (it) => {
   it.effect("needs no access token", () =>
     Effect.gen(function* () {
       const ada = yield* visitor

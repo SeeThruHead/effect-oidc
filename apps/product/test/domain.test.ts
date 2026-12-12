@@ -7,7 +7,7 @@ import { Duration, Effect, Option, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { mayUse } from "../src/access/ClientAccess.ts"
 import { Settings } from "../src/app/Settings.ts"
-import { AuditLog, fromInside } from "../src/audit/AuditLog.ts"
+import { AuditEvent, AuditLog, fromInside } from "../src/audit/AuditLog.ts"
 import { GroupName, Groups } from "../src/groups/Groups.ts"
 import { LinkToken, OneTimeLinks } from "../src/links/OneTimeLinks.ts"
 import { Email, GroupId, Username, displayName } from "../src/users/User.ts"
@@ -58,8 +58,10 @@ layer(Domain.layer)("the product's records", (test) => {
         )
         const retried = yield* users.create(profile("bee"))
 
-        assert.include(byName, { _tag: "NameTaken", field: "username" })
-        assert.include(byEmail, { _tag: "NameTaken", field: "email" })
+        assert.strictEqual(byName._tag, "NameTaken")
+        assert.include(byName, { field: "username" })
+        assert.strictEqual(byEmail._tag, "NameTaken")
+        assert.include(byEmail, { field: "email" })
         assert.include(byEmail.message, "email")
         assert.strictEqual(retried.username, "bee")
       }),
@@ -249,7 +251,7 @@ layer(Domain.layer)("the product's records", (test) => {
         const unknown = yield* tagOf(links.use(LinkToken.make("a".repeat(43))))
 
         assert.include(used, { account, purpose: "invite" })
-        assert.include(again, { _tag: "LinkGone" })
+        assert.strictEqual(again._tag, "LinkGone")
         assert.deepStrictEqual([expired, unknown], ["LinkGone", "LinkGone"])
       }),
     )
@@ -260,8 +262,8 @@ layer(Domain.layer)("the product's records", (test) => {
       Effect.gen(function* () {
         const audit = yield* AuditLog
         const ada = AccountId.make("ada-id")
-        yield* audit.append({ _tag: "SignedIn", method: "passkey" }, ada, fromInside)
-        yield* audit.append({ _tag: "SignInFailed", reason: "passkey" }, undefined, {
+        yield* audit.append(AuditEvent.cases.SignedIn.make({ method: "passkey" }), ada, fromInside)
+        yield* audit.append(AuditEvent.cases.SignInFailed.make({ reason: "passkey" }), undefined, {
           address: "203.0.113.5",
           agent: "Firefox",
         })
@@ -296,7 +298,9 @@ layer(Domain.layer)("the product's records", (test) => {
         tagOf(whileDown(links.make(id, "setup", Duration.hours(1)))),
         tagOf(whileDown(links.use(LinkToken.make("a".repeat(43))))),
         tagOf(whileDown(audit.all)),
-        tagOf(whileDown(audit.append({ _tag: "SignedOutEverywhere" }, id, fromInside))),
+        tagOf(
+          whileDown(audit.append(AuditEvent.cases.SignedOutEverywhere.make({}), id, fromInside)),
+        ),
         tagOf(whileDown(accounts.find(id))),
       ])
 

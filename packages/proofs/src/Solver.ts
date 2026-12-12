@@ -9,6 +9,8 @@ export class SolverError extends Schema.TaggedError<
 
 const MOST_WORK = 200_000
 
+const failed = (cause: Schema.SchemaError | string) => new SolverError({ cause })
+
 const prelude = `(set-option :rlimit ${MOST_WORK})\n(declare-sort Text 0)`
 
 const decodeAnswer = Schema.decodeUnknownEffect(Schema.String)
@@ -29,10 +31,7 @@ export class Solver extends Context.Service<
   static readonly layer = Layer.effect(
     Solver,
     Effect.gen(function* () {
-      const { Z3, em } = yield* Effect.tryPromise({
-        try: () => init(),
-        catch: (cause) => new SolverError({ cause }),
-      })
+      const { Z3, em } = yield* Effect.promise(() => init())
 
       const openContext = Effect.acquireRelease(
         Effect.sync(() => Z3.mk_context(Z3.mk_config())),
@@ -49,7 +48,7 @@ export class Solver extends Context.Service<
           return answer.trim()
         },
         Effect.scoped,
-        Effect.mapError((cause) => new SolverError({ cause })),
+        Effect.mapError(failed),
       )
 
       const satisfiable = Effect.fn("Solver.satisfiable")(function* (
@@ -67,7 +66,7 @@ export class Solver extends Context.Service<
         if (answer === "sat") return true
         if (answer === "unsat") return false
 
-        return yield* new SolverError({ cause: answer })
+        return yield* failed(answer)
       })
 
       const proves = Effect.fn("Solver.proves")(function* (
